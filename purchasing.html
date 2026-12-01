@@ -206,7 +206,7 @@
    the data comes in from now on). A Purchases file is for loading past buys: it asks nothing, its new item names become
    items as it's added, and the page says so afterwards. Managers only.
    What's entered is the truth: PO lines, and buys with no PO from the Purchases file. */
-var PAGE_VERSION = "2026-11-11.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-01.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 const SCRAP_ALLOWANCE = 1.7;                 // the workbook's allowance: 1.7 bd ft bought for each bd ft in a top
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -974,30 +974,64 @@ if (typeof document !== "undefined") (function () {
     if (S.loaded && !S.missing) { await load(); render(); } };
 
   // ---------- the PD - POs folder on this computer (remembered in this browser) ----------
+  // 1 Dec (hotfix): Chrome can close this storage under an open page and can stop answering about folders (the office
+  // computer did, for every folder). Every question to it has a time limit, so the page never waits on Chrome to load.
+  const ASK_MS = window.SF_SAVE_ASK_MS || 6000;
+  function inTime(p, ms) {
+    let t;
+    return Promise.race([Promise.resolve(p).finally(() => clearTimeout(t)),
+      new Promise((_, rej) => { t = setTimeout(() => rej({ timeout: true }), ms); })]);
+  }
   const kv = {
+    d: null, p: null,
     open() { if (!window.indexedDB) return Promise.resolve(null);
-      return this.p || (this.p = new Promise((res) => { const r = indexedDB.open("sf-purchasing", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); })); },
-    async get(k) { const d = await this.open(); if (!d) return undefined;
-      return new Promise((res) => { const t = d.transaction("kv").objectStore("kv").get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(undefined); }); },
-    async set(k, v) { const d = await this.open(); if (!d) return;
-      return new Promise((res, rej) => { const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
+      if (this.d) return Promise.resolve(this.d);
+      return this.p || (this.p = inTime(new Promise((res, rej) => { const r = indexedDB.open("sf-purchasing", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("kv");
+          r.onsuccess = () => { const d = r.result;
+            d.onclose = () => { if (kv.d === d) kv.d = null; };                         // Chrome closed it: opened again next time
+            d.onversionchange = () => { d.close(); if (kv.d === d) kv.d = null; };
+            res(d); };
+          r.onerror = () => rej(r.error); }), ASK_MS)
+        .then(d => { this.d = d; return d; }, () => null)
+        .finally(() => { this.p = null; })); },
+    async op(mode, fn) {                                     // once more on a new connection if Chrome closed it or didn't answer
+      for (let tries = 0; ; tries++) {
+        const d = await this.open(); if (!d) return undefined;
+        try {
+          return await inTime(new Promise((res, rej) => {
+            const tx = d.transaction("kv", mode), req = fn(tx.objectStore("kv"));
+            if (mode === "readonly") req.onsuccess = () => res(req.result);          // a read has its answer here
+            tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error);
+            tx.onabort = () => rej(tx.error || new Error("Chrome stopped the change"));
+          }), ASK_MS);
+        } catch (e) {
+          if (this.d === d) { this.d = null; try { d.close(); } catch (x) {} }
+          if (tries) { if (mode === "readwrite") throw new Error("Chrome didn't answer when this page tried to remember the folder. Close every tab of this page, open it again and choose the folder again."); return undefined; }
+        }
+      }
+    },
+    get(k) { return this.op("readonly", st => st.get(k)); },
+    async set(k, v) { await this.op("readwrite", st => st.put(v, k)); },
   };
   const canPickFolder = () => typeof window.showDirectoryPicker === "function";
   async function loadFolder() {
     S.folder = (await kv.get("pd-pos")) || null;
-    S.perm = S.folder ? await S.folder.queryPermission({ mode: "readwrite" }).catch(() => "prompt") : null;
+    // no answer from Chrome in time counts as "wants permission again": Resume filing is offered and the page loads
+    S.perm = S.folder ? await inTime(S.folder.queryPermission({ mode: "readwrite" }), ASK_MS).catch(() => "prompt") : null;
   }
   async function pickFolder() {
     let h;
     try { h = await window.showDirectoryPicker({ id: "sf-pd-pos", mode: "readwrite" }); }
     catch (e) { if (e && e.name === "AbortError") return; S.msg = { ok: false, text: friendlyError(e) }; return render(); }
-    await kv.set("pd-pos", h); S.folder = h; S.perm = "granted";
+    try { await kv.set("pd-pos", h); } catch (e) { S.msg = { ok: false, text: friendlyError(e) }; return render(); }
+    S.folder = h; S.perm = "granted";
     S.msg = { ok: true, text: `PD - POs folder chosen: ${h.name}. POs made here are filed in it as PDFs.` };
     render(); fileWaiting();
   }
   async function resumeFolder() {
-    try { S.perm = await S.folder.requestPermission({ mode: "readwrite" }); } catch (e) { S.perm = "prompt"; }
+    try { S.perm = await inTime(S.folder.requestPermission({ mode: "readwrite" }), 60000); }
+    catch (e) { S.perm = "prompt"; if (e && e.timeout) S.msg = { ok: false, text: "Chrome isn't answering about the PD - POs folder. Close Chrome completely (every window, and its icon by the clock) and open this page again; if it still doesn't answer, restart the computer." }; }
     render(); if (S.perm === "granted") fileWaiting();
   }
   async function pdfLib() {

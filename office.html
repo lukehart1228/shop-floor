@@ -1045,7 +1045,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-11-12.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-01.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -2605,18 +2605,71 @@ if (typeof document !== "undefined") (function () {
   const SAVE_EVERY_MS = 30 * 60 * 1000, SAVE_FIRST_MS = 20 * 1000, SAVE_OVERLAP_MS = 2 * 86400 * 1000, SAVE_BATCH = 20;
   S.save = { supported: typeof window.showDirectoryPicker === "function", od: null, bk: null, sys: null, perm: { od: null, bk: null, sys: null },
              running: false, progress: "", result: null, status: null, missing: false, started: false };
-  // where the two folders are remembered: this browser's own storage (a folder can't be written down any other way)
+  // where the two folders are remembered: this browser's own storage (a folder can't be written down any other way).
+  // 1 Dec (hotfix): Chrome can close that storage under a page that has been open a while ("The database connection is
+  // closing"), and it can stop answering about folders altogether: on the office computer it answered about none of the
+  // three, so they read as "not chosen" and Save now sat on Saving… for good. So every question to Chrome about the storage
+  // or a folder has a time limit, a closed connection is opened again, and a page that can't read the storage says so.
+  const SAVE_ASK_MS = window.SF_SAVE_ASK_MS || 6000, SAVE_LOOK_MS = window.SF_SAVE_LOOK_MS || 20000, SAVE_WALK_MS = 5 * 60 * 1000;
+  const KV_CLOSED = "Chrome didn't open what it remembers on this computer when the page loaded, so the folders chosen here can't be read. Close every office tab and open the office again. Don't choose the folders again: a choice made now would only last until this page closes.";
+  const KV_ONLY_NOW = " But Chrome didn't open what it remembers on this computer, so this choice lasts only until this page closes: close every office tab and open the office again before choosing.";
+  const KV_SLOW = "Chrome didn't answer when the save read or wrote what it remembers on this computer. Close every office tab and open the office again, then press Save now.";
+  const FOLDER_SILENT = (what) => `Chrome isn't answering about the ${what}, so nothing could be saved into it. Close Chrome completely (every window, and its icon by the clock if there is one) and open the office again. If it still says this, restart the computer, and check the OneDrive icon by the clock isn't paused or showing an error.`;
+  function inTime(p, ms, why) {
+    let t;
+    return Promise.race([Promise.resolve(p).finally(() => clearTimeout(t)),
+      new Promise((_, rej) => { t = setTimeout(() => rej({ stop: why, timeout: true }), ms); })]);
+  }
+  /** "granted", "prompt" or "denied" as Chrome says; "silent" when Chrome doesn't answer in time */
+  async function folderPerm(h) {
+    try { return await inTime(h.queryPermission({ mode: "readwrite" }), SAVE_ASK_MS, "silent"); }
+    catch (e) { return e && e.timeout ? "silent" : "prompt"; }
+  }
+  /** Opens a folder far enough to read one name: shows whether Chrome lets the page in, whatever queryPermission did */
+  function folderLook(h, why) { return inTime((async () => { for await (const _ of h.keys()) break; })(), SAVE_LOOK_MS, why); }
+  /** A folder the save may use this time: one Chrome says is allowed, or one Chrome is silent about that still opens */
+  async function folderUsable(h) {
+    if (!h) return null;
+    const p = await folderPerm(h);
+    if (p === "granted") return h;
+    if (p !== "silent") return null;
+    try { await folderLook(h, "silent"); return h; } catch (e) { return null; }
+  }
   const saveKv = {
-    mem: new Map(),
+    mem: new Map(), d: null, p: null, closed: false,
     open() {
       if (!window.indexedDB) return Promise.resolve(null);
-      return this.p || (this.p = new Promise((res) => { const r = indexedDB.open("sf-save", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }));
+      if (this.d) return Promise.resolve(this.d);
+      return this.p || (this.p = inTime(new Promise((res, rej) => { const r = indexedDB.open("sf-save", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("kv");
+          r.onsuccess = () => { const d = r.result;
+            d.onclose = () => { if (saveKv.d === d) saveKv.d = null; };                 // Chrome closed it: opened again next time
+            d.onversionchange = () => { d.close(); if (saveKv.d === d) saveKv.d = null; };
+            res(d); };
+          r.onerror = () => rej(r.error); }), SAVE_ASK_MS, KV_CLOSED)
+        .then(d => { this.d = d; this.closed = false; return d; }, () => { this.closed = true; return null; })
+        .finally(() => { this.p = null; }));
     },
-    async get(k) { const d = await this.open(); if (!d) return this.mem.get(k);
-      return new Promise((res) => { const t = d.transaction("kv").objectStore("kv").get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(undefined); }); },
-    async set(k, v) { const d = await this.open(); if (!d) { this.mem.set(k, v); return; }
-      return new Promise((res, rej) => { const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
+    /** one read or write; if Chrome closed the connection or didn't answer, once more on a new connection */
+    async op(mode, fn) {
+      for (let tries = 0; ; tries++) {
+        const d = await this.open();
+        if (!d) return { mem: true };                          // the storage didn't open: kept until the page closes
+        try {
+          return { value: await inTime(new Promise((res, rej) => {
+            const tx = d.transaction("kv", mode), req = fn(tx.objectStore("kv"));
+            if (mode === "readonly") req.onsuccess = () => res(req.result);          // a read has its answer here
+            tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error);
+            tx.onabort = () => rej(tx.error || new Error("Chrome stopped the change"));
+          }), SAVE_ASK_MS, KV_SLOW) };
+        } catch (e) {
+          if (this.d === d) { this.d = null; try { d.close(); } catch (x) {} }
+          if (tries) throw { stop: KV_SLOW };
+        }
+      }
+    },
+    async get(k) { const r = await this.op("readonly", st => st.get(k)); return r.mem ? this.mem.get(k) : r.value; },
+    async set(k, v) { const r = await this.op("readwrite", st => st.put(v, k)); if (r.mem) this.mem.set(k, v); },
   };
   async function saveState() { const v = await saveKv.get("state"); return v && v.since ? v : { since: { od: null, bk: null }, retry: [] }; }
   async function loadSaveStatus() {
@@ -2626,10 +2679,9 @@ if (typeof document !== "undefined") (function () {
   }
   async function saveLoadHandles() {
     S.save.od = (await saveKv.get("onedrive")) || null; S.save.bk = (await saveKv.get("backup")) || null; S.save.sys = (await saveKv.get("system")) || null;
-    for (const k of ["od", "bk", "sys"]) {
-      const h = S.save[k];
-      S.save.perm[k] = h ? await h.queryPermission({ mode: "readwrite" }).catch(() => "prompt") : null;
-    }
+    const ks = ["od", "bk", "sys"];
+    const perms = await Promise.all(ks.map(k => S.save[k] ? folderPerm(S.save[k]) : null));   // asked together: one wait at most
+    ks.forEach((k, i) => { S.save.perm[k] = perms[i]; });
   }
   function saveShow(text) {
     S.save.progress = text; const el = document.getElementById("saveProgress"); if (el) el.textContent = text;
@@ -2638,7 +2690,7 @@ if (typeof document !== "undefined") (function () {
   async function saveStart() {
     if (S.save.started || !isManager(S.me) || !S.save.supported) return;
     S.save.started = true;
-    await saveLoadHandles();
+    try { await saveLoadHandles(); } catch (e) { S.save.note = e && e.stop ? e.stop : friendlyError(e); }
     render();                                   // show the remembered folders (and Resume saving, if the browser wants permission)
     saveSoon(SAVE_FIRST_MS);
     setInterval(() => saveRun("auto"), SAVE_EVERY_MS);
@@ -2658,8 +2710,9 @@ if (typeof document !== "undefined") (function () {
           return render();
         }
       }
-      await saveKv.set("system", h); S.save.sys = h; S.save.perm.sys = "granted";
-      S.msg = { ok: true, text: `Shop system folder chosen: ${h.name}. The next save files library files into its Database folder and writes Database index.csv there.` };
+      try { await saveKv.set("system", h); } catch (e) { S.msg = { ok: false, text: e && e.stop ? e.stop : friendlyError(e) }; return render(); }
+      S.save.sys = h; S.save.perm.sys = "granted";
+      S.msg = { ok: !saveKv.closed, text: `Shop system folder chosen: ${h.name}. The next save files library files into its Database folder and writes Database index.csv there.${saveKv.closed ? KV_ONLY_NOW : ""}` };
       render(); saveSoon(3000); return;
     }
     const other = S.save[which === "od" ? "bk" : "od"];
@@ -2671,20 +2724,24 @@ if (typeof document !== "undefined") (function () {
         return render();
       }
     }
-    await saveKv.set(which === "od" ? "onedrive" : "backup", h);
-    const st = await saveState(); st.since[which] = null; if (which === "od") st.retry = []; await saveKv.set("state", st);
+    try {
+      await saveKv.set(which === "od" ? "onedrive" : "backup", h);
+      const st = await saveState(); st.since[which] = null; if (which === "od") st.retry = []; await saveKv.set("state", st);
+    } catch (e) { S.msg = { ok: false, text: e && e.stop ? e.stop : friendlyError(e) }; return render(); }
     S.save[which] = h; S.save.perm[which] = "granted";
-    S.msg = { ok: true, text: which === "od"
+    S.msg = { ok: !saveKv.closed, text: (which === "od"
       ? `OneDrive projects folder chosen: ${h.name}. Saves look for each job's folder in it and in the folders one level inside.`
-      : `Backup folder chosen: ${h.name}. The next save copies everything it's missing there.` };
+      : `Backup folder chosen: ${h.name}. The next save copies everything it's missing there.`) + (saveKv.closed ? KV_ONLY_NOW : "") };
     render(); saveSoon(3000);
   }
   async function saveResume() {
     for (const k of ["od", "bk", "sys"]) {
       const h = S.save[k]; if (!h) continue;
-      try { S.save.perm[k] = await h.requestPermission({ mode: "readwrite" }); } catch (e) { S.save.perm[k] = "prompt"; }
+      try { S.save.perm[k] = await inTime(h.requestPermission({ mode: "readwrite" }), 60000, "silent"); }
+      catch (e) { S.save.perm[k] = e && e.timeout ? "silent" : "prompt"; }
     }
-    render(); if (S.save.perm.od === "granted") saveSoon(1000);
+    if ([S.save.perm.od, S.save.perm.bk, S.save.perm.sys].includes("silent")) S.msg = { ok: false, text: FOLDER_SILENT("folders on this computer") };
+    render(); if (S.save.perm.od === "granted" || S.save.perm.od === "silent") saveSoon(1000);
   }
   /** All rows of a request, 500 at a time (Supabase returns at most 1,000 a request; the tests make pages tiny) */
   async function allRows(make) {
@@ -2804,16 +2861,38 @@ if (typeof document !== "undefined") (function () {
                     moved: 0, oldGone: 0, renamed: 0, copies: [], off: 0, filed: 0, library: null };
       let stopped = null;
       try {
-        if (await S.save.od.queryPermission({ mode: "readwrite" }) !== "granted") { S.save.perm.od = "prompt"; throw { stop: "permission" }; }
+        const odPerm = await folderPerm(S.save.od);
+        if (odPerm !== "granted" && odPerm !== "silent") { S.save.perm.od = "prompt"; throw { stop: "permission" }; }
+        if (odPerm === "silent") {                                     // Chrome didn't answer (1 Dec): go on only if the folder opens
+          saveShow("Chrome didn't answer about the folders: trying the OneDrive projects folder…");
+          try { await folderLook(S.save.od, FOLDER_SILENT("OneDrive projects folder")); }
+          catch (e) {
+            if (e && e.name === "NotAllowedError") { S.save.perm.od = "prompt"; throw { stop: "permission" }; }
+            S.save.perm.od = "silent"; throw e && e.stop ? { stop: e.stop } : { stop: FOLDER_SILENT("OneDrive projects folder") };
+          }
+        }
+        S.save.perm.od = "granted";
         let bk = S.save.bk;
         if (!bk) { res.bk = false; res.problems.push("No backup folder has been chosen yet."); }
-        else if (await bk.queryPermission({ mode: "readwrite" }) !== "granted") {
-          S.save.perm.bk = "prompt"; res.bk = false; bk = null; res.problems.push("The backup folder needs permission again: tap Resume saving."); }
-        else { try { for await (const _ of bk.keys()) break; } catch (e) { res.bk = false; bk = null; res.problems.push("Backup drive not connected."); } }
+        else {
+          const bkPerm = await folderPerm(bk);
+          if (bkPerm !== "granted" && bkPerm !== "silent") {
+            S.save.perm.bk = "prompt"; res.bk = false; bk = null; res.problems.push("The backup folder needs permission again: tap Resume saving."); }
+          else {
+            try { await folderLook(bk, FOLDER_SILENT("backup folder")); S.save.perm.bk = "granted"; }
+            catch (e) {
+              res.bk = false; bk = null;
+              if (e && e.name === "NotAllowedError") { S.save.perm.bk = "prompt"; res.problems.push("The backup folder needs permission again: tap Resume saving."); }
+              else if (e && e.timeout) { S.save.perm.bk = "silent"; res.problems.push(FOLDER_SILENT("backup folder")); }
+              else res.problems.push("Backup drive not connected.");
+            }
+          }
+        }
         saveShow("Looking in the OneDrive projects folder…");
         let index;
-        try { index = await indexProjectFolders(S.save.od); }
-        catch (e) { throw { stop: "The OneDrive projects folder couldn't be opened. Check OneDrive is running and the folder is still there, then press Save now." }; }
+        try { index = await inTime(indexProjectFolders(S.save.od), SAVE_WALK_MS, "walk"); }
+        catch (e) { throw { stop: e && e.timeout ? FOLDER_SILENT("OneDrive projects folder")
+          : "The OneDrive projects folder couldn't be opened. Check OneDrive is running and the folder is still there, then press Save now." }; }
         let st = await saveState();
         if (st.layout !== SAVE_LAYOUT) {                               // first save in the Production layout: every job, in both places
           st = { since: { od: null, bk: null }, retry: st.retry || [], layout: SAVE_LAYOUT }; await saveKv.set("state", st); }
@@ -2876,7 +2955,7 @@ if (typeof document !== "undefined") (function () {
     // and the half-hourly save did nothing until the page was reloaded)
     const go = async () => {
       try { await body(); }
-      catch (e) { const why = friendlyError(e); S.save.result = { od: false, bk: false, checked: 0, saved: 0, files: 0, bytes: 0, skipped: [], problems: [why], copies: [], stopped: why, at: new Date().toISOString() }; }
+      catch (e) { const why = e && e.stop ? e.stop : friendlyError(e); S.save.result = { od: false, bk: false, checked: 0, saved: 0, files: 0, bytes: 0, skipped: [], problems: [why], copies: [], stopped: why, at: new Date().toISOString() }; }
       finally { if (S.save.running) { S.save.running = false; S.save.progress = ""; render(); } }
     };
     if (navigator.locks && navigator.locks.request) await navigator.locks.request("sf-save", { ifAvailable: true }, async (lock) => { if (lock) await go(); });
@@ -2921,7 +3000,7 @@ if (typeof document !== "undefined") (function () {
    *  replaces the one at its path only when the zip said replaces (or Luke said so on the drop section). */
   async function saveParked(res, index, bk) {
     const r = await Promise.resolve(db.rpc("parked_to_file")).catch(e => ({ error: e }));
-    const sys = S.save.sys && await S.save.sys.queryPermission({ mode: "readwrite" }).catch(() => "prompt") === "granted" ? S.save.sys : null;
+    const sys = await folderUsable(S.save.sys);
     if (r.error || !Array.isArray(r.data)) { await saveLibraryIndex(res, sys); return; }
     if (r.data.length) saveShow(`Filing ${r.data.length} file${r.data.length === 1 ? "" : "s"} from dropped zips…`);
     const filed = [], holds = [], waitSys = [], waitJob = new Set();
@@ -3012,7 +3091,7 @@ if (typeof document !== "undefined") (function () {
   async function saveArrowPos(res, bk) {
     const r = await Promise.resolve(db.rpc("arrow_pos_to_file")).catch(e => ({ error: e }));
     if (r.error || !Array.isArray(r.data) || !r.data.length) return;
-    const sys = S.save.sys && await S.save.sys.queryPermission({ mode: "readwrite" }).catch(() => "prompt") === "granted" ? S.save.sys : null;
+    const sys = await folderUsable(S.save.sys);
     if (!sys && res.problems.length < 50) res.problems.push(`${r.data.length} Arrow PO${r.data.length === 1 ? " waits" : "s wait"} for Claudes Shop System Folder to be chosen below.`);
     const done = [];
     let PDFLib;
@@ -3060,7 +3139,7 @@ if (typeof document !== "undefined") (function () {
   /** Folders chosen on this computer that the browser wants permission for again (after a restart): the save waits for a click */
   function savePaused() {
     const sv = S.save;
-    return !!(sv && sv.supported && !sv.missing && isManager(S.me) && ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] && sv.perm[k] !== "granted"));
+    return !!(sv && sv.supported && !sv.missing && isManager(S.me) && ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] && sv.perm[k] !== "granted" && sv.perm[k] !== "silent"));
   }
   /** The panel on OneDrive (was Photos; in the ☰ menu since 11 Nov) */
   function savePanel() {
@@ -3074,7 +3153,9 @@ if (typeof document !== "undefined") (function () {
         <p class="sub">This browser can't save into folders. Saving runs in Chrome or Edge on a Windows computer with OneDrive.</p></section>`;
     const folder = (k, what, none) => `<div class="task"><div class="what">${what}: ${sv[k] ? `<b>${esc(sv[k].name)}</b>` : `<span class="meta2">${none}</span>`}</div>
         <div class="detail"><button class="plain" data-savepick="${k}" ${sv.running ? "disabled" : ""}>${sv[k] ? "Change" : "Choose"}</button></div></div>`;
-    const needPerm = ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] && sv.perm[k] !== "granted");
+    const needPerm = ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] && sv.perm[k] !== "granted" && sv.perm[k] !== "silent");
+    const silent = ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] === "silent");      // 1 Dec: Chrome didn't answer about them
+    const kvNote = sv.note || (saveKv.closed ? KV_CLOSED : "");
     const skipped = r ? r.skipped : (st && st.last_skipped) || [];
     const problems = r ? r.problems : (st && st.last_problems) || [];
     return `<section class="panel"><h2>Saving to OneDrive and the hard drive</h2>
@@ -3082,6 +3163,8 @@ if (typeof document !== "undefined") (function () {
       ${folder("od", "OneDrive projects folder", "not chosen on this computer")}
       ${folder("bk", "Backup folder (hard drive)", "not chosen on this computer")}
       ${folder("sys", "Claudes Shop System Folder (the library)", "not chosen on this computer")}
+      ${kvNote ? `<div class="banner warn">${esc(kvNote)}</div>` : ""}
+      ${silent && !needPerm ? `<div class="banner warn">Chrome didn't answer whether this page may still save into these folders. Press Save now: if the folders open, the save runs as usual and this goes away. If it says Chrome isn't answering, close Chrome completely (every window, and its icon by the clock) and open the office again; if that doesn't do it, restart the computer.</div>` : ""}
       ${needPerm ? `<div class="banner warn">The browser wants permission again before it can save into the folders.
           <div class="btns"><button class="go" data-saveresume="1">Resume saving</button></div></div>` : ""}
       ${sv.od ? `<div class="btns" style="margin-top:12px"><button class="go" data-savenow="1" ${sv.running || needPerm ? "disabled" : ""}>Save now</button>
