@@ -19,6 +19,7 @@ const NEW = process.env.OUT || "/tmp/allpages", OLD = process.env.LIVEREPO || "/
 const TEST_URL = "https://abcdefghijtestprojec.supabase.co", TEST_KEY = "sb_publishable_TESTtestTESTtestTEST01";
 const LIVE_URL = "https://fueyfxjxlicqekaqtydi.supabase.co";
 let pass = 0, fail = 0;
+let skip = 0;
 const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : "FAIL"}  ${n}${x && !c ? "  — " + x : ""}`); };
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -140,7 +141,9 @@ const keysOf = (p) => p.evaluate(async () => ({ ls: Object.keys(localStorage).so
   site.liveDir = NEW; net.L = false;
   await p.reload(); await loaded(p); await wait(2500);
   const newVer = await p.evaluate(() => PAGE_VERSION);
-  ok(`The new page at the same address (${newVer}) finds it and sends it, once`, newVer !== oldVer && await notes(L, "Waiting since the old page") === 1
+  // 9 Dec: once the new tablet page is live, both sides run the same page; the version must differ only while they differ (§8)
+  if (newVer === oldVer) { skip++; console.log(`SKIP  The new page at the same address finds it and sends it, once: live and the new side both run ${newVer} (shown 18 Nov, 2026-11-17.1 to 2026-11-19.1)`); }
+  else ok(`The new page at the same address (${newVer}) finds it and sends it, once`, await notes(L, "Waiting since the old page") === 1
      && /All saved/.test(await txt(p, "header")), `${newVer}; sent ${await notes(L, "Waiting since the old page")}; ${await txt(p, "header")}`);
   ok("…the same device id as before, so devices() shows one tablet, on the new page",
      (await p.evaluate(() => localStorage.getItem("sf_device"))) === devBefore
@@ -216,7 +219,7 @@ const keysOf = (p) => p.evaluate(async () => ({ ls: Object.keys(localStorage).so
   await c.ctx.close();
 
   await browser.close(); server.close();
-  console.log(`\n${pass} PASS, ${fail} FAIL`);
+  console.log(`\n${pass} PASS, ${fail} FAIL${skip ? `, ${skip} SKIP` : ""}`);
   await L.admin.end(); await L.pool.end(); await T.admin.end(); await T.pool.end();
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log("FAIL  The test itself stopped: " + (e && e.stack || e)); process.exit(1); });

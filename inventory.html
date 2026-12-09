@@ -210,7 +210,7 @@
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
    Feedback button are in the shared file loaded above, sf-common-2026-11-17.1.js. */
-var PAGE_VERSION = "2026-11-17.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-09.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
@@ -504,6 +504,12 @@ if (typeof document !== "undefined") (function () {
   const DOWN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>`;
   const circ = (n, ok) => `<span class="circ ${ok ? "ok" : ""}" aria-hidden="true">${ok ? CHECK : n}</span>`;
   const probsOf = () => S.pool.filter(p => p.problem && !p.rolled);
+  // a size that can't be read is fixed on the work order; a species or thickness in Setup (9 Dec)
+  const isSizeProb = p => /read the size/.test(p.problem || "");
+  const setupProbs = () => probsOf().filter(p => !isSizeProb(p));
+  const sizeProbs = () => probsOf().filter(isSizeProb);
+  const fixWords = () => { const a = setupProbs().length, b = sizeProbs().length;
+    return [a ? `${a} sheet${a === 1 ? "" : "s"} to match in Setup` : "", b ? `${b} sheet${b === 1 ? "" : "s"} whose size needs fixing on the work order` : ""].filter(Boolean); };
   const noPriceItems = () => S.items.filter(i => i.gl_account && !i.retired && !S.prices.get(i.id));
   const foldOpen = (k, dflt) => (k in S.folds ? !!S.folds[k] : !!dflt);
 
@@ -581,13 +587,13 @@ if (typeof document !== "undefined") (function () {
     // step 3: the roll-over, ticked in place
     const step3 = `<details class="sfold" data-fold="roll" ${foldOpen("roll", false) ? "open" : ""}>
       <summary class="srow ${roDone ? "done" : ""}">${circ(3, roDone)}<span class="tx"><span class="tt">Roll-over</span>
-        <span class="ss">${roDone ? `Reviewed by ${esc(mr.rollover_done_by || "")}` : "Tick the sheets whose lumber hasn't been pulled"}${probs.length ? ` <span class="flag">${probs.length} need${probs.length === 1 ? "s" : ""} Setup</span>` : ""}</span></span>
+        <span class="ss">${roDone ? `Reviewed by ${esc(mr.rollover_done_by || "")}` : "Tick the sheets whose lumber hasn't been pulled"}${probs.length ? ` <span class="flag">${probs.length} need${probs.length === 1 ? "s" : ""} fixing</span>` : ""}</span></span>
         <span class="big num">${pool.length} sheet${pool.length === 1 ? "" : "s"}</span>${CHEV}</summary>
       <div class="fbody flush">${rolloverBody()}</div></details>`;
 
     // what's still standing between now and Close
     const left = [...S.status.filter(s => s.due && !s.done).map(s => s.list_key === "lumber" ? "the lumber count" : `${s.name}'s count`),
-      ...(roDone ? [] : ["the roll-over"]), ...(probs.length ? [`${probs.length} sheet${probs.length === 1 ? "" : "s"} to match in Setup`] : [])];
+      ...(roDone ? [] : ["the roll-over"]), ...fixWords()];
     const leftText = left.length === 1 ? left[0] : left.slice(0, -1).join(", ") + " and " + left[left.length - 1];
     return `<h2>${esc(monthName(m))}</h2><p class="sub">Counted on the last day of the month, ${esc(dayShort(m))}.</p>
       <div class="sec">All month</div>
@@ -638,12 +644,12 @@ if (typeof document !== "undefined") (function () {
           ${p.carried_over ? ` <span class="tag">From ${esc(monthShort(p.upload_month))}</span>` : ""}${p.is_active ? "" : ` <span class="tag">Job not in production</span>`}
           <div class="note">${esc(p.species || "no species")} · ${esc(p.shape || "")} ${esc(p.width || "?")}${p.length ? ` × ${esc(p.length)}` : ""} · ${esc(p.thickness || "?")} · ${p.qty} top${p.qty === 1 ? "" : "s"} · Milling ${p.mill_done} of ${p.mill_required}</div>
           ${p.problem ? `<div style="margin-top:4px"><span class="flag">${esc(p.problem)}</span></div>` : p.leave_out ? `<div class="note">Left out — not lumber</div>` : ""}</div>
-        <div class="bfv"><b class="num">${p.board_feet !== null ? f0(p.board_feet) : "—"}</b><div class="note">${p.board_feet !== null ? `bd ft ${esc(p.stock)}` : p.leave_out ? "left out" : "fix in Setup"}</div></div>
+        <div class="bfv"><b class="num">${p.board_feet !== null ? f0(p.board_feet) : "—"}</b><div class="note">${p.board_feet !== null ? `bd ft ${esc(p.stock)}` : p.leave_out ? "left out" : isSizeProb(p) ? "fix the work order" : "fix in Setup"}</div></div>
         ${p.mill_done > 0 ? `<span class="note" style="width:160px">Pieces counted — lumber is out</span>`
           : `<label class="tick"><input type="checkbox" data-roll="${esc(p.job_id)}|${p.sheet_number}" ${p.rolled ? "checked" : ""} ${closed() ? "disabled" : ""}> Not pulled</label>`}</div>`).join("")
         : `<div class="ro muted">Nothing is still in Milling. Every sheet on the list counts this month.</div>`}
-      <div class="ro robar"><span style="flex:1 1 240px">${rolled.length} sheet${rolled.length === 1 ? "" : "s"} roll${rolled.length === 1 ? "s" : ""} to next month (${f0(rolledBf)} bd ft).${probs.length ? ` ${probs.length} sheet${probs.length === 1 ? " needs" : "s need"} a match in Setup.` : ""}</span>
-        ${probs.length ? `<button class="link" data-go="setup">Match in Setup</button>` : ""}
+      <div class="ro robar"><span style="flex:1 1 240px">${rolled.length} sheet${rolled.length === 1 ? "" : "s"} roll${rolled.length === 1 ? "s" : ""} to next month (${f0(rolledBf)} bd ft).${probs.length ? ` ${fixWords().map(w => w[0].toUpperCase() + w.slice(1)).join(". ")}.` : ""}</span>
+        ${setupProbs().length ? `<button class="link" data-go="setup">Match in Setup</button>` : ""}
         ${closed() ? "" : done ? `<span style="color:var(--teal-ink);font-weight:700">✓ Reviewed by ${esc(monthRow().rollover_done_by)}</span> <button class="link" data-rodone="0">Change it</button>`
                               : `<button class="btn" data-rodone="1">Done — these are right</button>`}</div>`;
   }
@@ -794,7 +800,7 @@ if (typeof document !== "undefined") (function () {
       <div class="kpis"><div class="kpi"><div class="kt">Scrap rate, all lumber</div>${kScrap}</div><div class="kpi"><div class="kt">Inventory value</div>${kValue}</div></div>
       ${isOpen && !monthRow().rollover_done_at ? `<div class="banner">The month-end roll-over isn't done yet<small>Until you pick the sheets whose lumber hasn't been pulled, they count as used and the 0-scrap numbers run high.</small></div>` : ""}
       ${isOpen && !monthRow().lumber_done_at ? `<div class="banner">The lumber count isn't marked done<small>Until it is, "this month's count" is whatever has been typed so far.</small></div>` : ""}
-      ${probs.length ? `<div class="banner">${probs.length} sheet${probs.length === 1 ? "" : "s"} left out of 0-scrap<small>${probs.slice(0, 6).map(p => `${esc(p.project_id)} sheet ${p.sheet_number}: ${esc(p.problem)}`).join(" · ")}${probs.length > 6 ? " …" : ""} — fix in Setup.</small></div>` : ""}
+      ${probs.length ? `<div class="banner">${probs.length} sheet${probs.length === 1 ? "" : "s"} left out of 0-scrap<small>${probs.slice(0, 6).map(p => `${esc(p.project_id)} sheet ${p.sheet_number}: ${esc(p.problem)}`).join(" · ")}${probs.length > 6 ? " …" : ""}${probs.some(p => !isSizeProb(p)) ? " — species and thickness are fixed in Setup." : ""}</small></div>` : ""}
       ${scrapTable(rows)}
       ${valuesTable(vals)}`;
   }
@@ -909,7 +915,7 @@ if (typeof document !== "undefined") (function () {
           <label>GL account (blank = no dollar value)<input id="ei_gl" value="${esc(e ? e.gl_account || "" : { plywood: "1201", metal: "1204-01", finish: "1208", other: "1207" }[L] || "")}"></label>`}
         <button class="btn" data-saveitem>${e && e.id ? "Save" : "Add"}</button>${e && e.id ? `<button class="link" data-canceledit>Cancel</button>` : ""}</div></div>
       <p class="note">Every price change is kept with who made it; a closed month keeps its own prices. Retired items keep their history.</p>`;
-    return `${probs.length ? `<div class="banner">${probs.length} sheet${probs.length === 1 ? " is" : "s are"} left out of the scrap rate until matched<small>${probs.slice(0, 6).map(p => `${esc(p.project_id)} sheet ${p.sheet_number}: ${esc(p.problem)}`).join(" · ")}${probs.length > 6 ? " …" : ""}</small></div>` : ""}
+    return `${probs.length ? `<div class="banner">${probs.length} sheet${probs.length === 1 ? " is" : "s are"} left out of the scrap rate until fixed<small>${probs.slice(0, 6).map(p => `${esc(p.project_id)} sheet ${p.sheet_number}: ${esc(p.problem)}`).join(" · ")}${probs.length > 6 ? " …" : ""}</small></div>` : ""}
       <div class="steps">
       ${fold("species", "Species matches", `Work order name to inventory name · ${spRest.length} matched`, spWait.length ? `${spWait.length} need${spWait.length === 1 ? "s" : ""} you` : "", spWait.length > 0, speciesInner)}
       ${fold("rules", "Thickness rules", `Finished top to stock · ${rules.length} rule${rules.length === 1 ? "" : "s"}`, "", false, rulesInner)}

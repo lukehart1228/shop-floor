@@ -151,7 +151,8 @@ insert into sql_file_catalog (file, run_order, fingerprint, check_fn, replaces) 
   ('partial_sends.sql',     63, 'send_pieces',             'check_partial_sends',      '{schema.sql,ready_issues.sql,send_routes.sql,handoff_recent.sql}'),
   ('which_database.sql',    64, 'which_database',          'check_which_database',     '{tv_coming.sql,direct_counts_off.sql,arrow_pos.sql}'),
   ('profile_first.sql',     65, 'has_profile',             'check_profile_first',      '{problems.sql,job_status.sql}'),
-  ('test_notes.sql',        66, 'test_notes_load',         'check_test_notes',         '{}')
+  ('test_notes.sql',        66, 'test_notes_load',         'check_test_notes',         '{}'),
+  ('inv_taper.sql',         67, 'inv_widest',              'check_inv_taper',          '{inventory.sql}')
 on conflict (file) do update set run_order = excluded.run_order, fingerprint = excluded.fingerprint, check_fn = excluded.check_fn, replaces = excluded.replaces;
 
 -- does the database already have this file's fingerprint?

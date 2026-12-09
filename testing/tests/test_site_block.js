@@ -116,6 +116,8 @@ for (const f of liveFiles) {
   const s = read(LIVE, f);
   for (const m of s.matchAll(/(?:localStorage\.(?:getItem|setItem|removeItem)|indexedDB\.open|caches\.open)\(\s*"([^"]+)"/g)) namesOld.add(m[1]);
   for (const m of s.matchAll(/const (?:SHELL|KEEP) = "([^"]+)"/g)) namesOld.add(m[1]);
+  // 9 Dec: live has the site block since the catch-up zip, so its names are read the way the new side's are too
+  for (const m of s.matchAll(/sfName\(\s*"([^"]+)"/g)) namesOld.add(m[1]);
   for (const m of s.matchAll(/const cacheName = \(kind\) => kind === "page" \? "([^"]+)" : "([^"]+)"/g)) { namesOld.add(m[1]); namesOld.add(m[2]); }
 }
 for (const f of files) {

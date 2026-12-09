@@ -134,6 +134,7 @@ run test_sw_assets         none  SW=$P/sw.js $PW -- node test_sw_assets.js
 run test_site_split_chromium seed OUT=$P LIVEREPO=$REPO $PW -- node test_site_split_chromium.js   # 17 Nov: live and test in one browser share nothing
 run test_drawing_pictures  seed  PAGE=$PAGE $PW -- node test_drawing_pictures.js
 run test_inv_export       seed  OUT=$P $PW -- node test_inv_export.js   # 4 Nov: Export counts on the Inventory page
+run test_inv_taper        seed  OUT=$P $PW -- node test_inv_taper.js    # 9 Dec: a tapered top counts as its wide end; a size Setup can't fix says the work order
 fi
 if in_group browser2; then
 run test_pdf_chromium      seed  $PW -- node test_pdf_chromium.js
