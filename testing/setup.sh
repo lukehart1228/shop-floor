@@ -26,7 +26,7 @@ fi
 # ("UPDATE requires a WHERE clause"). Switched on below for authenticator only, as Supabase does,
 # so every test that signs in like the API meets it (4 Nov: the PO details save stopped on it).
 if [ ! -f /usr/lib/postgresql/16/lib/safeupdate.so ]; then
-  cd /tmp && rm -rf pg-safeupdate-master && curl -sfL https://codeload.github.com/eradman/pg-safeupdate/tar.gz/refs/heads/master | tar xz \
+  cd /tmp && rm -rf pg-safeupdate-master && { curl -sfL https://codeload.github.com/eradman/pg-safeupdate/tar.gz/refs/heads/master | tar xz 2>/dev/null || { rm -rf pg-safeupdate-master; git clone -q --depth 1 https://github.com/eradman/pg-safeupdate pg-safeupdate-master; }; } \
     && cd pg-safeupdate-master && make -s PG_CONFIG=/usr/lib/postgresql/16/bin/pg_config >/dev/null 2>&1 && make -s install PG_CONFIG=/usr/lib/postgresql/16/bin/pg_config >/dev/null 2>&1
 fi
 if [ ! -d /tmp/pg/data ]; then
@@ -40,18 +40,26 @@ if [ -f /usr/lib/postgresql/16/lib/safeupdate.so ]; then
   psql -h /tmp/pg -p 5433 -U postgres -d postgres -qc "do \$\$ begin create role authenticator login noinherit; exception when duplicate_object then null; end \$\$;" -c "alter role authenticator set session_preload_libraries = 'safeupdate';"
 else echo "!! safeupdate didn't build: tests won't catch an update with no where, as Supabase's API does"; fi
 
+# 9 Dec: some sandboxes refuse codeload.github.com (403) but allow github.com. get_repo tries codeload, then a shallow git
+# clone laid out the same way (<repo>-<branch>/), so the rest of this file needn't know which one answered.
+get_repo() {   # get_repo <owner> <repo> <branch> <folder to put <repo>-<branch> in>
+  local o=$1 r=$2 b=$3 d=$4
+  rm -rf "$d/$r-$b" "/tmp/$r-$b.zip"
+  if curl -sfL -o "/tmp/$r-$b.zip" "https://codeload.github.com/$o/$r/zip/refs/heads/$b" && (cd "$d" && unzip -q -o "/tmp/$r-$b.zip"); then return 0; fi
+  rm -rf "$d/$r-$b"
+  git clone -q --depth 1 -b "$b" "https://github.com/$o/$r" "$d/$r-$b" 2>/dev/null && rm -rf "$d/$r-$b/.git"
+}
 echo "== 2. The live repo (codeload works when api.github.com is rate-limited)"
 if [ -z "$KEEP_REPO" ]; then
-  rm -rf $SF/repo /tmp/sf-repo.zip /tmp/shop-floor-main
-  curl -sfL -o /tmp/sf-repo.zip https://codeload.github.com/lukehart1228/shop-floor/zip/refs/heads/main
-  cd /tmp && unzip -q -o sf-repo.zip && mv /tmp/shop-floor-main $SF/repo
+  rm -rf $SF/repo
+  get_repo lukehart1228 shop-floor main /tmp && mv /tmp/shop-floor-main $SF/repo || { echo "!! the live repo couldn't be downloaded (codeload and git both refused)"; exit 22; }
 fi
 
 echo "== 2b. The test repo, the next release (shop-floor-test, 17 Nov)"
 if [ -z "$KEEP_REPO" ]; then
-  rm -rf $SF/test /tmp/sf-test.zip /tmp/shop-floor-test-main
-  if curl -sfL -o /tmp/sf-test.zip https://codeload.github.com/lukehart1228/shop-floor-test/zip/refs/heads/main; then
-    cd /tmp && unzip -q -o sf-test.zip && mv /tmp/shop-floor-test-main $SF/test
+  rm -rf $SF/test
+  if get_repo lukehart1228 shop-floor-test main /tmp; then
+    mv /tmp/shop-floor-test-main $SF/test
   else
     echo "!! shop-floor-test couldn't be downloaded (not made yet, or not public): until it is, the new side is the live repo"
   fi

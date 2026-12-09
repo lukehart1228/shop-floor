@@ -87,9 +87,9 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="sf-common-2026-10-05.1.js"></script>
+<script src="sf-common-2026-11-17.1.js"></script>
 <script>
-var PAGE_VERSION = "2026-11-04.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-11-24.2";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* The Homag router's and the Bend-Tech's computers (Chrome). Files sent from the Prototype lab wait here; Get files saves
    them into the folder chosen on this computer, checks each against its fingerprint, records the pickup, and clears the
@@ -107,6 +107,8 @@ if (typeof document !== "undefined") (function () {
   const problem = keyProblem(SUPABASE_URL, SUPABASE_KEY);
   if (problem) { $("configTitle").textContent = problem.secret ? "Stop — wrong key in this file" : "This page isn’t set up yet"; $("configBody").textContent = problem.text; show("configProblem"); return; }
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  sfGuardDatabase(db);                          // 17 Nov: once someone signs in, the database must be the one this address means
+  sfTestBar();                                  // on test only: TEST, not the real floor
   sfReportDevice(db, "machine", PAGE_VERSION);
 
   let machine = null, rows = [], busy = false, dir = null, perm = null;
@@ -121,24 +123,46 @@ if (typeof document !== "undefined") (function () {
   }
 
   // ---------- the folder on this computer, remembered between visits ----------
-  const idb = { p: null, open() { return this.p || (this.p = new Promise((res, rej) => { const r = indexedDB.open("sf-machine", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  // 24 Nov (hotfix): every question to Chrome about the folder gets 6 seconds. On 24 Nov the Homag's Chrome never answered
+  // which folder it remembered, so this box stayed empty with no button and Get files stayed grey. Now the box always
+  // fills in: when Chrome doesn't answer it says so and offers Choose the folder, and a late answer still fills it in.
+  const ASK_MS = 6000, NO_ANSWER = { noAnswer: true };
+  const ask = (promise) => Promise.race([Promise.resolve(promise), new Promise(res => setTimeout(() => res(NO_ANSWER), ASK_MS))]);
+  const idb = { p: null, open() { return this.p || (this.p = new Promise((res, rej) => { const r = indexedDB.open(sfName("sf-machine"), 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("blocked")); })); },
     async get(k) { const d = await this.open(); return new Promise((res) => { const r = d.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); },
     async set(k, v) { const d = await this.open(); return new Promise((res) => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } };
+  let stuck = "", remembered = true, chosenHere = false;   // stuck: what Chrome didn't answer about; remembered: the chosen folder was kept for next time
   async function loadFolder() {
+    stuck = ""; remembered = true; chosenHere = false;
     if (!canFolder) { dir = null; perm = null; return; }
-    try { dir = await idb.get("folder-" + machine); perm = dir ? await dir.queryPermission({ mode: "readwrite" }) : null; } catch (e) { dir = null; perm = null; }
+    const m = machine; let step = "the folder it remembers";
+    const reading = (async () => { const d = await idb.get("folder-" + m); if (!d) return { d: null, p: null };
+      step = "permission for " + d.name; return { d, p: await d.queryPermission({ mode: "readwrite" }) }; })().catch(() => ({ d: null, p: null }));
+    const r = await ask(reading);
+    if (r !== NO_ANSWER) { dir = r.d; perm = r.p; return; }
+    stuck = step; dir = null; perm = null;
+    reading.then((late) => { if (chosenHere || machine !== m) return; stuck = ""; dir = late.d; perm = late.p; renderFolder(); renderWaiting(); });   // Chrome answered after all
   }
   function renderFolder() {
     let h;
+    const what = machine === "homag" ? "WoodWOP opens programs from" : "Bend-Tech imports parts from";
     if (!canFolder) h = `<h3>Where files go</h3><p>This browser can’t save into a chosen folder, so files go to <b>Downloads</b>. In Chrome, they can go straight into the machine’s folder.</p>`;
-    else if (!dir) h = `<h3>Where files go</h3><p>Choose the folder ${machine === "homag" ? "WoodWOP opens programs from" : "Bend-Tech imports parts from"}. You only do this once on this computer.</p><button class="go" id="pickBtn">Choose the folder</button>`;
+    else if (!dir && stuck) h = `<h3>Where files go</h3><p>Chrome didn’t say which folder this computer uses (no answer about ${esc(stuck)} after ${ASK_MS / 1000} seconds). Choose the folder ${what}, and files go straight in.</p><button class="go" id="pickBtn">Choose the folder</button><p class="sub" style="margin:10px 0 0">If Chrome answers later, this box fills in by itself.</p>`;
+    else if (!dir) h = `<h3>Where files go</h3><p>Choose the folder ${what}. You only do this once on this computer.</p><button class="go" id="pickBtn">Choose the folder</button>`;
+    else if (perm === "denied") h = `<h3>Where files go</h3><div class="folder"><span>Folder: <b>${esc(dir.name)}</b></span><button class="go" id="pickBtn">Choose ${esc(dir.name)} again</button></div><p class="sub" style="margin:10px 0 0">Chrome has blocked saving into ${esc(dir.name)} on this computer, so Allow can’t ask. Press the button and pick the same folder; Chrome asks once more.</p>`;
     else if (perm !== "granted") h = `<h3>Where files go</h3><div class="folder"><span>Folder: <b>${esc(dir.name)}</b></span><button class="go" id="allowBtn">Allow saving into ${esc(dir.name)}</button><button class="link" id="pickBtn">Choose another</button></div><p class="sub">Chrome asks again after it’s been closed. Press Allow, then Allow on Chrome’s question.</p>`;
-    else h = `<div class="folder"><span>Files go into <b>${esc(dir.name)}</b>${SORTED[machine] ? `, sorted into <b>hundreds › job › item</b> folders` : ""}</span><button class="link" id="pickBtn">Choose another folder</button></div>`;
+    else h = `<div class="folder"><span>Files go into <b>${esc(dir.name)}</b>${SORTED[machine] ? `, sorted into <b>hundreds › job › item</b> folders` : ""}</span><button class="link" id="pickBtn">Choose another folder</button></div>${remembered ? "" : `<p class="sub" style="margin:10px 0 0">Chrome didn’t keep this choice, so it may ask for the folder again next time.</p>`}`;
     $("folderCard").innerHTML = h;
     const pb = $("pickBtn"); if (pb) pb.onclick = async () => {
-      try { const h2 = await window.showDirectoryPicker({ id: "sf-machine", mode: "readwrite" }); await idb.set("folder-" + machine, h2); dir = h2; perm = await dir.queryPermission({ mode: "readwrite" }); }
-      catch (e) { if (e && e.name !== "AbortError") alert("That folder couldn’t be used: " + (e.message || e)); }
+      let h2;
+      try { h2 = await window.showDirectoryPicker({ id: "sf-machine", mode: "readwrite" }); }
+      catch (e) { if (e && e.name !== "AbortError") alert("That folder couldn’t be used: " + (e.message || e)); renderFolder(); renderWaiting(); return; }
+      const notHere = sfFolderProblem(h2.name); if (notHere) { alert(notHere); return; }   // 17 Nov: on test, only a folder named Production TEST
+      chosenHere = true; stuck = ""; dir = h2;
+      const q = await ask(h2.queryPermission({ mode: "readwrite" }).catch(() => "granted"));
+      perm = q === NO_ANSWER ? "granted" : q;   // the picker itself just gave permission; a question Chrome doesn't answer doesn't take it back
+      remembered = (await ask(idb.set("folder-" + machine, h2).catch(() => false))) === true;
       renderFolder(); renderWaiting();
     };
     const ab = $("allowBtn"); if (ab) ab.onclick = async () => { try { perm = await dir.requestPermission({ mode: "readwrite" }); } catch (e) { perm = "prompt"; } renderFolder(); renderWaiting(); };
@@ -188,7 +212,7 @@ if (typeof document !== "undefined") (function () {
     $("waitTitle").textContent = w.length ? `Waiting for this machine (${w.length})` : "Nothing waiting";
     $("waitList").innerHTML = w.length ? `<ul class="files">${w.map(r => line(r, `<span class="tag wait">Waiting</span>`)).join("")}</ul>` : `<p class="sub">When a file is sent to the ${esc(NAMES[machine])}, it shows here.</p>`;
     const blocked = canFolder && (!dir || perm !== "granted");
-    $("getRow").innerHTML = w.length ? `<button class="go big" id="getBtn" ${blocked || busy ? "disabled" : ""}>Get files (${w.length})</button>${blocked ? ` <span class="sub">Choose or allow the folder first.</span>` : ""}` : "";
+    $("getRow").innerHTML = w.length ? `<button class="go big" id="getBtn" ${blocked || busy ? "disabled" : ""}>Get files (${w.length})</button>${blocked ? ` <span class="sub">Choose or allow the folder in the box above first.</span>` : ""}` : "";
     const gb = $("getBtn"); if (gb) gb.onclick = getFiles;
   }
   function renderOthers() {
@@ -244,7 +268,9 @@ if (typeof document !== "undefined") (function () {
         const sha = hex(await crypto.subtle.digest("SHA-256", buf));
         if (sha !== r.sha256) throw new Error("it arrived different from the file that was sent, so it wasn’t saved. Try again");
         if (canFolder) {
-          if (await dir.queryPermission({ mode: "readwrite" }) !== "granted") { perm = "prompt"; renderFolder(); throw new Error("Chrome needs permission for the folder again: press Allow, then Get files"); }
+          const now = await ask(dir.queryPermission({ mode: "readwrite" }));   // no answer in 6 seconds: try the save anyway, and a refusal says so below
+          if (now !== NO_ANSWER && now !== "granted") { perm = now === "denied" ? "denied" : "prompt"; renderFolder();
+            throw new Error(perm === "denied" ? "Chrome has blocked the folder: in the box above, choose it again, then Get files" : "Chrome needs permission for the folder again: press Allow in the box above, then Get files"); }
           const { folder, where } = await folderFor(r);
           const fh = await folder.getFileHandle(r.file_name, { create: true });
           const w = await fh.createWritable(); await w.write(buf); await w.close();
@@ -260,7 +286,7 @@ if (typeof document !== "undefined") (function () {
         out.push(`<li><span class="fname">${esc(r.file_name)}</span><span class="tag ok">${canFolder ? "Saved into " + esc(savedWhere) : "In Downloads"}</span></li>`);
       } catch (e) {
         out.push(`<li><span class="fname">${esc(r.file_name)}<span class="meta">Not got: ${esc(e.message || e)}.</span></span><span class="tag warn">Not got</span></li>`);
-        if (perm === "prompt") break;
+        if (perm !== "granted") break;
       }
     }
     $("results").innerHTML = out.length ? `<h3 style="margin-top:16px">Just now</h3><ul class="files">${out.join("")}</ul>` : "";

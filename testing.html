@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#181D2E">
+<title>What’s new and notes · Production</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --midnight:#181D2E; --orange:#ED5E0F; --bright:#F0A721; --teal:#00B4B2; --teal-ink:#00807E; --teal-bg:#DDF2F1;
+         --sawdust:#FFF4D5; --gray:#C2BAA0; --paper:#EFEDE6; --line:#E4DFCF; --ink2:#6B7082; --warn:#7A4400; --edge:#9B957E; }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--paper); color:var(--midnight); font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:17px; line-height:1.45}
+  header{background:var(--midnight); color:var(--sawdust); padding:14px 16px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
+  .brand{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.16em; color:var(--orange)}
+  .brand span{color:var(--sawdust)}
+  header h1{margin:0; font-size:21px; font-weight:600}
+  main{max-width:620px; margin:0 auto; padding:16px 14px 60px}
+  .cond{font-family:'Barlow Condensed',sans-serif}
+  h2.big{font-family:'Barlow Condensed',sans-serif; font-size:32px; line-height:1.05; margin:4px 0 4px}
+  .sub{color:var(--ink2); margin:0 0 14px}
+  .card{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 14px 12px; margin-bottom:14px}
+  .card h3{font-family:'Barlow Condensed',sans-serif; font-size:24px; line-height:1.12; margin:0 0 2px}
+  .when{color:var(--ink2); font-size:14px; margin:0 0 8px}
+  h4{font-family:'Barlow Condensed',sans-serif; font-size:18px; color:var(--ink2); margin:12px 0 4px}
+  .tabs{display:flex; border-bottom:2px solid var(--midnight); margin-bottom:14px}
+  .tabs button{flex:1; border:0; background:none; color:var(--ink2); padding:10px 4px 9px; font:600 19px/1 'Barlow Condensed',sans-serif; cursor:pointer; border-radius:8px 8px 0 0}
+  .tabs button[aria-selected="true"]{background:var(--midnight); color:var(--sawdust)}
+  ul.try{list-style:none; margin:0; padding:0}
+  ul.try li{border-top:1px solid var(--line)}
+  ul.try label{display:flex; gap:12px; align-items:flex-start; padding:10px 0; cursor:pointer}
+  ul.try input{position:absolute; opacity:0}
+  .box{flex:none; width:26px; height:26px; border:2px solid var(--edge); border-radius:6px; margin-top:1px; display:grid; place-items:center}
+  ul.try input:checked + .box{background:var(--teal); border-color:var(--teal)}
+  ul.try input:checked + .box::after{content:""; width:7px; height:13px; border:solid #fff; border-width:0 3px 3px 0; transform:rotate(45deg) translate(-1px,-1px)}
+  ul.try input:focus-visible + .box{outline:3px solid var(--bright); outline-offset:2px}
+  .who{display:block; color:var(--teal-ink); font-size:14px; font-weight:500}
+  .note{border-top:1px solid var(--line); padding:9px 0}
+  .note .by{font-weight:600; font-size:15px}
+  .note .by small{color:var(--ink2); font-weight:400; font-size:14px}
+  .note p{margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere}
+  .note .about{color:var(--ink2); font-size:14px; margin-top:3px}
+  .tag{display:inline-block; background:var(--teal-bg); color:var(--teal-ink); font-size:13px; font-weight:700; border-radius:6px; padding:1px 8px; margin-left:6px}
+  .none{color:var(--ink2); border-top:1px solid var(--line); padding:9px 0; margin:0; font-size:15px}
+  textarea{width:100%; min-height:64px; margin-top:8px; padding:9px 10px; border:1.5px solid var(--gray); border-radius:9px; font:inherit; resize:vertical; background:#fff; color:var(--midnight)}
+  input[type=email],input[type=password]{width:100%; font:inherit; padding:10px 12px; border:1px solid var(--gray); border-radius:9px}
+  label.f{display:block; font-weight:600; margin:12px 0 4px}
+  .row{display:flex; gap:8px; margin-top:8px}
+  button{font:inherit; font-weight:600; border-radius:10px; padding:10px 16px; cursor:pointer; border:1px solid var(--gray); background:#fff; color:var(--midnight)}
+  button.go{background:var(--midnight); color:var(--sawdust); border-color:var(--midnight)}
+  button.good{color:var(--teal-ink); border:2px solid var(--teal)}
+  .row button{flex:1; min-height:46px; font:600 19px/1 'Barlow Condensed',sans-serif}
+  button.link{background:none; border:none; padding:4px 0; color:var(--ink2); text-decoration:underline; font-weight:500; font-size:14px}
+  button:disabled{opacity:.45; cursor:default}
+  button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--bright); outline-offset:2px}
+  .bad{background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright); border-radius:10px; padding:12px 14px; margin:10px 0}
+  .alarm{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:20px}
+  ul.coming{list-style:none; margin:0; padding:0}
+  ul.coming li{padding:11px 0; border-top:1px solid var(--line)}
+  ul.coming li:first-child{border-top:0}
+  ul.coming b{display:block; font:600 20px/1.15 'Barlow Condensed',sans-serif}
+  ul.coming span{color:var(--ink2); font-size:15px}
+  .whoami{display:flex; justify-content:space-between; color:var(--ink2); font-size:14px; margin-bottom:6px; flex-wrap:wrap; gap:8px}
+  .copied textarea{min-height:160px; font-size:14px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">PURPOSEFUL <span>DESIGN</span></div>
+  <h1>What’s new and notes</h1>
+</header>
+<main>
+  <section id="configProblem" class="alarm" hidden><h2 id="configTitle">This page isn’t set up yet</h2><p id="configBody"></p></section>
+
+  <section id="liveOnly" class="card" hidden>
+    <h3>For the test app only</h3>
+    <p>What’s new and notes is where testers try a change before it goes to the floor and leave notes. It works only in the test app; this is the live app, so there is nothing here.</p>
+  </section>
+
+  <section id="signIn" class="card" hidden>
+    <h3>Sign in</h3>
+    <p class="sub">With your own test login.</p>
+    <form id="signInForm">
+      <label class="f" for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <label class="f" for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+      <button class="go" style="margin-top:16px; width:100%" type="submit" id="signInBtn">Sign in</button>
+    </form>
+    <div id="signInError" class="bad" hidden></div>
+  </section>
+
+  <section id="area" hidden>
+    <div class="whoami"><span id="whoLine"></span><span><button class="link" id="refreshBtn">Check for new notes</button> · <button class="link" id="signOutBtn">Sign out</button></span></div>
+    <h2 class="big">What’s new on test</h2>
+    <p class="sub" id="lede"></p>
+    <div id="problem" class="bad" hidden></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-now" data-tab="now" aria-selected="true"></button>
+      <button role="tab" id="t-coming" data-tab="coming" aria-selected="false"></button>
+      <button role="tab" id="t-notes" data-tab="notes" aria-selected="false"></button>
+    </div>
+    <section id="p-now"></section>
+    <section id="p-coming" hidden></section>
+    <section id="p-notes" hidden></section>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+<script src="sf-common-2026-11-17.1.js"></script>
+<script src="sf-whats-new.js"></script>
+<script>
+var PAGE_VERSION = "2026-12-09.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+
+/* What's new and notes (19 Nov). The test app's list of what is on test before it goes to the floor (sf-whats-new.js) with things to
+   try, ticks and notes from everyone testing (test_notes.sql). Reached by tapping the TEST bar. On the live app it says it
+   is for test only and reads nothing. Notes are never deleted; Luke and David mark one dealt with. */
+if (typeof document !== "undefined") (function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const show = (id, on = true) => { $(id).hidden = !on; };
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const when = (t) => new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const W = window.SF_WHATS_NEW || { changes: [], coming: [] };
+
+  const siteProblem = sfSiteProblem();
+  if (siteProblem) { $("configBody").textContent = siteProblem; show("configProblem"); return; }
+  if (SF_SITE !== "test") { show("liveOnly"); return; }
+  const problem = keyProblem(SUPABASE_URL, SUPABASE_KEY);
+  if (problem) { $("configTitle").textContent = problem.secret ? "Stop — wrong key in this file" : "This page isn’t set up yet"; $("configBody").textContent = problem.text; show("configProblem"); return; }
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  sfGuardDatabase(db);                          // 17 Nov: once someone signs in, the database must be the one this address means
+  sfTestBar();                                  // on test only: TEST, not the real floor
+  sfReportDevice(db, "testing", PAGE_VERSION);
+
+  const S = { me: null, notes: [], ticks: [], tab: "now", busy: false, copied: "", drafts: {} };
+
+  function friendly(e) {
+    const m = String((e && (e.message || e.error_description)) || e || "");
+    if (isNetworkError(e)) return "Couldn’t reach the app. Check the internet connection and try again. Your note is still in the box.";
+    if (/invalid login credentials/i.test(m)) return "That email and password didn’t match.";
+    if (/test_notes|test_note_add|test_tick_set|schema cache|PGRST20|42883|42P01/i.test(m + " " + String((e && e.code) || ""))) return "Notes aren’t set up in the test database yet (test_notes.sql). Tell Luke.";
+    return m || "Something went wrong, with no further detail.";
+  }
+  const titleOf = (key) => { const c = W.changes.find(x => x.key === key); return c ? c.title : "Something else"; };
+
+  async function load() {
+    const r = await db.rpc("test_notes_load", {});
+    if (r.error) { $("problem").textContent = friendly(r.error); show("problem"); return false; }
+    show("problem", false);
+    S.me = r.data.me; S.notes = r.data.notes || []; S.ticks = r.data.ticks || [];
+    return true;
+  }
+
+  function noteHtml(n, withAbout) {
+    return `<div class="note"><div class="by">${esc(n.by)} <small>${esc(when(n.at))}</small>${n.done_at ? `<span class="tag">Dealt with</span>` : ""}</div>
+      <p>${esc(n.body)}</p>${withAbout ? `<div class="about">About: ${esc(titleOf(n.about))}</div>` : ""}
+      ${S.me && S.me.manager ? `<button class="link" data-mark="${esc(n.id)}" data-done="${n.done_at ? "0" : "1"}">${n.done_at ? "Not dealt with after all" : "Mark dealt with"}</button>` : ""}</div>`;
+  }
+  function writer(about, label) {
+    return `<textarea data-box="${esc(about)}" aria-label="${esc(label)}" placeholder="What did you notice?">${esc(S.drafts[about] || "")}</textarea>
+      <div class="row"><button class="good" data-good="${esc(about)}" ${S.busy ? "disabled" : ""}>Looks good</button><button class="go" data-add="${esc(about)}" ${S.busy ? "disabled" : ""}>Add note</button></div>`;
+  }
+
+  function render() {
+    const open = S.notes.filter(n => !n.done_at).length;
+    $("lede").textContent = `${W.release ? W.release + ". " : ""}Try each change, tick what you tried, and leave a note. Everyone testing sees the same notes.`;
+    $("t-now").textContent = `On test (${W.changes.length})`;
+    $("t-coming").textContent = `Coming (${W.coming.length})`;
+    $("t-notes").textContent = `Notes (${open})`;
+    ["now", "coming", "notes"].forEach(t => { show("p-" + t, t === S.tab); $("t-" + t).setAttribute("aria-selected", t === S.tab ? "true" : "false"); });
+
+    $("p-now").innerHTML = W.changes.map(c => {
+      const mine = S.notes.filter(n => n.about === c.key);
+      const tries = (c.tries || []).filter(t => !t.gone);
+      return `<article class="card"><h3>${esc(c.title)}</h3><p class="when">${esc(c.when || "")}</p><p style="margin:0 0 4px">${esc(c.what || "")}</p>
+        ${tries.length ? `<h4>Try this</h4><ul class="try">${tries.map(t => {
+          const by = S.ticks.filter(k => k.change === c.key && k.line === t.key);
+          const on = by.some(k => k.mine);
+          return `<li><label><input type="checkbox" data-change="${esc(c.key)}" data-line="${esc(t.key)}" ${on ? "checked" : ""} ${S.busy ? "disabled" : ""}><span class="box"></span>
+            <span>${esc(t.text)}${by.length ? `<span class="who">Tried by ${esc(by.map(k => k.by).join(", "))}</span>` : ""}</span></label></li>`; }).join("")}</ul>` : ""}
+        <h4>Notes</h4>${mine.length ? mine.map(n => noteHtml(n, false)).join("") : `<p class="none">No notes yet.</p>`}
+        ${writer(c.key, "A note about " + c.title)}</article>`;
+    }).join("") +
+    `<article class="card"><h3>Something else</h3><p style="margin:0 0 4px">Anything that doesn’t belong to one change: something slow, a word that reads wrong, an idea.</p>
+      ${S.notes.filter(n => !W.changes.some(c => c.key === n.about)).map(n => noteHtml(n, n.about !== "")).join("")}${writer("", "A note about something else")}</article>`;
+
+    $("p-coming").innerHTML = `<p class="sub">Not on test yet. Each one moves to On test when it’s ready to try${W.freeze ? `; everything is on test by ${esc(W.freeze)}` : ""}.</p>
+      <article class="card"><ul class="coming">${W.coming.map(c => `<li><b>${esc(c.title)}</b><span>${esc(c.what || "")}</span></li>`).join("")}</ul></article>`;
+
+    const sorted = S.notes.slice().sort((a, b) => (!!a.done_at - !!b.done_at) || (new Date(b.at) - new Date(a.at)));
+    $("p-notes").innerHTML = `<p class="sub">Every note, open ones first. Nothing is deleted.</p>
+      ${S.me && S.me.manager ? `<div class="row" style="margin:0 0 12px"><button data-copy="1">Copy all notes for Claude</button></div>
+        ${S.copied ? `<div class="copied"><div class="sub" style="margin:0">Copied. Paste it at the start of a build chat. If it didn’t copy, select the text below.</div><textarea readonly>${esc(S.copied)}</textarea></div>` : ""}` : ""}
+      <article class="card">${sorted.length ? sorted.map(n => noteHtml(n, true)).join("") : `<p class="none" style="border:0">No notes yet.</p>`}</article>`;
+  }
+
+  async function act(fn, args, after) {
+    if (S.busy) return; S.busy = true; render();
+    let err = null;
+    try { const r = await db.rpc(fn, args); err = r.error; } catch (e) { err = e; }
+    if (!err && after) after();
+    await load(); S.busy = false; render();
+    if (err) { $("problem").textContent = friendly(err); show("problem"); }
+  }
+
+  document.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.box !== undefined) S.drafts[e.target.dataset.box] = e.target.value; });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.dataset.tab) { S.tab = b.dataset.tab; render(); return; }
+    if (b.dataset.add !== undefined || b.dataset.good !== undefined) {
+      const about = b.dataset.add !== undefined ? b.dataset.add : b.dataset.good;
+      let text = (S.drafts[about] || "").trim();
+      if (b.dataset.good !== undefined) text = text ? "Looks good. " + text : "Looks good.";
+      if (!text) { const box = document.querySelector(`textarea[data-box="${CSS.escape(about)}"]`); if (box) { box.placeholder = "Type a few words first, then Add note."; box.focus(); } return; }
+      const id = S.pendingId && S.pendingFor === about + "|" + text ? S.pendingId : newId();   // the same note sent again keeps its id
+      S.pendingId = id; S.pendingFor = about + "|" + text;
+      act("test_note_add", { p_client_id: id, p_about: about, p_body: text }, () => { S.drafts[about] = ""; S.pendingId = null; });
+      return;
+    }
+    if (b.dataset.mark) { act("test_note_mark", { p_id: b.dataset.mark, p_done: b.dataset.done === "1" }); return; }
+    if (b.dataset.copy) {
+      S.copied = `What's new and notes, copied ${when(new Date())}${W.release ? " (" + W.release + ")" : ""}\n` + S.notes.map(n =>
+        `[${n.done_at ? "dealt with" : "open"}] ${titleOf(n.about)} | ${n.by}, ${when(n.at)}: ${n.body}`).join("\n") +
+        "\n\nTicks:\n" + W.changes.map(c => (c.tries || []).filter(t => !t.gone).map(t => {
+          const by = S.ticks.filter(k => k.change === c.key && k.line === t.key).map(k => k.by);
+          return `${c.title} / ${t.text}: ${by.length ? by.join(", ") : "nobody yet"}`; }).join("\n")).join("\n");
+      try { navigator.clipboard.writeText(S.copied).catch(() => {}); } catch (err) {}
+      render(); return;
+    }
+  });
+  document.addEventListener("change", (e) => {
+    const c = e.target; if (!c.dataset || !c.dataset.change) return;
+    act("test_tick_set", { p_change: c.dataset.change, p_line: c.dataset.line, p_ticked: c.checked });
+  });
+
+  async function enter(user) {
+    show("signIn", false); show("area");
+    $("whoLine").textContent = "Signed in as " + (user.email || "");
+    if (await load()) $("whoLine").textContent = "Signed in as " + S.me.name;
+    render();
+  }
+  function leave() { show("area", false); show("signIn"); }
+  db.auth.getSession().then(({ data }) => data.session ? enter(data.session.user) : leave());
+  $("signInForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); show("signInError", false); $("signInBtn").disabled = true;
+    const { data, error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    $("signInBtn").disabled = false;
+    if (error) { $("signInError").textContent = friendly(error); show("signInError"); return; }
+    enter(data.user);
+  });
+  $("signOutBtn").addEventListener("click", async () => { await db.auth.signOut(); leave(); });
+  $("refreshBtn").addEventListener("click", async () => { await load(); render(); });
+})();
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@ const fs = require("fs"), http = require("http"), path = require("path");
 const { chromium } = require("/home/claude/.npm-global/lib/node_modules/playwright");
 const L = require("./pgsupa");
 const NEW = process.env.OUT || "/tmp/allpages", OLD = process.env.LIVEREPO || "/home/claude/sf/repo";
-// test's two values as they'll look once a chat fills them in (the files carry PASTE- placeholders until then)
+// stand-ins for test's two values (18 Nov: the files carry the real test project's since it was set up; before that, PASTE- placeholders)
 const TEST_URL = "https://abcdefghijtestprojec.supabase.co", TEST_KEY = "sb_publishable_TESTtestTESTtestTEST01";
 const LIVE_URL = "https://fueyfxjxlicqekaqtydi.supabase.co";
 let pass = 0, fail = 0;
@@ -40,7 +40,9 @@ function testDbClient() {
 // "GitHub Pages": both sites on one name. live serves OLD (today's repo) until the switch, then NEW; test serves NEW.
 const site = { liveDir: OLD, swapLive: false, swapTest: false };
 const fill = (s, which) => {
-  s = s.replace(/(supabase\.js") integrity="[^"]+"/, "$1").replace(/PASTE-TEST-PROJECT-URL/g, TEST_URL).replace(/PASTE-TEST-PUBLISHABLE-KEY/g, TEST_KEY);
+  s = s.replace(/(supabase\.js") integrity="[^"]+"/, "$1").replace(/PASTE-TEST-PROJECT-URL/g, TEST_URL).replace(/PASTE-TEST-PUBLISHABLE-KEY/g, TEST_KEY)
+       // 18 Nov: since the test project exists the files carry its real address and key; stand them in the same way
+       .replace(/(test: \{ folder: "shop-floor-test", url: ")[^"]+(", key: ")[^"]+(")/g, `$1${TEST_URL}$2${TEST_KEY}$3`);
   // the wrong-database cases: a block filled in wrongly, so the address points at the other site's database
   if (which === "test" && site.swapTest) s = s.split(`url: "${TEST_URL}"`).join(`url: "${LIVE_URL}"`);
   if (which === "live" && site.swapLive) s = s.split(`url: "${LIVE_URL}"`).join(`url: "${TEST_URL}"`);
@@ -151,8 +153,8 @@ const keysOf = (p) => p.evaluate(async () => ({ ls: Object.keys(localStorage).so
   ok("Live: a second note waits", /1 entry waiting to send/.test(await txt(p, "header")));
   const t = await ctx.newPage();
   await t.goto(TEST); await loaded(t); await controlled(t); await wait(1500);
-  ok("Test opens in the same browser with its bar across the top: TEST, not the real floor",
-     (await txt(t, "#sfTestBar")) === "TEST, not the real floor" && /^TEST · /.test(await t.title()) && asked.T.includes("which_database"), await txt(t, "#sfTestBar"));
+  ok("Test opens in the same browser with its bar across the top: TEST, not the real floor (19 Nov: and a link to What's new)",
+     /^TEST, not the real floor( · What.s new)?$/.test(await txt(t, "#sfTestBar")) && /^TEST · /.test(await t.title()) && asked.T.includes("which_database"), await txt(t, "#sfTestBar"));
   ok("Test doesn't see live's waiting note", !/waiting to send/.test(await txt(t, "header")) && /All saved/.test(await txt(t, "header")), await txt(t, "header"));
   net.T = true; await feedback(t, "Test, waiting");
   ok("Test: its own note waits", /1 entry waiting to send/.test(await txt(t, "header")));

@@ -85,6 +85,8 @@ run test_direct_counts_off none  F=$NEWSQL/direct_counts_off.sql -- bash $B/test
 [ -f $B/monday_standin.py ] && run test_connector_safety none -- bash $B/test_connector_safety.sh || { want test_connector_safety && row test_connector_safety skipped "needs helpers/monday_standin.py"; }
 # 12 Nov: the checks release (R-26's two days, retiring a placeholder, R-14 accepted, the device line) on a database made to look like live
 run test_checks_clean      none  SQL=$NEWSQL -- bash $B/test_checks_clean.sh
+run test_profile_first     none  F=$NEWSQL/profile_first.sql SQL=$NEWSQL -- bash $B/test_profile_first.sh   # 18 Nov (R-30): a login with no profile reads nothing; everyone with one reads what they did
+run test_testing_page      seed  OUT=$P -- node test_testing_page.js   # 19 Nov: What's new and notes (testing.html, test_notes.sql, the TEST bar link)
 fi
 
 # 4. pages, no browser engine (two sections)
@@ -136,8 +138,10 @@ fi
 if in_group browser2; then
 run test_pdf_chromium      seed  $PW -- node test_pdf_chromium.js
 run test_onedrive_save_chromium seed OUT=$P $PW -- node test_onedrive_save_chromium.js
+run test_folder_silence_chromium seed OUT=$P LIVEREPO=$REPO $PW -- node test_folder_silence_chromium.js   # 1 Dec (hotfix): the office's save and Purchasing when Chrome stops answering about folders
 run test_tv_coming         seed  OUT=$P $PW -- node test_tv_coming.js
 run test_machine_files     seed  OUT=$P $PW -- node test_machine_files.js
+run test_machine_folder    seed  PAGE=$P/machine.html LIVEPAGE=$REPO/machine.html DIR=$P $PW -- node test_machine_folder.js   # 24 Nov (hotfix): the Machine files folder box always fills in
 want test_step_chromium && row test_step_chromium skipped "retired 11 Nov: step.html left GitHub (the 3D viewer is test_design_viewer_chromium)"
 run test_zip_drop          seed  OUT=$P $PW -- node test_zip_drop.js
 run test_zip_filing_chromium seed OUT=$P $PW -- node test_zip_filing_chromium.js

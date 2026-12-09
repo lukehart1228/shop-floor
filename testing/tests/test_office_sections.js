@@ -102,6 +102,11 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
   ok("…each item just its name, with no description under it (Luke, 4 Nov)", (await p.$$(".menu small")).length === 0);
   await p.click("[data-menuclose]"); await p.click('header.top [data-section="deliveries"]');
   await p.waitForFunction(() => { const f = document.querySelector("#secs iframe"); return f && f.contentDocument && f.contentDocument.querySelector("#app") && f.contentDocument.querySelector("#app").textContent.length > 20; }, null, { timeout: 15000 });
+  // 9 Dec: wait for the thing (README §8). The frame can have its app drawn a moment before Playwright lists it by address or the
+  // page has marked itself embedded; about 1 run in 7 the next line was read too early (seen on live's pages, old and new database).
+  await p.waitForFunction(() => { const f = document.querySelector("#secs iframe"), d = f && f.contentDocument, a = d && d.getElementById("app");
+    return d && d.documentElement.classList.contains("sf-embedded") && a && /Schedule|delivery/i.test(a.innerText); }, null, { timeout: 15000 }).catch(() => {});
+  for (let i = 0; i < 100 && !frameOf(p, "delivery.html"); i++) await p.waitForTimeout(100);
   let fr = frameOf(p, "delivery.html");
   ok("Deliveries opens inside the office: the header says Deliveries, and the address says #deliveries",
      /Deliveries/.test(await p.$eval("header.top .place", e => e.textContent)) && p.url().endsWith("#deliveries") && await visible(p, "#secs"));
