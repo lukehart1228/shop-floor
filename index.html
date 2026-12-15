@@ -199,6 +199,40 @@
   .complete{margin-top:16px; background:var(--teal-bg); color:var(--teal-ink); text-align:center; font-weight:700;
             font-size:20px; border-radius:12px; padding:16px}
   .counter .complete{flex:1 1 220px; margin:0; height:60px; padding:0 16px; display:flex; align-items:center; justify-content:center; font-size:19px}
+  /* QC at Assembly / QC (qc_floor.sql, 13 Dec): the sheet's QC part and the check screen */
+  .go.teal{background:var(--teal); color:var(--midnight)} .go.dark{background:var(--midnight); color:var(--sawdust)}
+  .qcbtns{flex:1 1 260px; display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end}
+  .qcbtns .go{min-height:60px; font-size:19px}
+  .band.qcok{background:var(--teal); color:var(--midnight)}
+  .qcgrid{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start}
+  @media (max-width:900px){.qcgrid{grid-template-columns:1fr}}
+  .qview{background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px}
+  .qbar{display:flex; gap:10px; align-items:center; margin-bottom:8px; min-height:46px}
+  .qbar .where{font-weight:600}
+  .qport{position:relative; overflow:hidden; height:420px; background:var(--line); border-radius:8px}
+  .qpage{position:absolute; left:0; top:0; transform-origin:0 0; transition:transform .3s ease}
+  .qpage img{display:block}
+  @media (prefers-reduced-motion:reduce){.qpage{transition:none}}
+  .qsec{position:absolute; border:6px dashed var(--midnight); border-radius:12px; background:transparent; padding:0; margin:0}
+  .qsec.cur{border-style:solid; border-color:var(--bright)}
+  .qsec.ok{border-style:solid; border-color:var(--teal)}
+  .qsec.fail{border-style:solid; border-color:var(--orange)}
+  .qbadge{position:absolute; right:0; top:0; transform:translate(40%,-40%); line-height:1; font-weight:700; display:none; align-items:center; justify-content:center; border-radius:50%; border:4px solid #fff}
+  .qsec.ok .qbadge{display:flex; background:var(--teal); color:var(--midnight)} .qsec.fail .qbadge{display:flex; background:var(--orange); color:#fff}
+  .qact{display:flex; gap:10px; margin-top:10px; flex-wrap:wrap}
+  .qact .go,.qact .btn{flex:1 1 160px; min-height:62px; font-size:19px}
+  .qside{background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px}
+  .qside h4{margin:16px 0 8px; font-size:16px}
+  .qside .go.wide{margin-top:16px}
+  .qpiece{font-size:26px; font-weight:700; line-height:1.1}
+  .qpiece small{display:block; font-family:'Barlow',sans-serif; font-weight:500; font-size:15px; color:var(--ink2); margin-top:4px}
+  .qwhole{width:100%; min-height:62px; border-radius:10px; border:2px solid var(--midnight); background:#fff; font-weight:700; font-size:17px}
+  .qwhole.ok{background:var(--teal); border-color:var(--teal-ink); color:var(--midnight)}
+  .qwhole.bad{border-color:var(--orange)}
+  .qfails{list-style:none; margin:0; padding:0} .qfails li{padding:8px 0; border-top:1px solid var(--line); font-size:15px}
+  .qfails .flag{color:var(--orange-ink); font-weight:700}
+  .qphoto{display:flex; gap:10px; align-items:center} .qphoto img{width:96px; height:72px; object-fit:cover; border-radius:6px}
+  .sigpad.qcsig{height:150px}
   .page{background:#fff; border:1px solid var(--midnight); border-radius:6px; overflow:auto; margin-bottom:10px;
         -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y pinch-zoom}
   .page img{display:block; width:100%; min-width:720px; height:auto}
@@ -568,6 +602,11 @@
   .alarm{max-width:560px; margin:8vh auto 0; background:var(--midnight); color:var(--sawdust); border-radius:14px; padding:24px}
   .alarm h1{color:var(--bright)}
   .foot{text-align:center; margin-top:30px}
+  /* 14 Dec: the Lumber tab's frame: below the header and banners (placeLumber), under the menus (30+), boxes (40) and toasts (50) */
+  #lumberBox, #machineBox{position:fixed; left:0; right:0; bottom:0; z-index:5; background:var(--paper)}
+  #lumberBox iframe, #machineBox iframe{display:block; width:100%; height:100%; border:0}
+  .dg{font-size:.85em; color:var(--ink2); font-weight:600}
+  .dg.ok{color:var(--teal-ink)}
   .link{background:none; border:none; color:var(--ink2); text-decoration:underline; padding:10px}
 
   /* printing: only the sheet page, on one sheet of paper, as big as the paper allows.
@@ -751,16 +790,24 @@ function sfMarkPdf(PDFLib, doc) {
 /* ===== END OF THE SITE BLOCK ===== */
 // This page's version. Change it with every edit (date, then .1, .2 … for more than one that day).
 // Each device reports it when it opens; see  select * from devices();  in the SQL Editor.
-const PAGE_VERSION = "2026-11-19.1";
+const PAGE_VERSION = "2026-12-14.2";
 
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 
 const DEPTS = [
   ["milling", "Milling"], ["cnc", "CNC"], ["sanding", "Sanding"], ["finishing", "Finishing"],
-  ["full_custom", "Full Custom"], ["metal", "Metal"], ["arrow", "Arrow"], ["assembly_qc", "Assembly / QC"], ["delivery", "Delivery"],
+  ["full_custom", "Full Custom"], ["metal_cut", "Metal-Cut"], ["metal", "Metal"], ["arrow", "Arrow"], ["assembly_qc", "Assembly / QC"], ["delivery", "Delivery"],
 ];
-const DEPT_NAME = { ...Object.fromEntries(DEPTS), metal_paint: "Metal paint" };   // Metal paint: Finishing's second list (send_routes.sql)
+/** 14 Dec (metal_cut.sql): Metal-Cut, ahead of Metal, on the Dragon's computer. A login in it has it; managers have it only while
+ *  the database's switch is on (me.mc.on). Its Files and Nest tabs are the Machine files page (machine.html) inside the app, for a
+ *  login the database lets pick up the Bend-Tech's files (me.mc.files). While it is on, Metal waits on it (Ready / All). */
+const METAL_CUT = "metal_cut";
+const DEPT_NAME = { ...Object.fromEntries(DEPTS), metal_paint: "Metal paint", lumber: "Lumber" };   // Metal paint: Finishing's second list (send_routes.sql)
+/** 14 Dec (lumber.sql): the Lumber tab. Not a floor department (no counts, TV, Pace or finish-by dates), so it isn't in DEPTS: a login given
+ *  it with set_lumber_tab(), and the managers, get "lumber" first in their list while the inventory switch is on (me.lumberTab), and it
+ *  shows the lumber page inside the app. */
+const LUMBER_TAB = "lumber";
 /* Delivery is log-only for now: no work orders to count, no supplies tab. */
 const LOG_ONLY = ["delivery"];
 /** The departments that work the Arrow list (arrow_departments() in the database). Since 4 Nov Arrow is a department of its
@@ -768,14 +815,14 @@ const LOG_ONLY = ["delivery"];
 const ARROW_DEPTS = ["metal", "assembly_qc", "delivery"];
 /** Departments with no work orders to count: Delivery (log only) and Arrow (its own list). */
 const NO_QUEUE = ["delivery", "arrow"];
-const TAB_NAME = { work: "Work orders", paint: "Metal to paint", past: "Recently completed", arrow: "Arrow", qc: "QC", tasks: "Tasks", issues: "Issues", supplies: "Supplies", loadout: "Load-out", inventory: "Inventory" };
+const TAB_NAME = { lumber: "Lumber", files: "Files", nest: "Nest", work: "Work orders", paint: "Metal to paint", past: "Recently completed", arrow: "Arrow", tasks: "Tasks", issues: "Issues", supplies: "Supplies", loadout: "Load-out", inventory: "Inventory" };
 /* Departments with a stage before them get Ready / All on their queue. The rest can start any time. */
 const HAS_UPSTREAM = ["cnc", "sanding", "finishing", "assembly_qc", "metal_paint"];
 /** Departments with a Recently completed tab: jobs they finished in the last 3 weeks (handoff_recent.sql).
  *  Its internal name stays "past", so a tablet that remembers the old Past tab opens it. */
-const PAST_DEPTS = ["milling", "cnc", "sanding", "finishing", "full_custom", "metal", "assembly_qc"];
+const PAST_DEPTS = ["milling", "cnc", "sanding", "finishing", "full_custom", "metal_cut", "metal", "assembly_qc"];
 /** Departments that don't get a job until Monday says it's handed off, unless they've already counted on it (handoff_recent.sql). */
-const HANDOFF_DEPTS = ["milling", "metal", "full_custom"];
+const HANDOFF_DEPTS = ["milling", "metal_cut", "metal", "full_custom"];   // 14 Dec: Metal-Cut's wait is Monday's Ready for cut (v_ready_to_work)
 /* Tabs from before the 25 Sep build, for a tablet that remembers one */
 const OLD_TAB = { problems: "issues", log: "tasks" };
 const PHOTO_MAX_EACH = 3;          // photos on one defect, problem or reply, from the tablet
@@ -799,16 +846,19 @@ function keyProblem(url, key) {
 /** Which departments this person can open. Managers can open all of them. */
 function departmentsFor(me) {
   if (!me) return [];
-  if (me.role === "manager" || me.role === "admin") return DEPTS.map(d => d[0]);
+  const lumber = me.lumberTab ? [LUMBER_TAB] : [];         // 14 Dec: the Lumber tab, first in the list
+  if (me.role === "manager" || me.role === "admin") return [...lumber, ...DEPTS.map(d => d[0]).filter(k => k !== METAL_CUT || !!(me.mc && me.mc.on))];
   // 4 Nov: Arrow for anyone in a department that works the Arrow list
   const arrow = ARROW_DEPTS.some(k => (me.departments || []).includes(k));
   // 20 Oct (look_only.sql): plus departments this login can look at but not change
-  return DEPTS.map(d => d[0]).filter(k => k === "arrow" ? arrow
-    : (me.departments || []).includes(k) || (!LOG_ONLY.includes(k) && (me.look || []).includes(k)));
+  return [...lumber, ...DEPTS.map(d => d[0]).filter(k => k === "arrow" ? arrow
+    : (me.departments || []).includes(k) || (!LOG_ONLY.includes(k) && (me.look || []).includes(k)))];
 }
 const isLogOnly = (dept) => NO_QUEUE.includes(dept);
-/** The areas a department's tablet has. */
-function tabsFor(dept) {
+/** The areas a department's tablet has. mc: what the database said about Metal-Cut (metal_cut_status()). */
+function tabsFor(dept, mc) {
+  if (dept === LUMBER_TAB) return [LUMBER_TAB];             // 14 Dec: the lumber page fills the screen; its own tabs are inside it
+  if (dept === METAL_CUT) return ["work", ...(mc && mc.files ? ["files"] : []), ...(mc && mc.files && mc.nest ? ["nest"] : []), "past", "tasks", "issues", "supplies"];   // 14 Dec
   if (dept === "arrow") return ["arrow"];                  // 4 Nov: its own department; Metal, Assembly / QC and Delivery no longer have the tab
   if (dept === "delivery") return ["loadout", "tasks", "issues"];
   if (isLogOnly(dept)) return ["tasks", "issues"];
@@ -886,7 +936,7 @@ function pastLine(j) {
 const UPDATE_CHECK_MS = 15 * 60 * 1000;   // how often it asks (and whenever the app comes back to the front)
 const UPDATE_IDLE_MS = 2 * 60 * 1000;     // untouched this long before it reloads
 const UPDATE_RETRY_MS = 30 * 60 * 1000;   // the same version isn't tried again sooner (a reload that still came back old)
-const UPDATE_SAFE_TABS = ["work", "paint", "past", "loadout", "tasks", "issues"];
+const UPDATE_SAFE_TABS = ["work", "paint", "past", "loadout", "tasks", "issues", "lumber"];   // lumber: only when the lumber page says so too (frameBusy)
 /** The version written in a copy of this page ("2026-10-20.3"), or null. */
 function versionIn(html) { const m = String(html || "").match(/const PAGE_VERSION = "(\d{4}-\d{2}-\d{2}\.\d+)";/); return m ? m[1] : null; }
 /** Is version a newer than b? Never true for an older or unreadable one. */
@@ -898,14 +948,14 @@ function isNewerVersion(a, b) {
 /** May the page reload now? Only signed in, on a list, with nothing open, half-typed or waiting to send, and untouched for a while. */
 function safeToReload(x, idleMs = UPDATE_IDLE_MS) {
   return !!x.me && x.screen === "queue" && UPDATE_SAFE_TABS.includes(x.tab) && !x.modal && !x.viewer && !x.loView && !x.taskView && !x.openTask
-      && !x.adv && !x.waiting && !x.typed && x.idle >= idleMs;
+      && !x.adv && !x.waiting && !x.typed && !x.frameBusy && x.idle >= idleMs;
 }
 
 /* ---- Inventory (inventory.sql): a department's month-end count ---- */
 /** The department's count list, if it's showing now: from the last day of the month until the office closes it. */
 function invListFor(lists, dept) { return (lists || []).find(l => l.department === dept && l.open_now) || null; }
 /** The tabs, plus Inventory while the department's count is open. */
-function tabsWithInventory(dept, lists) { const t = tabsFor(dept); return invListFor(lists, dept) ? [...t, "inventory"] : t; }
+function tabsWithInventory(dept, lists, mc) { const t = tabsFor(dept, mc); return invListFor(lists, dept) ? [...t, "inventory"] : t; }
 /** What goes to send_inventory_count: every item typed, as absolute numbers. Steel as full sticks + loose feet. */
 function invPayload(items, draft) {
   const out = [];
@@ -1466,6 +1516,20 @@ function photoError(err) {
  * going to arrive, after three tries it goes on the "Couldn't send" list (kept, with the photo).
  * `store` is { list(), put(rec), remove(id) }; isPending(id) says whether that entry is still waiting to send.
  */
+/** QC (qc_floor.sql, 13 Dec): a check's photos go up first (a resend finds them there), then the check in one step.
+ *  A signature is a picture kept in the database, never a file. */
+async function qcUpload(db, rec) {
+  for (const p of rec.photos || []) {
+    let up; try { up = await db.storage.from("photos").upload(photoPath(rec.projectId, p.id), p.blob, { contentType: "image/jpeg", upsert: false }); } catch (e) { up = { error: e }; }
+    if (up && up.error && !/already exists|duplicate|409/i.test(String(up.error.message) + " " + String(up.error.statusCode || "") + " " + String(up.error.error || ""))) return up;
+  }
+  return null;
+}
+function qcSend(db, rec) {
+  return rec.kind === "qc_sig" ? db.rpc("qc_signature_save", { p_client_id: rec.id, p_png: rec.png })
+    : db.rpc("qc_record", { p_client_id: rec.id, p_job: rec.jobId, p_sheet: rec.sheet, p_piece: rec.piece, p_sections: rec.sections,
+                            p_finished_photo: rec.finishedId || null, p_fail_photos: rec.failIds && rec.failIds.length ? rec.failIds : null });
+}
 async function flushPhotobox(store, db, isPending = () => false) {
   const sent = [], refused = [], waiting = [];
   let offline = false;
@@ -1483,9 +1547,11 @@ async function flushPhotobox(store, db, isPending = () => false) {
   };
   for (const rec of list) {
     const done = rec.kind === "delivery_done" || rec.kind === "pickup_done";   // a delivery or pickup marked done: the signature (if signed), then the record
+    const qc = rec.kind === "qc_check" || rec.kind === "qc_sig";
     let up = null;
     try {
-      if (!done) up = await db.storage.from("photos").upload(photoPath(rec.projectId, rec.id), rec.blob, { contentType: "image/jpeg", upsert: false });
+      if (qc) up = await qcUpload(db, rec);
+      else if (!done) up = await db.storage.from("photos").upload(photoPath(rec.projectId, rec.id), rec.blob, { contentType: "image/jpeg", upsert: false });
       else if (rec.signed) up = await db.storage.from("deliveries").upload(`${rec.projectId}/${rec.parent}/${rec.id}.png`, rec.blob, { contentType: "image/png", upsert: false });
     } catch (e) { up = { error: e }; }
     if (up && up.error) {
@@ -1499,7 +1565,8 @@ async function flushPhotobox(store, db, isPending = () => false) {
     }
     let res;
     try {
-      res = done && rec.part                                       // 26 Oct: finished part-way, and the rest's trip made, in one step
+      res = qc ? await qcSend(db, rec)
+        : done && rec.part                                       // 26 Oct: finished part-way, and the rest's trip made, in one step
         ? await db.rpc("complete_trip_part", { p_client_id: rec.id, p_loadout: rec.parent, p_rest_client_id: rec.part.restId,
                                                p_went: rec.part.went, p_left: rec.part.left, p_extras: rec.part.extras || [],
                                                p_reason: rec.part.reason, p_reason_note: rec.part.reasonNote || null,
@@ -1542,7 +1609,8 @@ async function flushPhotobox(store, db, isPending = () => false) {
       } else { await store.put({ ...rec, tries }); waiting.push(rec.id); }
       continue;
     }
-    sent.push({ id: rec.id, label: rec.label, kind: rec.kind, parent: rec.parent, data: res.data });
+    sent.push({ id: rec.id, label: rec.label, kind: rec.kind, parent: rec.parent, data: res.data,
+                ...(rec.kind === "qc_check" ? { jobId: rec.jobId, check: { sheet: rec.sheet, piece: rec.piece, result: rec.result, sections: rec.sections } } : {}) });
     await store.remove(rec.id);
   }
   return { sent, refused, waiting, offline, held };
@@ -1782,6 +1850,7 @@ if (typeof document !== "undefined") (function () {
   sfGuardDatabase(db);                          // 17 Nov: once someone signs in, the database must be the one this address means
   sfTestBar();                                  // on test only: TEST, not the real floor
   const S = {
+    dragon: store.get("dragon", {}) || {},              // 14 Dec: the Dragon's count beside each sheet on Metal-Cut
     me: null, depts: [], dept: store.get("dept", null), tab: OLD_TAB[store.get("tab", "work")] || store.get("tab", "work"), queueMode: "ready",
     rows: [], rowsAt: null, fromCache: false,
     past: [], pastAt: null, pastLoaded: false,      // the Past tab (past_work.sql)
@@ -1794,7 +1863,7 @@ if (typeof document !== "undefined") (function () {
     // the log side
     flags: store.get("flags", []), tasks: store.get("tasks", []), types: store.get("types", []),
     problems: [], probScope: "mine", defects: [], supplies: [], arrow: [], pickJobs: store.get("pickjobs", []),
-    pickSheets: {}, piece: {}, qcJob: null, qcEntries: [], arrowForm: null, arWo: null, arrowPos: null, arPick: {}, supplyForm: { item: "", qty: 1, note: "", pick: null, picked: {} }, supplyItems: [],
+    pickSheets: {}, piece: {}, qc: null, qcFor: null, qcJobs: {}, qcJobsRead: false, qcJobsAt: 0, qcRun: null, qcShots: {}, qcSig: null, qcResult: null, arrowForm: null, arWo: null, arrowPos: null, arPick: {}, supplyForm: { item: "", qty: 1, note: "", pick: null, picked: {} }, supplyItems: [],
     openTask: null, modal: null, toast: null, missing: {},
     invLists: store.get("invlists", []), invItems: [], invDrafts: store.get("invdrafts", {}),
     // photos and load-outs
@@ -1857,6 +1926,7 @@ if (typeof document !== "undefined") (function () {
     const list = await photoStore.list();
     for (const r of list) if (!pendingUrls.has(r.id) && r.blob) pendingUrls.set(r.id, URL.createObjectURL(r.blob));
     const all = list.map(({ blob, bytes, ...m }) => ({ ...m, url: pendingUrls.get(m.id) }));
+    for (const p of all) { delete p.photos; delete p.png; }          // QC checks (qc_floor.sql): their photos and signature stay in the store
     S.pending = all.filter(p => !p.failed);          // still trying: drawn on screens as "Waiting to send"
     S.failedPh = all.filter(p => p.failed);          // refused: only on the Couldn't send list, so the slot asks for the photo again
     reportUnsent();
@@ -1974,26 +2044,31 @@ if (typeof document !== "undefined") (function () {
   /** The department being counted: Metal paint on Finishing's Metal to paint tab, otherwise the tablet's department. */
   function wd() { return S.tab === "paint" && S.dept === "finishing" ? "metal_paint" : S.dept; }
   const onCountTab = () => S.tab === "work" || S.tab === "paint";
+  /** A stage before this one: Ready / All. 14 Dec: Metal has one while Metal-Cut is on. */
+  const hasUp = (d) => HAS_UPSTREAM.includes(d) || (d === "metal" && !!(S.me && S.me.mc && S.me.mc.on));
   function tabs() {
     if (lookOnly(S.dept)) return ["work", ...(PAST_DEPTS.includes(S.dept) ? ["past"] : [])];
-    return tabsWithInventory(S.dept, S.me && S.me.is_test ? [] : S.invLists);
+    return tabsWithInventory(S.dept, S.me && S.me.is_test ? [] : S.invLists, S.me && S.me.mc);
   }
   function myDepts() { return S.depts; }
   const owns = (d) => S.me && (S.me.role === "manager" || S.me.role === "admin" || (S.me.departments || []).includes(d)
                                || (d === "arrow" && ARROW_DEPTS.some(k => (S.me.departments || []).includes(k))));
   /** 20 Oct: a department this login can look at but not change (look_only.sql): Work orders and Recently completed, no buttons. */
   const lookOnly = (d) => !!S.me && !owns(d) && !LOG_ONLY.includes(d) && (S.me.look || []).includes(d);
-  const firstDept = () => S.depts.find(k => k !== "arrow" && owns(k)) || S.depts[0] || null;   // 4 Nov: a home department before Arrow
+  const firstDept = () => S.depts.find(k => k !== "arrow" && k !== LUMBER_TAB && owns(k)) || S.depts[0] || null;   // 4 Nov: a home department before Arrow (14 Dec: and before Lumber)
 
   // ---------- data ----------
   async function loadMe(user) {
     const { data, error } = await db.from("profiles").select("*").eq("id", user.id).maybeSingle();
     if (error && !isNetworkError(error)) throw error;
+    const prev = store.get("me", null);
     const me = data ? { id: user.id, email: user.email, name: data.full_name, role: data.role, departments: data.departments || [], is_test: !!data.is_test,
                        look: Array.isArray(data.look_departments) ? data.look_departments : [] }
-                    : store.get("me", null);
+                    : prev;
     if (!me) return null;
     if (data) me.d3 = await designAccess(me);
+    if (data) { me.lumberTab = await lumberTabShows(prev && prev.id === me.id ? prev : null); lumberAskedAt = Date.now(); if (me.lumberTab) warmLumber(); }
+    if (data) me.mc = await metalCutStatus(prev && prev.id === me.id ? prev : null);   // 14 Dec
     store.set("me", me);
     S.me = me;
     S.depts = departmentsFor(me);
@@ -2006,7 +2081,7 @@ if (typeof document !== "undefined") (function () {
   }
 
   async function loadRows() {
-    if (!S.dept || isLogOnly(S.dept)) return;
+    if (!S.dept || isLogOnly(S.dept) || S.dept === LUMBER_TAB) return;
     S.loading = true;
     const dept = wd();
     const { data, error } = await db.from("v_floor_sheets").select("*").eq("department", dept);
@@ -2020,7 +2095,7 @@ if (typeof document !== "undefined") (function () {
     }
     let rows = data || [];
     // what the stage before has cleared (ready_issues.sql). If it can't be read, the queue works exactly as before.
-    if (HAS_UPSTREAM.includes(dept) && rows.length) {
+    if (hasUp(dept) && rows.length) {
       let rr;
       try { rr = await db.from("v_ready_to_work").select("sheet_id, available, waiting_on, at_arrow").eq("department", dept); } catch (e) { rr = { error: e }; }
       if (rr && !rr.error && Array.isArray(rr.data)) rows = withReady(rows, rr.data);
@@ -2036,6 +2111,8 @@ if (typeof document !== "undefined") (function () {
       store.set("held_" + dept, held);
       rows = withoutHeld(rows, held);
     }
+    // 14 Dec: the Dragon's count beside each sheet on Metal-Cut (metal_cut_dragon()). If it can't be read, the last one stays.
+    if (dept === METAL_CUT && rows.length && S.me && S.me.mc && S.me.mc.dragon) loadDragon();
     // each sheet's send (send_routes.sql). If it can't be read, the list works as before.
     if ((SEND_DEPTS.includes(dept) || dept === "sanding") && rows.length) rows = await withRoutes(rows, dept);
     // each job's finish-by date for this department (finish_by.sql). If it can't be read this time,
@@ -2050,10 +2127,13 @@ if (typeof document !== "undefined") (function () {
         rows = withFinishBy(rows, before.map(r => ({ job_id: r.job_id, finish_by: r.finish_by, label: r.fb_label })));
       }
     }
+    if (dept === "assembly_qc") await loadQcTablet();        // QC (qc_floor.sql): the switch first, so the list never shows − and + while QC is on
     if (dept !== wd()) return;                               // switched department or tab while it loaded: this list isn't on screen
     S.rows = rows; S.rowsAt = new Date().toISOString(); S.fromCache = false;
     store.set("rows_" + dept, { rows: S.rows, at: S.rowsAt });
     prefetchPages();
+    // QC: every job's QC kept on the tablet for no signal, read again every five minutes
+    if (dept === "assembly_qc" && qcOn() && rows.length && Date.now() - S.qcJobsAt > 300000) { S.qcJobsAt = Date.now(); loadQcJobs(rows).then(render); }
   }
 
   /* Everything beyond counting is read defensively: if a part isn't in the
@@ -2255,10 +2335,6 @@ if (typeof document !== "undefined") (function () {
     const jobs = [...new Set([...arrowWaiting(S.arrow), ...arrowOut(S.arrow)].filter(a => (a.sheet_numbers || []).length).map(a => a.job_id))];
     await Promise.all(jobs.map(j => loadLoSheets(j)));
   }
-  async function loadQc(jobId) {
-    const d = await read("qc", db.from("v_qc_entries").select("*").eq("job_id", jobId), null);
-    S.qcEntries = (d || []).filter(x => !x.voided);
-  }
   async function loadPiece(r) {
     const key = r.job_id + "|" + r.sheet_number;
     const [defs, probs, qc] = await Promise.all([
@@ -2313,10 +2389,10 @@ if (typeof document !== "undefined") (function () {
     if (S.tab !== "loadout" && (S.dept === "delivery" || (S.dept === "arrow" && deliveryOnArrow())) && Date.now() - loOtherTabAt > 300000) { loOtherTabAt = Date.now(); loadLoadouts().then(render); }   // 22 Oct: the trip bar
     if (S.tab !== "arrow" && ARROW_DEPTS.includes(S.dept)) loadArrow().then(render);   // "Waiting to go to Arrow" and "at Arrow" on sheets
     if (S.tab === "work" || S.tab === "paint") return loadRows();
+    if (S.tab === "files" || S.tab === "nest") return;          // 14 Dec: the Machine files page, in its frame, loads itself
     if (S.tab === "past") return loadPast();
     if (S.tab === "issues") return Promise.all([loadIssues(), S.types.length ? null : loadTypes()]);
     if (S.tab === "tasks") return loadTasks();
-    if (S.tab === "qc") { if (!S.pickJobs.length) loadPickJobs().then(render); return S.qcJob ? loadQc(S.qcJob) : null; }
     if (S.tab === "arrow") return loadArrow();
     if (S.tab === "supplies") return Promise.all([loadSupplies(), loadSupplyItems()]);
     if (S.tab === "inventory") return loadInvItems();
@@ -2425,14 +2501,22 @@ if (typeof document !== "undefined") (function () {
     finally { photoFlushing = false; }
     if (r.offline) S.online = false;
     for (const x of r.sent) { const u = pendingUrls.get(x.id); if (u) { URL.revokeObjectURL(u); pendingUrls.delete(x.id); } }
+    for (const x of r.sent) if (x.kind === "qc_check" && x.check) qcSentNow(x.jobId, x.check);      // QC: before its waiting copy goes
     await refreshPending();
     S.held = r.held || S.held;
     noticeRefusals(r.refused);
     if (r.sent.length) {
-      showToast(r.sent.length === 1 ? (r.sent[0].data && r.sent[0].data.summary) || "Photo saved." : `${r.sent.length} photos saved.`);
+      const qcSent = r.sent.filter(x => /^qc_/.test(x.kind || "")), other = r.sent.filter(x => !/^qc_/.test(x.kind || ""));      // QC (qc_floor.sql): its own words
+      const qcChecks = qcSent.filter(x => x.kind === "qc_check").map(x => String(x.label || "").replace(/^QC · /, ""));
+      showToast([qcChecks.length ? `QC saved: ${qcChecks.join("; ")}.` : qcSent.length ? "Your QC signature is saved." : "",
+                 other.length === 1 ? (other[0].data && other[0].data.summary) || "Photo saved." : other.length ? `${other.length} photos saved.` : ""].filter(Boolean).join(" "));
       if (S.tab === "loadout") await loadLoadouts();
       else if (S.tab === "issues") await loadIssues();
       if (S.view.screen === "sheet") { const cur = rowsHere().find(x => x.progress_id === S.view.progressId); if (cur) await loadPiece(cur); }
+      // QC (qc_floor.sql): a signature saved, or checks that moved the count
+      if (r.sent.some(x => x.kind === "qc_sig") && qcMine()) { S.qc.signed_at = new Date().toISOString(); store.set("qc_tablet_" + S.me.id, S.qc); }
+      const qcJobsSent = [...new Set(r.sent.filter(x => x.kind === "qc_check").map(x => x.jobId))];
+      if (qcJobsSent.length) { for (const id of qcJobsSent) await loadQcJob(id); if (S.tab === "work") await loadRows(); }
     }
     render();
   }
@@ -2576,6 +2660,10 @@ if (typeof document !== "undefined") (function () {
 
   function screenLabel() {
     try {
+      if (S.dept === LUMBER_TAB && !S.adv) {                 // 14 Dec: what the lumber page has open, as it describes itself
+        let inner = ""; try { inner = lumberFrame.contentWindow.sfDescribeScreen(lumberFrame.contentDocument, true); } catch (e) {}
+        return ["Lumber", inner].filter(Boolean).join(" › ");
+      }
       const parts = [];
       if (S.adv) {
         parts.push("Advance");
@@ -2721,7 +2809,7 @@ if (typeof document !== "undefined") (function () {
     const all = buildQueue(rows, S.flags, S.dept);
     const pieces = all.reduce((a, j) => a + (j.total - j.done), 0);
     // Ready / All: departments with a stage before them, once the database says what's cleared
-    const split = HAS_UPSTREAM.includes(wd()) && readyKnown(rows);
+    const split = hasUp(wd()) && readyKnown(rows);
     // 2 Oct: a job this department has started stays on Ready until it's done, even while nothing is ready on it
     const ready = split ? all.filter(j => j.ready > 0 || j.done > 0) : all;
     const readyNow = ready.filter(j => j.ready > 0).length, waitingN = ready.length - readyNow;
@@ -2731,7 +2819,7 @@ if (typeof document !== "undefined") (function () {
     const readyPieces = ready.reduce((a, j) => a + (j.ready || 0), 0);
     const sub = split
       ? `${readyNow} job${readyNow === 1 ? "" : "s"} ready${waitingN ? ` · ${waitingN} started, waiting` : ""} · ${readyPieces} piece${readyPieces === 1 ? "" : "s"} ready now · ${pieces} left in all`
-      : `${all.length} job${all.length === 1 ? "" : "s"} · ${pieces} piece${pieces === 1 ? "" : "s"} left${heldN ? ` · ${heldN} not handed off yet` : ""}`;
+      : `${all.length} job${all.length === 1 ? "" : "s"} · ${pieces} piece${pieces === 1 ? "" : "s"} left${heldN ? ` · ${heldN} ${wd() === METAL_CUT ? "not ready for cut yet" : "not handed off yet"}` : ""}`;   // 14 Dec: Metal-Cut waits for Monday's Ready for cut
     const head = `<div class="qhead"><div><h1>${esc(wd() === "metal_paint" ? "Metal to paint" : DEPT_NAME[wd()])}</h1><p class="sub">${sub}</p></div>
       ${split ? `<div class="seg qseg" role="group" aria-label="Which jobs">
         <button data-qmode="ready" aria-pressed="${onReady}">Ready<span class="num">${ready.length}</span></button>
@@ -2748,6 +2836,7 @@ if (typeof document !== "undefined") (function () {
                      : `<span class="due">Due ${esc(fmtDate(j.delivery_date))}${dl === null ? "" : ` · <b>${esc(daysText(dl))}</b>`}</span>`;
       const marks = [flagTag(j.flag)].filter(Boolean);
       if (j.toSend) marks.push(`<span class="rchip">${j.toSend} sheet${j.toSend === 1 ? "" : "s"} to send</span>`);
+      if (wd() === METAL_CUT) { const dg = dragonWords(rows.filter(r => r.job_id === j.job_id).map(r => r.sheet_id)); if (dg) marks.push(dg); }   // 14 Dec
       if (split) marks.push(j.ready > 0 ? `<span class="rchip">${j.ready} piece${j.ready === 1 ? "" : "s"} ready</span>`
                           : j.done > 0 ? `<span class="why">${esc(jobWaiting(rows, j.job_id))}</span>` : `<span class="why">Nothing ready yet</span>`);
       return `<button class="qrow${j.total && j.done >= j.total ? " done" : ""}" data-job="${esc(j.job_id)}">
@@ -2777,11 +2866,13 @@ if (typeof document !== "undefined") (function () {
       ${unsent.length ? `<div class="sendbar"><span>${partly ? `${unsent.length} sheet${unsent.length === 1 ? "" : "s"} with pieces done and not sent` : `${unsent.length} finished sheet${unsent.length === 1 ? "" : "s"} to send on`}</span>
         <button class="go" data-sendall="${esc(j.job_id)}">${unsent.length === 1 ? "Send it on" : `Send all ${unsent.length} the same way`}</button></div>` : ""}
       ${list.map(r => {
-        const full = r.qty_done >= r.qty_required;
+        const qs = qcOn() ? qcState(r) : null;
+        const full = r.qty_done >= r.qty_required || !!(qs && qs.passed >= qs.qty);
         const size = [r.width, r.length, r.thickness].filter(Boolean).join(" × ");
-        const rd = HAS_UPSTREAM.includes(wd()) && !full ? readyOf(r) : null;
+        const rd = hasUp(wd()) && !full ? readyOf(r) : null;
         const n = unsentOf(r);
-        const status = r.not_needed ? `<span class="why">Not needed — sent straight to Finishing</span>`
+        const status = qs && qs.back.length ? `<span class="rchip">Sent back: piece ${qs.back.join(", ")}</span>`
+                     : r.not_needed ? `<span class="why">Not needed — sent straight to Finishing</span>`
                      : r.partsKnown && !r.send && r.part ? (n ? `<span class="rchip">Sent ${sentOf(r)} ${esc(routeWords(r.part.route))} · ${n} to send</span>`
                                                              : `<span class="why">Sent ${sentOf(r)} of ${r.qty_required} ${esc(routeWords(r.part.route))}</span>`)
                      : n ? `<span class="rchip">${n} to send</span>`
@@ -2791,8 +2882,8 @@ if (typeof document !== "undefined") (function () {
         return `<button class="sheet${full ? " done" : ""}" data-sheet="${esc(r.progress_id)}">
           <span class="no num">${r.sheet_number}</span>
           <span class="meta"><span class="code">${esc(r.item_code || "Sheet " + r.sheet_number)}</span>
-            <span class="desc">${esc([r.species, r.shape, size].filter(Boolean).join(" · "))}</span>${status}</span>${snipHtml(r.png_path, r.pages_ready)}
-          <span class="cnt num">${r.qty_done} / ${r.qty_required}</span></button>`;
+            <span class="desc">${esc([r.species, r.shape, size].filter(Boolean).join(" · "))}</span>${status}${wd() === METAL_CUT ? dragonWords([r.sheet_id]) : ""}</span>${snipHtml(r.png_path, r.pages_ready)}
+          <span class="cnt num">${qs ? esc(qcWords(qs)) : `${r.qty_done} / ${r.qty_required}`}</span></button>`;
       }).join("")}`;
   }
 
@@ -2814,10 +2905,10 @@ if (typeof document !== "undefined") (function () {
       ${pager}
       ${flagBand(flagFor(S.flags, r.job_id, S.dept))}
       ${stopped.length ? `<div class="band stop">Work is stopped on this sheet — ${esc(stopped[0].body)}<small>Raised by ${esc(stopped[0].raised_by_name)}, ${esc(agoText(stopped[0].raised_at))}. It clears when the office answers.</small></div>` : ""}
-      ${r.not_needed ? `<div class="band watch">Not needed here — Full Custom sent this cabinet straight to Finishing.</div>` : ""}
-      ${(() => { const rd = HAS_UPSTREAM.includes(wd()) && !full ? readyOf(r) : null;
+      ${r.not_needed ? `<div class="band watch">Not needed here — Full Custom sent this cabinet straight to Finishing.</div>` : ""}${wd() === METAL_CUT ? dragonBand(r.sheet_id) : ""}${S.qcResult && S.qcResult.progressId === r.progress_id ? `<div class="band ${S.qcResult.kind === "pass" ? "qcok" : "watch"}">${esc(S.qcResult.text)}</div>` : ""}
+      ${(() => { const rd = hasUp(wd()) && !full ? readyOf(r) : null;
                  return rd === null ? "" : `<div class="band watch">${rd > 0 ? `${rd} piece${rd === 1 ? "" : "s"} ready from the stage before` : esc(waitingText(r, S.arrow))}</div>`; })()}
-      ${lookOnly(S.dept) ? `<div class="counter"><div class="count-row">
+      ${qcOn() ? qcBlock(r) : lookOnly(S.dept) ? `<div class="counter"><div class="count-row">
           <div class="readout"><div class="n num">${r.qty_done}</div><div class="l">of ${r.qty_required} done<small>${esc(DEPT_NAME[wd()])}</small></div></div>
           ${full ? `<div class="complete">Sheet complete</div>` : ""}</div></div>` : `<div class="counter">
         <div class="count-row">
@@ -3179,24 +3270,6 @@ if (typeof document !== "undefined") (function () {
       ${back.length ? `<h2 class="sec">Returned — last three months</h2>` + back.map(a => `<div class="li">
           <div class="li-top"><b>${esc(a.project_id)}</b><span class="meta2">${esc(fmtDate(a.sent_on))} → ${esc(fmtDate(a.returned_on))} · ${a.days_out} day${a.days_out === 1 ? "" : "s"}${a.returned_by_name ? ` · back by ${esc(a.returned_by_name)}` : ""}</span></div>
           <div>${esc(what(a))}</div></div>`).join("") : ""}`;
-  }
-
-  function qcScreen() {
-    const jobId = S.qcJob;
-    let body = "";
-    if (jobId) {
-      const sheets = (S.pickSheets[jobId] || []).filter(s => (s.departments || []).includes("assembly_qc"));
-      const latest = (n) => S.qcEntries.filter(q => q.sheet_number === n).sort((a, b) => String(b.checked_at).localeCompare(String(a.checked_at)))[0];
-      body = !S.pickSheets[jobId] ? `<div class="meta2">Loading the sheets…</div>` : sheets.length ? sheets.map(s => {
-        const l = latest(s.sheet_number);
-        return `<div class="taskrow${l && l.result === "pass" ? " ok" : ""}"><span class="t"><b>Sheet ${s.sheet_number} · ${esc(s.item_code || "")}</b>
-          <div class="when">${l ? `${l.result === "pass" ? "Passed" : "Failed"} ${esc(fmtDate(localISO(l.checked_at)))} · ${esc(l.checked_by_name)}${l.note ? " — " + esc(l.note) : ""}` : "Not checked yet"}</div></span>
-          <button class="btn" data-qcpass="${s.sheet_number}">Passed</button><button class="btn" data-qcfail="${s.sheet_number}">Failed…</button></div>`;
-      }).join("") : `<div class="empty">No sheets on this job come to Assembly / QC.</div>`;
-    }
-    return `<h2 class="sec" style="margin-top:4px">QC</h2>${missingNote("qc")}
-      <div class="card"><label class="f" style="margin-top:0">Look up a job</label>${jobPicker(jobId, S.qcFilter, { withWorkOrder: true })}</div>
-      ${body}`;
   }
 
   // ---------- Supplies ----------
@@ -4388,17 +4461,14 @@ if (typeof document !== "undefined") (function () {
         ${modalPhotos(m)}
         <div class="mdl-btns"><button class="btn" data-close="1">Cancel</button>
           <button class="go" data-savereply="1" ${(m.text || "").trim() ? "" : "disabled"}>Send it back</button></div>`;
-    } else if (m.kind === "qcfail") {
-      inner = `<h3>QC failed — sheet ${m.sheet}</h3>
-        <div class="sub">It's logged as a "Failed QC" defect on the sheet, so every department sees it on the piece.</div>
-        <textarea class="in" data-mfield="text" placeholder="What failed?">${esc(m.text || "")}</textarea>
+    } else if (m.kind === "qcwrong") {               // QC (qc_floor.sql): what's wrong in one section, or the whole piece
+      inner = `<h3>${m.n === 0 ? "What's wrong with the piece?" : `What's wrong in section ${m.n}?`}</h3>
+        <div class="sub">${m.n === 0 ? "Say what's wrong and where." : "A section has several lines, so say which and what."} Add a photo of the problem.</div>
+        <div class="phs">${m.shots.map(id => `<span class="ph"><img alt="" src="${esc(S.qcShots[id] ? S.qcShots[id].url : "")}"></span>`).join("")}</div>
+        <button class="btn" data-qcwphoto="1">${m.shots.length ? "Another photo" : "Take a photo of the problem"}</button>
+        <textarea class="in" data-mfield="text" maxlength="300" placeholder="e.g. bottom edge is eased, should be square">${esc(m.text || "")}</textarea>
         <div class="mdl-btns"><button class="btn" data-close="1">Cancel</button>
-          <button class="go" data-saveqcfail="1" ${(m.text || "").trim() ? "" : "disabled"}>Record it</button></div>`;
-    } else if (m.kind === "qcpick") {
-      inner = `<h3>Record QC — sheet ${m.sheet}</h3><div class="sub">${esc(m.label || "")}</div>
-        <div class="mdl-btns"><button class="btn" data-close="1">Cancel</button>
-          <button class="btn" data-qcfail="${m.sheet}" data-qcjob="${esc(m.jobId)}">Failed…</button>
-          <button class="go" data-qcpass="${m.sheet}" data-qcjob="${esc(m.jobId)}">Passed</button></div>`;
+          <button class="go" data-saveqcwrong="1" ${m.shots.length && (m.text || "").trim() ? "" : "disabled"}>Record it</button></div>`;
     } else if (m.kind === "photo") {
       const p = m.photo, what = p.kind === "loadout" ? (p.sheet_number !== null ? `Sheet ${p.sheet_number}` : p.note) : (p.defect_type || p.problem_body || "");
       return `<div class="ovl" data-close="1"><div class="viewer" role="dialog" aria-modal="true" aria-label="Photo">
@@ -4614,27 +4684,35 @@ if (typeof document !== "undefined") (function () {
     if (!S.me) return;
     let body;
     if (S.d3 && !d3Open()) S.d3 = null;              // left the sheet: the design closes with it
+    const lumberHere = S.dept === LUMBER_TAB && !S.adv;    // 14 Dec: the lumber page, in its frame below the banners
+    const machineHere = S.dept === METAL_CUT && (S.tab === "files" || S.tab === "nest") && !S.adv;   // 14 Dec: Machine files, below the tabs
     if (S.adv) body = advScreen();
+    else if (lumberHere) body = `<div id="lumberSpot"></div>`;
+    else if (machineHere) body = subTabs() + `<div id="machineSpot"></div>`;
     else if (onCountTab() && S.view.screen === "sheet") body = S.d3 ? designScreen() : sheetScreen();
+    else if (onCountTab() && S.view.screen === "qc") body = qcCheckScreen();
     else if (onCountTab() && S.view.screen === "job") body = jobScreen();
     else if (S.tab === "past" && S.view.screen === "sheet") body = S.d3 ? designScreen() : pastSheetScreen();
     else if (S.tab === "past" && S.view.screen === "job") body = pastJobScreen();
     else if (S.tab === "arrow" && S.arWo) body = arrowWoScreen();
     else {
-      const top = S.tab === "issues" ? issuesScreen() : S.tab === "tasks" ? tasksScreen() : S.tab === "qc" ? qcScreen() : S.tab === "arrow" ? arrowSection() : S.tab === "supplies" ? suppliesScreen() : S.tab === "inventory" ? inventoryScreen()
+      const top = S.tab === "issues" ? issuesScreen() : S.tab === "tasks" ? tasksScreen() : S.tab === "arrow" ? arrowSection() : S.tab === "supplies" ? suppliesScreen() : S.tab === "inventory" ? inventoryScreen()
                 : S.tab === "loadout" ? loadoutScreen() : S.tab === "past" ? pastScreen() : queueScreen();
       body = subTabs() + tripBar() + top;           // 22 Oct: the trip in progress, one tap away on every Delivery tab
     }
     const topLevel = S.adv ? !S.advJob : !(((onCountTab() || S.tab === "past") && S.view.screen !== "queue") || (S.tab === "arrow" && S.arWo));
-    const foot = topLevel ? `<div class="foot"><button class="link" data-signout="1">Sign out</button></div>` : "";
+    const foot = topLevel && !lumberHere && !machineHere ? `<div class="foot"><button class="link" data-signout="1">Sign out</button></div>` : "";
     const scroll = S.modal ? (document.querySelector(".mdl") || {}).scrollTop : null;
     app.innerHTML = topBar() + deptMenu() + `<main>${banners()}${body}${foot}</main>` + modalHtml()
       + (S.toast ? `<div class="toast${S.undo ? " above" : ""}" role="status">${esc(S.toast)}</div>` : "") + undoToast();
     if (scroll) { const m = document.querySelector(".mdl"); if (m) m.scrollTop = scroll; }
     wire();
+    if (lumberHere) showLumber(); else hideLumber();
+    if (machineHere) showMachine(S.tab); else hideMachine();
     fillPhotos();
     if (S.adv) { if (S.advJob && S.advSheet) advShowPage(); }
     else if ((onCountTab() || S.tab === "past") && S.view.screen === "sheet") { if (S.d3) showDesign(); else showPage(); }
+    else if (onCountTab() && S.view.screen === "qc") { showQcPage(); initQcSigPad(); }
     if (S.tab === "loadout" && S.loWo && !S.adv) { showLoPage(); initWoSwipe(); }
     if (S.tab === "arrow" && S.arWo && !S.adv) { showArPage(); initArSwipe(); }
     fillSnips();
@@ -4668,11 +4746,270 @@ if (typeof document !== "undefined") (function () {
     flush();
   }
 
+  // ---------- QC at Assembly / QC (qc_floor.sql, 13 Dec): each piece checked against its page, section by section ----------
+  // Behind the database's switch (qc_tablet().on). Off, or on a database without qc_floor.sql: Assembly / QC counts by hand as before.
+  /** What this login last knew of QC (the switch, and whether it has a signature), kept on the tablet for each login. */
+  function qcMine() {
+    if (S.me && S.qcFor !== S.me.id) { S.qc = store.get("qc_tablet_" + S.me.id, null); S.qcFor = S.me.id; }
+    return S.me ? S.qc : null;
+  }
+  const qcOn = () => wd() === "assembly_qc" && !!(qcMine() || {}).on;
+  async function loadQcTablet() {
+    if (!S.me) return;
+    const me = S.me.id; qcMine();
+    let r; try { r = await db.rpc("qc_tablet"); } catch (e) { r = { error: e }; }
+    if (!S.me || S.me.id !== me) return;                       // signed out, or someone else signed in, while it loaded
+    if (r && !r.error && r.data && r.data.ok) S.qc = { on: !!r.data.on, signed_at: r.data.signed_at || null };
+    // a database without qc_floor.sql: counting by hand. Any other trouble (no signal, the server busy): what this tablet last knew
+    // stands, so a hiccup never puts Assembly / QC back on the − and + buttons while QC is on
+    else if (r && r.error && (/PGRST202|42883/.test(String(r.error.code || "")) || /does not exist|schema cache|could not find/i.test(String(r.error.message || "")))) S.qc = { on: false, signed_at: null };
+    else return;
+    store.set("qc_tablet_" + me, S.qc);
+  }
+  /** Each job's QC as the database last gave it: one list on the tablet (qcjobs), holding only the jobs on Assembly / QC's list. */
+  function qcJobsNow() { if (!S.qcJobsRead) { S.qcJobs = { ...(store.get("qcjobs", {}) || {}), ...S.qcJobs }; S.qcJobsRead = true; } return S.qcJobs; }
+  async function loadQcJob(jobId, keep = true) {
+    qcJobsNow();
+    let r; try { r = await db.rpc("qc_job", { p_job: jobId }); } catch (e) { r = { error: e }; }
+    if (!(r && !r.error && r.data && r.data.ok)) return false;
+    S.qcJobs[jobId] = r.data; if (keep) store.set("qcjobs", S.qcJobs);
+    return true;
+  }
+  /** Every job on Assembly / QC's list, kept on the tablet so QC works with no signal. Jobs that have left the list (and have
+   *  no check waiting to send) are dropped, so the tablet's storage never fills up with finished jobs. */
+  async function loadQcJobs(rows) {
+    const all = [...new Set(rows.map(r => r.job_id))];
+    for (const id of all.slice(0, 40)) { if (!(await loadQcJob(id, false)) && !S.online) break; }
+    const stay = new Set([...all, ...(S.pending || []).filter(p => p.kind === "qc_check").map(p => p.jobId)]);
+    for (const id of Object.keys(qcJobsNow())) if (!stay.has(id)) delete S.qcJobs[id];
+    store.set("qcjobs", S.qcJobs);
+  }
+  /** A check that has just reached the database, put straight into what the tablet knows of its job, before its waiting copy is
+   *  taken off: the sheet never shows that piece as unchecked while the job's QC is read again. */
+  function qcSentNow(jobId, c) {
+    const j = qcJobsNow()[jobId], s = j && (j.sheets || []).find(x => x.sheet === c.sheet);
+    if (!s) return;
+    s.pieces = (s.pieces || []).filter(p => p.piece !== c.piece)
+      .concat({ piece: c.piece, state: c.result, sections: c.sections || [], by: S.me ? S.me.name : null, at: new Date().toISOString() });
+  }
+  function qcSheet(r) { const j = r && qcJobsNow()[r.job_id]; return (j && (j.sheets || []).find(s => s.sheet === r.sheet_number)) || null; }
+  /** Each section's outline on the page, in page pixels: a little outside its rectangle, but never over a neighbour's. FINISHED
+   *  SIZE's cells sit side by side, so their outlines meet at the shared edge and a tap lands on the one under the finger. */
+  function qcBoxes(secs, W, H) {
+    const P = Math.round(W / 160), half = (gap) => Math.floor((gap + 0.01) / 2);
+    const R = (secs || []).map(s => ({ n: s.n, l: s.x * W, t: s.y * H, r: (s.x + s.w) * W, b: (s.y + s.h) * H }));
+    return R.map(a => {
+      let pl = P, pr = P, pt = P, pb = P;
+      for (const o of R) {
+        if (o === a) continue;
+        const beside = o.t < a.b + P && o.b > a.t - P, stacked = o.l < a.r + P && o.r > a.l - P;
+        if (beside && o.l >= (a.l + a.r) / 2) pr = Math.min(pr, half(o.l - a.r));
+        if (beside && o.r <= (a.l + a.r) / 2) pl = Math.min(pl, half(a.l - o.r));
+        if (stacked && o.t >= (a.t + a.b) / 2) pb = Math.min(pb, half(o.t - a.b));
+        if (stacked && o.b <= (a.t + a.b) / 2) pt = Math.min(pt, half(a.t - o.b));
+      }
+      const left = Math.round(a.l - pl), top = Math.round(a.t - pt);          // whole pixels on every edge, so neighbours meet exactly
+      return { n: a.n, left, top, width: Math.max(12, Math.round(a.r + pr) - left), height: Math.max(12, Math.round(a.b + pb) - top) };
+    });
+  }
+  const qcPend = (jobId, sheet) => (S.pending || []).filter(p => p.kind === "qc_check" && p.jobId === jobId && p.sheet === sheet)
+                                                     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  /** One sheet's QC as the tablet sees it: what the database said, with checks still waiting to send on top.
+   *  Pieces counted by hand before QC switched on (before) are done; QC covers before+1 … qty. */
+  function qcState(r) {
+    const q = qcSheet(r); if (!q) return null;
+    const qty = q.qty || r.qty_required, before = Math.min(q.before || 0, qty), last = {};
+    for (const p of q.pieces || []) last[p.piece] = { state: p.state, sections: p.sections || [], by: p.by, at: p.at };
+    const pend = qcPend(r.job_id, r.sheet_number);
+    for (const p of pend) last[p.piece] = { state: p.result, sections: p.sections || [], pending: true, at: p.at };
+    const passed = Math.min(qty, before + Object.values(last).filter(l => l.state === "pass").length);
+    const back = Object.keys(last).map(Number).filter(n => last[n].state === "fail").sort((a, b) => a - b);
+    let next = null; for (let n = before + 1; n <= qty; n++) if (!last[n]) { next = n; break; }
+    return { qty, before, passed, back, next, last, waiting: pend.length,
+             sections: Array.isArray(q.sections) && q.sections.length ? q.sections : null };
+  }
+  const qcWords = (st) => `QC ${st.passed} of ${st.qty}`;
+  /** The sheet screen's QC part, in place of the counter. */
+  function qcBlock(r) {
+    const st = qcState(r);
+    if (!st) return `<div class="counter qcbox"><div class="sub" style="margin:4px 2px">${S.online ? "Loading this sheet's QC…" : "No connection, and this sheet's QC hasn't been opened on this tablet before. It shows once the connection is back."}</div></div>`;
+    const full = st.passed >= st.qty, look = lookOnly(S.dept);
+    const btns = look || full ? [] : [...st.back.map(n => `<button class="go" data-qcstart="${n}">Re-check piece ${n}</button>`),
+                                      ...(st.next ? [`<button class="go dark" data-qcstart="${st.next}">QC piece ${st.next}</button>`] : [])];
+    return `<div class="counter qcbox">
+        <div class="count-row">
+          <div class="readout"><div class="n num">${st.passed}</div><div class="l">of ${st.qty} passed QC<small>${esc(DEPT_NAME[wd()])}</small></div></div>
+          ${full ? `<div class="complete">Every piece passed QC</div>` : btns.length ? `<div class="qcbtns">${btns.join("")}</div>` : ""}
+        </div>
+        ${st.back.length ? `<div class="sub" style="margin:8px 2px 0">Sent back: piece ${st.back.join(", ")}. Re-check opens only what was wrong.</div>` : ""}
+        ${st.before ? `<div class="sub" style="margin:8px 2px 0">${st.before === 1 ? "Piece 1 was" : `Pieces 1–${st.before} were`} counted by hand before QC was switched on.</div>` : ""}
+        ${st.waiting ? `<div class="sub" style="margin:8px 2px 0">${st.waiting} check${st.waiting === 1 ? "" : "s"} waiting to send.</div>` : ""}
+      </div>`;
+  }
+  /** Start (or re-check) one piece. Re-check keeps the sections that passed and reopens the rest. */
+  function qcStart(r, piece) {
+    const st = qcState(r); if (!st) return;
+    const prev = st.last[piece], t = {};
+    if (prev && prev.state === "fail") for (const s of prev.sections || []) if (s.ok) t[s.n] = "ok";
+    S.qcRun = { progressId: r.progress_id, jobId: r.job_id, sheet: r.sheet_number, piece, recheck: !!(prev && prev.state === "fail"),
+                clientId: newId(), t, t0: Object.keys(t).length, fails: {}, finished: null, zoom: null };
+    if (st.sections) S.qcRun.zoom = (st.sections.find(s => !t[s.n]) || {}).n ?? null;
+    S.qcSig = null; S.qcResult = null;
+    S.view = { screen: "qc", jobId: r.job_id, progressId: r.progress_id };
+    render(); scrollTo(0, 0);
+  }
+  const qcRow = () => S.qcRun ? rowsHere().find(x => x.progress_id === S.qcRun.progressId) : null;
+  const qcNextOpen = (st, t) => st && st.sections ? ((st.sections.find(s => !t[s.n]) || {}).n ?? null) : null;
+  /** This login has no signature on the database and none waiting to send: it draws one before its first pass. */
+  const qcNeedSig = () => !(qcMine() || {}).signed_at && !(S.pending || []).some(p => p.kind === "qc_sig");
+  /** Leaving a check part-done (back to the sheet, or to another department) asks first: nothing on it has been saved. */
+  function qcLeave(go) {
+    const run = S.view.screen === "qc" ? S.qcRun : null;
+    if (!run || !(Object.keys(run.t).length !== run.t0 || run.finished || Object.keys(run.fails).length)) return go();
+    S.modal = { kind: "confirm", title: "Leave this check?", text: "Nothing on it has been saved.", yes: "Leave it", run: go };
+    render();
+  }
+  function qcCheckScreen() {
+    const run = S.qcRun, r = qcRow(), st = r ? qcState(r) : null;
+    if (!run || !r || !st) { S.qcRun = null; S.view = { screen: "sheet", jobId: S.view.jobId, progressId: S.view.progressId }; return sheetScreen(); }
+    const whole = !st.sections, done = whole ? !!run.t[0] : st.sections.every(s => run.t[s.n]);
+    const fail = Object.values(run.t).includes("fail"), needSig = qcNeedSig() || (S.qcSig && S.qcSig.again);
+    const sigOk = !needSig || !!(S.qcSig && S.qcSig.strokes.length);
+    let btn, hint = "";
+    if (!done) { btn = `<button class="go wide" disabled>Pass piece ${run.piece}</button>`; hint = whole ? "Check the piece against the whole page." : "Check every outlined section."; }
+    else if (fail) { btn = `<button class="go wide" data-qcfinish="fail">Send back piece ${run.piece}</button>`; hint = "Logged as a Failed QC defect on the sheet, with the section, your words and the photos."; }
+    else if (!run.finished) { btn = `<button class="go wide" disabled>Pass piece ${run.piece}</button>`; hint = "Take the finished photo to pass."; }
+    else if (!sigOk) { btn = `<button class="go wide" disabled>Pass piece ${run.piece}</button>`; hint = "Sign below once to pass. It goes on every piece you pass."; }
+    else btn = `<button class="go wide teal" data-qcfinish="pass">Pass piece ${run.piece}</button>`;
+    const z = run.zoom, v = z !== null && z !== undefined ? run.t[z] : null;
+    const bar = whole ? `<span class="where">Whole page</span>`
+              : z !== null && z !== undefined ? `<button class="btn" data-qczoom="">‹ Whole page</button><span class="where">Section ${z} of ${st.sections.length}</span>`
+              : `<span class="where">Tap a section to check it</span>`;
+    const act = whole || z === null || z === undefined ? ""
+              : !v ? `<div class="qact"><button class="go" data-qcwrong="${z}">Something's wrong</button><button class="go teal" data-qcok="${z}">It matches</button></div>`
+              : `<div class="qact"><button class="btn" data-qcclear="${z}">Clear it</button>${v === "ok" ? `<button class="go" data-qcwrong="${z}">Something's wrong</button>` : ""}<button class="go dark" data-qczoom="next">Keep it</button></div>`;
+    const fl = Object.keys(run.fails).map(k => `<li><span class="flag">${k === "0" ? "The piece" : "Section " + k}</span>: ${esc(run.fails[k].text)}
+        <span class="meta2">· ${run.fails[k].shots.length} photo${run.fails[k].shots.length === 1 ? "" : "s"}</span></li>`).join("");
+    const shot = run.finished ? S.qcShots[run.finished] : null;
+    const sig = !needSig ? `<p class="meta2" style="margin:14px 0 0">Signed as ${esc(S.me.name || "")}. <button class="linkish" data-qcsigagain="1">Draw it again</button></p>`
+      : `<h4>Your signature${S.qcSig && S.qcSig.again ? "" : " (once)"}</h4>
+         <div class="sigwrap"><canvas id="qcsigpad" class="sigpad qcsig" aria-label="Sign here"></canvas>
+           <button class="linkish sigclear" data-qcsigclear="1">Clear</button><span class="sighint">${S.qcSig && S.qcSig.strokes.length ? "" : "Sign here with a finger"}</span></div>
+         <p class="meta2" style="margin:6px 0 0">Saved to your login and put on every piece you pass, with your name and the time.</p>`;
+    return `<div class="head"><button class="back" data-qcback="1">← Sheet ${r.sheet_number}</button>
+        <h1>${run.recheck ? "Re-check" : "QC"} · piece ${run.piece} of ${st.qty}</h1>
+        <span class="hsub">${r.is_test ? "TEST " : ""}${esc(r.project_id)} · Sheet ${r.sheet_number} · ${esc(r.item_code || "")}</span></div>
+      <div class="qcgrid">
+        <div class="qview"><div class="qbar">${bar}</div>
+          <div class="qport" id="qcport"><div class="qpage" id="qcpage"><div class="missing">Loading the page…</div></div></div>${act}</div>
+        <aside class="qside">
+          <div class="qpiece num">Piece ${run.piece} of ${st.qty}<small>${esc(qcWords(st))} on this sheet</small></div>
+          ${run.recheck ? `<p class="meta2">The sections that passed stay ticked. Check the rest again.</p>` : ""}
+          ${whole ? `<h4>Check</h4><button class="qwhole${run.t[0] === "ok" ? " ok" : run.t[0] === "fail" ? " bad" : ""}" data-qcwhole="1" aria-pressed="${run.t[0] === "ok"}">${run.t[0] === "ok" ? "✓ " : ""}Checked against the whole page</button>
+              <p style="margin:8px 0 0"><button class="linkish" data-qcwrong="0">${run.t[0] === "fail" ? "Change what's wrong" : "Something's wrong"}</button></p>` : ""}
+          ${fl ? `<h4>Something's wrong</h4><ul class="qfails">${fl}</ul>` : ""}
+          ${fail ? "" : `<h4>Photo of piece ${run.piece}</h4>
+          <div class="qphoto">${shot ? `<img alt="Finished piece ${run.piece}" src="${shot.url}"><button class="btn" data-qcphoto="1">Retake</button>` : `<button class="btn" data-qcphoto="1">Take the finished photo</button>`}</div>`}
+          ${fail ? "" : sig}
+          ${btn}${hint ? `<p class="meta2">${esc(hint)}</p>` : ""}
+        </aside></div>`;
+  }
+  /** After render: the page with its outlined sections, fitted to the screen or zoomed to one section. */
+  async function showQcPage() {
+    const run = S.qcRun, r = qcRow(), host = document.getElementById("qcpage");
+    if (!run || !r || !host) return;
+    const st = qcState(r); if (!st) return;
+    if (!r.png_path || !r.pages_ready) { host.innerHTML = `<div class="missing">This sheet's page hasn't been uploaded yet.</div>`; return; }
+    let url;
+    try { url = await pageImage(r.png_path); }
+    catch (e) { host.innerHTML = `<div class="missing">${esc(isNetworkError(e) ? "No connection, and this page hasn't been opened on this tablet before. It will show once the connection is back." : friendlyError(e))}</div>`; return; }
+    if (!run.W) {
+      const img = new Image(); img.src = url;
+      try { if (img.decode) await img.decode(); } catch (e) {}
+      run.W = img.naturalWidth || 1980; run.H = img.naturalHeight || 1530;
+    }
+    const el = document.getElementById("qcpage"); if (!el || S.qcRun !== run) return;
+    const W = run.W, H = run.H, bw = Math.max(4, Math.round(W / 330));
+    el.style.width = W + "px"; el.style.height = H + "px";
+    el.innerHTML = `<img alt="Work order ${esc(r.project_id)} sheet ${r.sheet_number}" src="${url}" width="${W}" height="${H}">` + qcBoxes(st.sections, W, H).map(s => {
+      const v = run.t[s.n] || "";
+      return `<button class="qsec${v ? " " + v : ""}${run.zoom === s.n && !v ? " cur" : ""}" data-qsec="${s.n}" style="left:${s.left}px;top:${s.top}px;width:${s.width}px;height:${s.height}px;border-width:${bw}px"
+        aria-label="Section ${s.n}${v === "ok" ? ", matches" : v === "fail" ? ", something's wrong" : ""}"><span class="qbadge" style="font-size:${bw * 6}px;width:${bw * 10}px;height:${bw * 10}px">${v === "ok" ? "✓" : v === "fail" ? "✕" : ""}</span></button>`;
+    }).join("");
+    el.querySelectorAll("[data-qsec]").forEach(b => b.onclick = () => { S.qcRun.zoom = Number(b.dataset.qsec); render(); });
+    qcFit();
+  }
+  function qcFit() {
+    const run = S.qcRun, port = document.getElementById("qcport"), page = document.getElementById("qcpage");
+    if (!run || !port || !page || !run.W) return;
+    const st = qcState(qcRow()), vw = port.clientWidth || 900;
+    const x = st && st.sections && run.zoom !== null && run.zoom !== undefined ? st.sections.find(s => s.n === run.zoom) : null;
+    if (!x) { const s = vw / run.W; port.style.height = Math.round(run.H * s) + "px"; page.style.transform = `scale(${s})`; return; }
+    const vh = Math.max(280, Math.min(560, Math.round((window.innerHeight || 800) * 0.55))); port.style.height = vh + "px";
+    const m = run.W / 50, s = Math.min(vw / (x.w * run.W + 2 * m), vh / (x.h * run.H + 2 * m), 1.6);
+    const cx = (x.x + x.w / 2) * run.W, cy = (x.y + x.h / 2) * run.H;
+    page.style.transform = `translate(${Math.round(vw / 2 - cx * s)}px,${Math.round(vh / 2 - cy * s)}px) scale(${s})`;
+  }
+  // the QC signature pad: the Delivery phone's finger pad, its strokes kept (0–1 across and down) so a redraw doesn't lose them
+  function initQcSigPad() {
+    const c = document.getElementById("qcsigpad");
+    if (!c) return;
+    if (!S.qcSig) S.qcSig = { strokes: [], aspect: 2.5 };
+    const g = S.qcSig, ctx = c.getContext ? c.getContext("2d") : null;
+    const box = () => { const rr = c.getBoundingClientRect(); return { l: rr.left, t: rr.top, w: rr.width || 1, h: rr.height || 1 }; };
+    const draw = () => {
+      if (!ctx) return;
+      const b = box(), dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(b.w * dpr); c.height = Math.round(b.h * dpr); g.aspect = b.w / b.h;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineWidth = 2.6; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#181D2E";
+      for (const st of g.strokes) { ctx.beginPath(); st.forEach(([x, y], i) => i ? ctx.lineTo(x * b.w, y * b.h) : ctx.moveTo(x * b.w, y * b.h));
+        if (st.length === 1) ctx.lineTo(st[0][0] * b.w + 0.1, st[0][1] * b.h); ctx.stroke(); }
+    };
+    const pt = (e) => { const b = box(); return [Math.min(1, Math.max(0, (e.clientX - b.l) / b.w)), Math.min(1, Math.max(0, (e.clientY - b.t) / b.h))]; };
+    let cur = null, first = !g.strokes.length;
+    c.addEventListener("pointerdown", (e) => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) {} cur = [pt(e)]; g.strokes.push(cur); draw(); });
+    c.addEventListener("pointermove", (e) => { if (!cur) return; cur.push(pt(e)); draw(); });
+    const end = () => { cur = null; if (first && g.strokes.length) { first = false; render(); } };   // the first stroke may let Pass go on
+    c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+    draw();
+  }
+  function qcBlobUrl(blob) { return new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.onerror = () => rej(f.error); f.readAsDataURL(blob); }); }
+  /** Pass or send back: the signature (once), then the check with its photos, waiting on the tablet until they send. */
+  async function qcFinish(kind) {
+    const run = S.qcRun, r = qcRow(), st = r ? qcState(r) : null;
+    if (!run || !r || !st || run.busy) return;
+    run.busy = true;
+    try {
+      const sections = st.sections ? st.sections.map(s => run.t[s.n] === "fail" ? { n: s.n, ok: false, note: run.fails[s.n].text.trim() } : { n: s.n, ok: true })
+                                   : [run.t[0] === "fail" ? { n: 0, ok: false, note: run.fails[0].text.trim() } : { n: 0, ok: true }];
+      const failIds = kind === "fail" ? Object.values(run.fails).flatMap(f => f.shots) : [];
+      const ids = kind === "pass" ? [run.finished] : failIds;
+      const at = new Date();
+      if (kind === "pass" && S.qcSig && S.qcSig.strokes.length && (qcNeedSig() || S.qcSig.again)) {
+        const png = await qcBlobUrl(await signaturePng(S.qcSig.strokes, S.qcSig.aspect));
+        await photoStore.put({ id: newId(), kind: "qc_sig", png, at: new Date(at.getTime() - 1).toISOString(), tries: 0, label: "Your QC signature" });
+      }
+      await photoStore.put({ id: run.clientId, kind: "qc_check", at: at.toISOString(), tries: 0, projectId: r.project_id, jobId: r.job_id, sheet: r.sheet_number,
+                             piece: run.piece, result: kind, sections, finishedId: kind === "pass" ? run.finished : null, failIds,
+                             photos: ids.map(id => ({ id, blob: S.qcShots[id].blob })),
+                             label: `QC · ${r.project_id} sheet ${r.sheet_number}, piece ${run.piece} ${kind === "pass" ? "passed" : "sent back"}` });
+      await refreshPending();
+      const now = qcState(r);
+      S.qcResult = { kind, piece: run.piece, progressId: r.progress_id,
+                     text: kind === "pass" ? `Piece ${run.piece} passed · ${qcWords(now)}${now.passed >= now.qty ? ". Every piece has passed, so the sheet turns turquoise." : ""}`
+                                           : `Piece ${run.piece} sent back: logged as Failed QC on the sheet, with your words and the photo${failIds.length === 1 ? "" : "s"}. Re-check opens just what was wrong.` };
+      S.qcRun = null; S.qcSig = null;
+      S.view = { screen: "sheet", jobId: r.job_id, progressId: r.progress_id };
+      render(); scrollTo(0, 0);
+      flushPhotos();
+    } catch (e) { run.busy = false; S.notice = friendlyError(e); render(); }
+  }
+
   async function openSheet(progressId) {
     S.view = { screen: "sheet", jobId: S.view.jobId, progressId };
     render(); scrollTo(0, 0);
     const r = rowsHere().find(x => x.progress_id === progressId);
-    if (r) { await loadPiece(r); if (S.view.progressId === progressId) render(); }
+    if (r) { await loadPiece(r); if (qcOn()) await loadQcJob(r.job_id); if (S.view.progressId === progressId) render(); }
   }
 
   async function pickJobFor(target, jobId) {
@@ -4698,7 +5035,7 @@ if (typeof document !== "undefined") (function () {
     S.dept = dept; store.set("dept", S.dept); S.arWo = null;
     if (!tabs().includes(S.tab)) S.tab = tabs()[0];
     const pc = store.get("past_" + S.dept, null); S.past = pc ? pc.rows : []; S.pastAt = pc ? pc.at : null; S.pastLoaded = false;
-    S.view = { screen: "queue" }; S.rows = (store.get("rows_" + wd(), { rows: [] })).rows; S.problems = []; S.defects = []; S.supplies = []; S.qcJob = null;
+    S.view = { screen: "queue" }; S.rows = (store.get("rows_" + wd(), { rows: [] })).rows; S.problems = []; S.defects = []; S.supplies = []; S.qcRun = null; S.qcResult = null;
     S.supplyItems = store.get("supplyitems_" + S.dept, []) || []; S.supplyForm = { ...S.supplyForm, pick: null, picked: {} };
     render();
     await loadTab(); render();
@@ -4707,7 +5044,7 @@ if (typeof document !== "undefined") (function () {
   const projectOf = (jobId) => (S.pickJobs.find(x => x.job_id === jobId) || rowsHere().find(x => x.job_id === jobId) || {}).project_id;
   function wire() {
     const on = (sel, fn) => app.querySelectorAll(sel).forEach(el => el.onclick = (ev) => fn(el, ev));
-    on("[data-dept]", (b) => { S.deptMenu = false; advLeave(() => pickDept(b.dataset.dept)); render(); });
+    on("[data-dept]", (b) => { S.deptMenu = false; advLeave(() => qcLeave(() => pickDept(b.dataset.dept))); render(); });
     on("[data-deptmenu]", () => { S.deptMenu = !S.deptMenu; render(); });
     on("[data-dmclose]", () => { S.deptMenu = false; render(); });
     on("[data-undo]", () => {
@@ -4782,7 +5119,8 @@ if (typeof document !== "undefined") (function () {
       await loadTab(); render();
     });
     on("[data-qmode]", (b) => { S.queueMode = b.dataset.qmode; render(); scrollTo(0, 0); });
-    on("[data-job]", (b) => { S.view = { screen: "job", jobId: b.dataset.job }; render(); scrollTo(0, 0); });
+    on("[data-job]", (b) => { const id = b.dataset.job; S.view = { screen: "job", jobId: id }; S.qcResult = null; render(); scrollTo(0, 0);
+                              if (qcOn()) loadQcJob(id).then(() => { if (S.view.jobId === id) render(); }); });
     on("[data-sheet]", (b) => openSheet(b.dataset.sheet));
     on("[data-goto]", (b) => { if (b.dataset.goto) openSheet(b.dataset.goto); });
     on("[data-back]", async (b) => {
@@ -4889,12 +5227,15 @@ if (typeof document !== "undefined") (function () {
       location.href = "office.html";
     });
     on("[data-signout]", async () => {
-      const waiting = Object.keys(S.outbox).length + Object.keys(S.logbox).length + S.pending.length + S.failed.length + S.failedPh.length;
+      const waiting = Object.keys(S.outbox).length + Object.keys(S.logbox).length + S.pending.length + S.failed.length + S.failedPh.length + lumberWaiting();
       if (waiting && !confirm("Some counts, entries or photos haven't sent yet (or couldn't be sent). Signing out will throw them away. Sign out anyway?")) return;
       await db.auth.signOut();
       S.me = null; S.outbox = {}; S.logbox = {}; S.failed = []; store.set("outbox", {}); store.set("logbox", {}); store.set("failed", []); store.set("me", null);
       for (const x of await photoStore.list()) await photoStore.remove(x.id);
       S.pending = []; S.failedPh = []; S.localLoadouts = []; store.set("loadouts_local", []);
+      S.qcRun = null; S.qcSig = null; S.qcResult = null; S.qcJobsAt = 0;       // QC: nothing of the last login's check carries over
+      forgetLumber();                                                             // 14 Dec: nor the lumber page's (its pulls waiting, the table in hand)
+      closeMachine(); S.dragon = {};                                              // 14 Dec: nor the Machine files page in its frame
       signIn();
     });
 
@@ -4982,7 +5323,7 @@ if (typeof document !== "undefined") (function () {
     // ---- the job and sheet pickers (in a modal, the Arrow form or QC) ----
     app.querySelectorAll("[data-jobfilter]").forEach(inp => inp.oninput = () => {
       const tgt = S.modal || (inp.closest(".card") && inp.closest(".card").querySelector("#arDesc") ? S.arrowForm : null) || (S.tab === "loadout" ? S.loForm : null);
-      if (tgt) tgt.filter = inp.value; else S.qcFilter = inp.value;
+      if (tgt) tgt.filter = inp.value;
       const pos = inp.selectionStart; render();
       const again = app.querySelector("[data-jobfilter]"); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) {} }
     });
@@ -4991,8 +5332,6 @@ if (typeof document !== "undefined") (function () {
       if (S.modal) return pickJobFor(S.modal, b.dataset.pickjob);
       if (inArrow) return pickJobFor(S.arrowForm, b.dataset.pickjob);
       if (S.tab === "loadout") { S.loForm.jobId = b.dataset.pickjob || null; render(); return; }
-      S.qcJob = b.dataset.pickjob || null; S.qcEntries = []; render();
-      if (S.qcJob) { await Promise.all([loadPickSheets(S.qcJob), loadQc(S.qcJob)]); render(); }
     });
     on("[data-picksheet]", (b) => {
       const n = b.dataset.picksheet === "" ? null : Number(b.dataset.picksheet);
@@ -5008,7 +5347,7 @@ if (typeof document !== "undefined") (function () {
     app.querySelectorAll("[data-mfield]").forEach(el => el.oninput = () => {
       S.modal[el.dataset.mfield] = el.value;
       const ready = { savedefect: !!(S.modal.type && S.modal.jobId && (!S.modal.ask || (S.modal.note || "").trim())), saveproblem: !!(S.modal.jobId && (S.modal.text || "").trim()),
-                      savereply: !!(S.modal.text || "").trim(), savefeedback: !!(S.modal.text || "").trim(), savedreply: !!(S.modal.text || "").trim(), saveqcfail: !!(S.modal.text || "").trim() };
+                      savereply: !!(S.modal.text || "").trim(), savefeedback: !!(S.modal.text || "").trim(), savedreply: !!(S.modal.text || "").trim(), saveqcwrong: !!(S.modal.shots && S.modal.shots.length && (S.modal.text || "").trim()) };
       for (const [k, v] of Object.entries(ready)) { const btn = app.querySelector(`[data-${k}]`); if (btn) btn.disabled = !v; }
     });
     app.querySelectorAll("[data-mstops]").forEach(el => el.onchange = () => { S.modal.stops = el.checked; });
@@ -5362,17 +5701,29 @@ if (typeof document !== "undefined") (function () {
       render();
     });
 
-    // ---- QC ----
-    on("[data-qcsheet]", (b) => { S.modal = { kind: "qcpick", sheet: Number(b.dataset.qcsheet), jobId: b.dataset.qcjob, label: (current() || {}).project_id }; render(); });
-    on("[data-qcpass]", (b) => {
-      const jobId = b.dataset.qcjob || S.qcJob;
-      send("record_qc", { p_job: jobId, p_sheet: Number(b.dataset.qcpass), p_result: "pass", p_note: null, p_client_id: null }, "QC");
+    // ---- QC at Assembly / QC (qc_floor.sql, 13 Dec) ----
+    const qcSnap = (p) => { const id = newId(); S.qcShots[id] = { ...p, url: URL.createObjectURL(p.blob) }; return id; };
+    on("[data-qcstart]", (b) => { const r = rowsHere().find(x => x.progress_id === S.view.progressId); if (r) qcStart(r, Number(b.dataset.qcstart)); });
+    on("[data-qcok]", (b) => { const n = Number(b.dataset.qcok); S.qcRun.t[n] = "ok"; delete S.qcRun.fails[n]; S.qcRun.zoom = qcNextOpen(qcState(qcRow()), S.qcRun.t); render(); });
+    on("[data-qcclear]", (b) => { const n = Number(b.dataset.qcclear); delete S.qcRun.t[n]; delete S.qcRun.fails[n]; render(); });
+    on("[data-qczoom]", (b) => { S.qcRun.zoom = b.dataset.qczoom === "next" ? qcNextOpen(qcState(qcRow()), S.qcRun.t) : null; render(); });
+    on("[data-qcwhole]", () => { if (S.qcRun.t[0] === "ok") delete S.qcRun.t[0]; else { S.qcRun.t[0] = "ok"; delete S.qcRun.fails[0]; } render(); });
+    on("[data-qcwrong]", (b) => { const n = Number(b.dataset.qcwrong), f = S.qcRun.fails[n]; S.modal = { kind: "qcwrong", n, text: f ? f.text : "", shots: f ? [...f.shots] : [] }; render(); });
+    on("[data-qcwphoto]", () => {
+      const m = S.modal, others = Object.entries(S.qcRun.fails).filter(([k]) => Number(k) !== m.n).reduce((a, [, f]) => a + f.shots.length, 0);
+      if (others + m.shots.length >= 6) { S.notice = "Six photos is the most on one send-back."; return render(); }
+      takePhoto((p) => { const id = qcSnap(p); if (S.modal && S.modal.kind === "qcwrong") S.modal.shots = S.modal.shots.concat(id); render(); });
     });
-    on("[data-qcfail]", (b) => { S.modal = { kind: "qcfail", sheet: Number(b.dataset.qcfail), jobId: b.dataset.qcjob || S.qcJob, text: "" }; render(); });
-    on("[data-saveqcfail]", () => {
-      const m = S.modal;
-      send("record_qc", { p_job: m.jobId, p_sheet: m.sheet, p_result: "fail", p_note: m.text.trim(), p_client_id: null }, "QC");
+    on("[data-saveqcwrong]", () => {
+      const m = S.modal; if (!m || !m.shots.length || !(m.text || "").trim()) return;
+      S.qcRun.t[m.n] = "fail"; S.qcRun.fails[m.n] = { text: m.text.trim().slice(0, 300), shots: m.shots };
+      S.modal = null; S.qcRun.zoom = qcNextOpen(qcState(qcRow()), S.qcRun.t); render();
     });
+    on("[data-qcphoto]", () => takePhoto((p) => { const id = qcSnap(p); if (S.qcRun) S.qcRun.finished = id; render(); }));
+    on("[data-qcfinish]", (b) => qcFinish(b.dataset.qcfinish));
+    on("[data-qcsigclear]", () => { if (S.qcSig) S.qcSig.strokes = []; render(); });
+    on("[data-qcsigagain]", () => { S.qcSig = { strokes: [], aspect: 2.5, again: true }; render(); });
+    on("[data-qcback]", () => qcLeave(() => { S.qcRun = null; S.qcSig = null; S.view = { screen: "sheet", jobId: S.view.jobId, progressId: S.view.progressId }; render(); }));
 
     // ---- Inventory ----
     app.querySelectorAll("[data-inv]").forEach(el => el.oninput = () => {
@@ -5453,6 +5804,154 @@ if (typeof document !== "undefined") (function () {
     document.documentElement.classList.toggle("nozoom", !!on);
   }
 
+  /** 12 Dec: is this the Lumber login (lumber.sql's am_lumber())? Remembered with the login, so it also knows with no signal.
+   *  A database without lumber.sql says no, and the login gets the department message as before. */
+  async function isLumberLogin(me) {
+    let r; try { r = await db.rpc("am_lumber"); } catch (e) { r = { error: e }; }
+    if (r && !r.error && typeof r.data === "boolean") { me.lumber = r.data; store.set("me", me); }
+    return !!me.lumber;
+  }
+  /** The lumber page, unless this page was itself opened at the lumber page's address: that happens with no signal when the
+   *  tablet has never saved the lumber page (the offline helper hands back this page instead), and going again would loop. */
+  function openLumberPage() {
+    if (/\/lumber\.html$/.test(location.pathname)) {
+      zoomLock(false);
+      app.innerHTML = `<div class="signin"><h1>Lumber</h1><p class="sub">The lumber page isn't saved on this tablet yet. It opens once the tablet has signal.</p>
+        <button class="go" onclick="location.reload()">Try again</button></div>`;
+      return;
+    }
+    location.replace("lumber.html");
+  }
+
+  // ---------- the Lumber tab (14 Dec, lumber.sql's lumber_tab_shows()): the lumber page inside the app ----------
+  // One frame, made the first time Lumber is opened and kept (hidden) while another department shows, so the lumber page's waiting
+  // pulls keep sending and the table in hand stays as it was. It sits outside #app, which is drawn again on every change, below the
+  // header and the banners (#lumberSpot marks where), under the menus, boxes and toasts.
+  let lumberFrame = null, lumberAskedAt = 0, lumberWarmed = false;
+  const lumberBox = document.createElement("div"); lumberBox.id = "lumberBox"; lumberBox.hidden = true; document.body.appendChild(lumberBox);
+  /** Does this login get the Lumber tab now? Remembered with the login (prev) when there's no signal; a database without it says no. */
+  async function lumberTabShows(prev) {
+    let r; try { r = await db.rpc("lumber_tab_shows"); } catch (e) { r = { error: e }; }
+    if (r && !r.error && typeof r.data === "boolean") return r.data;
+    if (r && r.error && isNetworkError(r.error)) return !!(prev && prev.lumberTab);
+    return false;
+  }
+  /** Every 5 minutes: a tab given or taken away in the SQL Editor (or the inventory switch) shows without reopening the app. */
+  async function refreshLumberTab() {
+    if (!S.me || !S.depts.length || Date.now() - lumberAskedAt < 300000 || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+    lumberAskedAt = Date.now();
+    const on = await lumberTabShows(S.me);
+    if (!S.me || on === !!S.me.lumberTab) return;
+    S.me.lumberTab = on; store.set("me", S.me); S.depts = departmentsFor(S.me);
+    if (on) warmLumber();
+    if (!S.depts.includes(S.dept)) { S.dept = firstDept(); store.set("dept", S.dept); S.tab = tabs()[0]; S.view = { screen: "queue" }; loadTab().then(render); }
+    if (!on) closeLumber();
+    render();
+  }
+  /** Ask GitHub for the lumber page once, so the offline helper has the framed copy for a start with no signal. */
+  function warmLumber() {
+    if (lumberWarmed || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+    lumberWarmed = true;
+    try { fetch("lumber.html?embed=1").then(() => {}, () => {}); } catch (e) {}
+  }
+  function showLumber() {
+    if (!lumberFrame) {
+      lumberFrame = document.createElement("iframe");
+      lumberFrame.title = "Lumber"; lumberFrame.src = "lumber.html?embed=1";
+      lumberFrame.addEventListener("load", () => {     // work inside the lumber page counts as someone using the tablet
+        try { for (const ev of ["pointerdown", "touchstart", "keydown", "input", "wheel"]) lumberFrame.contentWindow.addEventListener(ev, () => { lastTouch = Date.now(); }, { capture: true, passive: true }); } catch (e) {}
+      });
+      lumberBox.appendChild(lumberFrame);
+    }
+    lumberBox.hidden = false;
+    placeLumber();
+  }
+  function hideLumber() { lumberBox.hidden = true; }
+  function closeLumber() { if (lumberFrame) { lumberFrame.remove(); lumberFrame = null; } lumberBox.hidden = true; }
+  function placeLumber() {   // right under the header, or under the banners when there are any
+    const spot = document.getElementById("lumberSpot"), head = document.querySelector("header.top");
+    if (!spot || lumberBox.hidden) return;
+    const top = spot.previousElementSibling || !head ? spot.getBoundingClientRect().top : head.getBoundingClientRect().bottom;
+    lumberBox.style.top = Math.max(0, Math.round(top)) + "px";
+  }
+  window.addEventListener("resize", placeLumber);
+  /** The lumber page keeps its own things on the tablet (lumber.html's store, sfl_…): what's waiting to send, and forgetting it all. */
+  const LUMBER_KEPT = ["data", "asked_at", "outbox", "failed", "started", "inhand", "puller"];
+  function lumberWaiting() {
+    let n = 0;
+    for (const k of ["outbox", "failed"]) { try { const v = JSON.parse(localStorage.getItem(sfName("sfl_" + k)) || "[]"); if (Array.isArray(v)) n += v.length; } catch (e) {} }
+    return n;
+  }
+  function forgetLumber() { closeLumber(); for (const k of LUMBER_KEPT) { try { localStorage.removeItem(sfName("sfl_" + k)); } catch (e) {} } }
+  /** May the app reload for a new version? Not while the lumber page shows a cut list, a box or something typed. */
+  function lumberBusy() {
+    if (!lumberFrame || S.dept !== LUMBER_TAB) return false;
+    try { const f = lumberFrame.contentWindow.sfLumber; return !(f && f.safe()); } catch (e) { return true; }
+  }
+
+  // ---------- Metal-Cut (14 Dec, metal_cut.sql): the Machine files page inside the app, and the Dragon's counts ----------
+  // Files and Nest are machine.html in one frame, made the first time either is opened and kept (hidden) while another tab
+  // shows, so a Get files or a nest in hand isn't lost. The frame shares this app's sign-in (same address). It sits outside
+  // #app below the tab strip (#machineSpot marks where), under the menus, boxes and toasts.
+  let machineFrame = null;
+  const machineBox = document.createElement("div"); machineBox.id = "machineBox"; machineBox.hidden = true; document.body.appendChild(machineBox);
+  /** What the database says about Metal-Cut for this login: on, nesting on, the Dragon's counts, the Bend-Tech's files.
+   *  Remembered with the login (prev) when there's no signal; a database without metal_cut.sql says all off. */
+  async function metalCutStatus(prev) {
+    let r; try { r = await db.rpc("metal_cut_status"); } catch (e) { r = { error: e }; }
+    if (r && !r.error && r.data && typeof r.data === "object") return { on: !!r.data.on, nest: !!r.data.nest, dragon: !!r.data.dragon, files: !!r.data.files };
+    if (r && r.error && isNetworkError(r.error)) return (prev && prev.mc) || { on: false, nest: false, dragon: false, files: false };
+    return { on: false, nest: false, dragon: false, files: false };
+  }
+  function showMachine(tab) {
+    if (!machineFrame) {
+      machineFrame = document.createElement("iframe");
+      machineFrame.title = "Machine files"; machineFrame.src = "machine.html?embed=1#" + tab;
+      machineFrame.addEventListener("load", () => {     // work inside the Machine files page counts as someone using the computer
+        try { for (const ev of ["pointerdown", "touchstart", "keydown", "input", "wheel"]) machineFrame.contentWindow.addEventListener(ev, () => { lastTouch = Date.now(); }, { capture: true, passive: true }); } catch (e) {}
+      });
+      machineBox.appendChild(machineFrame);
+    } else {
+      try { const m = machineFrame.contentWindow.sfMachine; if (m) m.show(tab); else machineFrame.contentWindow.location.hash = tab; } catch (e) {}
+    }
+    machineBox.hidden = false;
+    placeMachine();
+  }
+  function hideMachine() { machineBox.hidden = true; }
+  function closeMachine() { if (machineFrame) { machineFrame.remove(); machineFrame = null; } machineBox.hidden = true; }
+  function placeMachine() {
+    const spot = document.getElementById("machineSpot");
+    if (!spot || machineBox.hidden) return;
+    machineBox.style.top = Math.max(0, Math.round(spot.getBoundingClientRect().top)) + "px";
+  }
+  window.addEventListener("resize", placeMachine);
+  /** May the app reload for a new version? Not while the Machine files page is getting files or has a nest in hand. */
+  function machineBusy() {
+    if (!machineFrame) return false;
+    try { const m = machineFrame.contentWindow.sfMachine; return !!m && !m.safe(); } catch (e) { return true; }
+  }
+  /** The Dragon's count beside each sheet: { sheet_id: { parts, needed, cut, in_nest, list } }, kept on the device. */
+  async function loadDragon() {
+    let r; try { r = await db.rpc("metal_cut_dragon"); } catch (e) { r = { error: e }; }
+    if (r && !r.error && r.data && Array.isArray(r.data.sheets)) {
+      S.dragon = Object.fromEntries(r.data.sheets.map(x => [x.sheet_id, x])); store.set("dragon", S.dragon); render();
+    } else if (!S.dragon || !Object.keys(S.dragon).length) S.dragon = store.get("dragon", {}) || {};
+  }
+  /** "Dragon: 12 of 16 parts cut" for a sheet (or a job's sheets); turquoise once every part is cut. Nothing for a sheet with no part files. */
+  function dragonWords(sheetIds) {
+    const got = (sheetIds || []).map(id => (S.dragon || {})[id]).filter(Boolean);
+    if (!got.length) return "";
+    const needed = got.reduce((a, x) => a + (x.needed || 0), 0), cut = got.reduce((a, x) => a + (x.cut || 0), 0);
+    return `<span class="dg${cut >= needed ? " ok" : ""}">Dragon: ${cut >= needed ? `all ${needed} part${needed === 1 ? "" : "s"} cut` : `${cut} of ${needed} parts cut`}</span>`;
+  }
+  function dragonBand(sheetId) {
+    const x = (S.dragon || {})[sheetId];
+    if (!x || !Array.isArray(x.list) || !x.list.length) return "";
+    const all = x.cut >= x.needed;
+    return `<div class="band ${all ? "qcok" : "watch"}">${all ? "Every Dragon part for this sheet is cut." : `Dragon parts for this sheet: ${x.cut} of ${x.needed} cut.`}
+      <small>${x.list.map(p => `${esc(p.part)}: ${p.cut} of ${p.needed}${p.in_nest ? ` (${p.in_nest} in a nest)` : ""}`).join(" · ")}. Count the sheet when its pieces are ready for Metal.</small></div>`;
+  }
+
   function signIn(message) {
     zoomLock(true);
     app.innerHTML = `<form class="signin" id="f">
@@ -5485,10 +5984,17 @@ if (typeof document !== "undefined") (function () {
 
   async function start(user) {
     zoomLock(false);
+    // 14 Dec: this page opened at the lumber page's address (in the Lumber tab's frame, or on the Lumber login's tablet) means the
+    // offline helper handed it back because the lumber page was never saved here: say so, never run the tablet app inside it
+    if (/\/lumber\.html$/.test(location.pathname)) return openLumberPage();
     let me;
     try { me = await loadMe(user); } catch (e) { return signIn(friendlyError(e)); }
     if (!me) return signIn("This login has no role yet. In Supabase, give it one (walkthrough 1, step 8).");
-    if (!S.depts.length) return signIn("This login isn't assigned to a department yet. In Supabase, add one to its profile.");
+    if (!S.depts.length) {
+      // 12 Dec (lumber pulls): the Lumber login has no floor department; it opens the lumber page
+      if (await isLumberLogin(me)) return openLumberPage();
+      return signIn("This login isn't assigned to a department yet. In Supabase, add one to its profile.");
+    }
     reportDevice(); reportUnsent();
     const cached = store.get("rows_" + wd(), null);
     if (cached) { S.rows = cached.rows; S.rowsAt = cached.at; }
@@ -5507,11 +6013,12 @@ if (typeof document !== "undefined") (function () {
   }
 
   // ---------- keep things current ----------
+  window.addEventListener("resize", () => { if (S.me && S.view && S.view.screen === "qc") qcFit(); });      // QC: the tablet turned
   window.addEventListener("online", () => { S.online = true; flush(); flushLog(); loadRows().then(render); saveStateSoon(); });
   try { const nc = navigator.connection; if (nc && nc.addEventListener) nc.addEventListener("change", () => saveStateSoon()); } catch (e) {}
   window.addEventListener("offline", () => { S.online = false; render(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.me) { flush(); flushLog(); if (S.view.screen === "queue" && !S.modal) refreshAll().then(render); } });
-  setInterval(() => { if (S.me && !document.hidden) { flush(); flushLog(); if (S.view.screen === "queue" && !S.modal) refreshAll().then(render); } }, 60000);
+  setInterval(() => { if (S.me && !document.hidden) { flush(); flushLog(); refreshLumberTab(); if (S.view.screen === "queue" && !S.modal) refreshAll().then(render); } }, 60000);
   // Advance: a job's counts stay current while it's open, unless there are changes not yet saved
   setInterval(() => { if (S.me && S.adv && S.advJob && !document.hidden && !S.modal && !Object.keys(S.advEdit).length) loadAdvRows(S.advJob).then(render); }, 60000);
 
@@ -5526,7 +6033,7 @@ if (typeof document !== "undefined") (function () {
     if (tried && tried.v === updateTo && Date.now() - tried.at < UPDATE_RETRY_MS) return;
     const waiting = Object.keys(S.outbox).length + Object.keys(S.logbox).length + S.pending.length;
     if (!safeToReload({ me: S.me, screen: S.view.screen, tab: S.tab, modal: S.modal || (Object.keys(S.arPick || {}).length ? "arpick" : null), viewer: S.viewer, loView: S.loView, taskView: S.taskView,
-                        openTask: S.openTask, adv: S.adv, waiting, typed: typedSomething(), idle: Date.now() - lastTouch })) return;
+                        openTask: S.openTask, adv: S.adv, waiting, typed: typedSomething(), frameBusy: lumberBusy() || machineBusy(), idle: Date.now() - lastTouch })) return;
     store.set("update_tried", { v: updateTo, at: Date.now() });
     location.reload();
   }

@@ -5,6 +5,9 @@
 // file then leaves storage and its record stays; revisions; a file changed on the way is refused; people and the wrong
 // machine get nothing. Needs a database built with lab.sql and machine_files.sql (TEMPLATE=sync_base_new bash base/fresh.sh).
 // MODE=nofiles: a database with lab.sql but not machine_files.sql (both pages say so plainly).
+// 3 Dec (dragon_parts.sql, machine.html 2026-12-03.1, drop.html 2026-12-03.1): once a part's newer revision is on the
+// Bend-Tech, the old file it got is moved into Old revisions inside the item folder (copied, read back, then taken out);
+// a Dragon part file (.btdp) goes by hand from the card, checked first, and arrives byte for byte, Windows line ends intact.
 //   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers TZ=America/Indiana/Indianapolis node test_machine_files.js
 const fs = require("fs"), http = require("http"), path = require("path"), crypto = require("crypto");
 const { chromium } = require("/home/claude/.npm-global/lib/node_modules/playwright");
@@ -150,10 +153,14 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   got = await folderFiles(b, "dragon");
   ok("A file that arrives different from the one sent isn’t saved or counted, and says so", !got[J + "PROJ-00451_TA-02_V-Arm_r2.step"] && /arrived different/.test(await b.textContent("#results"))
      && (await q("select picked_up_at from machine_files where path = $1", [p2]))[0].picked_up_at === null);
+  ok("…and while r2 isn’t on the computer yet, r1 stays where it is", got[J + "PROJ-00451_TA-02_V-Arm_r1.step"] === legs["V-Arm.step"] && !Object.keys(got).some(k => /Old revisions/.test(k)));
   files.set("machine-files/" + p2, Buffer.from("ISO-10303-21; v arm r2"));
   await b.click("#getBtn"); await b.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 15000 });
   got = await folderFiles(b, "dragon");
-  ok("…sent right, it arrives; r1 stays on the machine untouched (the page never deletes there)", got[J + "PROJ-00451_TA-02_V-Arm_r2.step"] === "ISO-10303-21; v arm r2" && got[J + "PROJ-00451_TA-02_V-Arm_r1.step"] === legs["V-Arm.step"]);
+  ok("…sent right, it arrives; r1 is moved into TA-02 › Old revisions, byte for byte, and is gone from beside the parts", got[J + "PROJ-00451_TA-02_V-Arm_r2.step"] === "ISO-10303-21; v arm r2"
+     && got[J + "Old revisions/PROJ-00451_TA-02_V-Arm_r1.step"] === legs["V-Arm.step"] && !(J + "PROJ-00451_TA-02_V-Arm_r1.step" in got), Object.keys(got).join(", "));
+  ok("…the page says so; the other parts (Leg-Long, Leg-Upper-Half) are untouched", /PROJ-00451_TA-02_V-Arm_r1\.step.*Moved into 400s › PROJ-00451 Mitsch Design › TA-02 › Old revisions/.test(await b.textContent("#results"))
+     && got[J + "PROJ-00451_TA-02_Leg-Long_r1.step"] === legs["Leg-Long.step"] && Object.keys(got).filter(k => /Old revisions/.test(k)).length === 1, await b.textContent("#results"));
   await p.fill("#fJob", "PROJ-00451"); await p.fill("#fItem", "TA-02"); await p.selectOption("#fMachine", "bendtech"); await p.fill("#fNote", "Whole base, for fit checking");
   await p.check("#fAssembly");
   ok("Ticking “This is the whole assembly” fills the part as Assembly and locks it", (await p.inputValue("#fPart")) === "Assembly" && await p.$eval("#fPart", e => e.disabled));
@@ -171,6 +178,37 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   ok("The assembly lands beside TA-02’s parts", got[J + "PROJ-00451_TA-02_Assembly_r1.step"] === "ISO-10303-21; assembly");
   ok("A new job gets its own hundreds and job folders, and a / in the item code becomes - (300s › PROJ-00317 › TB-05-31-RC)", got["300s/PROJ-00317/TB-05-31-RC/PROJ-00317_TB-05-31-RC_Cross-Rod_r1.step"] === "ISO-10303-21; rod", Object.keys(got).filter(k => k.startsWith("300s")).join(", "));
   ok("No plain PROJ-00451 folder was made beside the renamed one", !Object.keys(got).some(k => k.startsWith("400s/PROJ-00451/")));
+
+  // ---- 3 Dec: a Dragon part file by hand; the STEP it replaces moves into Old revisions ----
+  const BTDP = "Bend-Tech Dragon Part: DocType:BTF\r\nName: V-Arm\r\nVersion: 1.17.21\r\nQ1=Zk9vYmFy\r\nQ2=\u00e9\u00e9\r\n";
+  await p.fill("#fJob", "PROJ-00451"); await p.fill("#fItem", "TA-02"); await p.selectOption("#fMachine", "bendtech"); await p.fill("#fPart", "V-Arm"); await p.fill("#fNote", "Cut and mark lines set");
+  await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", BTDP.replace(/\r\n/g, "\n"))); await p.click("#fSend");
+  await p.waitForFunction(() => /Not sent: V-Arm\.btdp/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
+  ok("A .btdp whose Windows line ends were changed isn’t sent, and the card says why", /without the Windows line end \(CRLF\)/.test(await p.textContent("#fMsg"))
+     && (await q("select count(*)::int n from machine_files where file_name like '%.btdp'"))[0].n === 0, await p.textContent("#fMsg"));
+  await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", "\ufeff" + BTDP)); await p.click("#fSend");
+  await p.waitForFunction(() => /Not sent: V-Arm\.btdp/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
+  ok("…nor one with a byte-order mark", /byte-order mark/.test(await p.textContent("#fMsg")), await p.textContent("#fMsg"));
+  await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", "Not a part\r\nx\r\nVersion: 1\r\n")); await p.click("#fSend");
+  await p.waitForFunction(() => /Not sent: V-Arm\.btdp/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
+  ok("…nor one whose first line isn’t the Dragon’s", /first line should be "Bend-Tech Dragon Part: DocType:BTF"/.test(await p.textContent("#fMsg")), await p.textContent("#fMsg"));
+  fs.writeFileSync("/tmp/V-Arm.btdp", Buffer.from(BTDP, "latin1"));
+  await p.setInputFiles("#fFiles", "/tmp/V-Arm.btdp"); await p.click("#fSend");
+  await p.waitForFunction(() => /^Sent: PROJ-00451_TA-02_V-Arm_r3\.btdp/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
+  ok("A good .btdp for V-Arm goes to the Bend-Tech as revision 3, replacing the STEP r2", (await q("select r2.replaced_by = r3.id ok from machine_files r2, machine_files r3 where r2.file_name = 'PROJ-00451_TA-02_V-Arm_r2.step' and r3.file_name = 'PROJ-00451_TA-02_V-Arm_r3.btdp'"))[0].ok === true);
+  await b.evaluate(async (J) => {    // someone put a different file by r2's name in Old revisions already: it isn't overwritten
+    let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("dragon"); for (const n of J.split("/").filter(Boolean)) d = await d.getDirectoryHandle(n);
+    const w = await (await (await d.getDirectoryHandle("Old revisions")).getFileHandle("PROJ-00451_TA-02_V-Arm_r2.step", { create: true })).createWritable(); await w.write("someone else's"); await w.close(); }, J);
+  await b.click("#refreshBtn"); await b.waitForFunction(() => /\(1\)/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
+  await b.click("#getBtn"); await b.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 15000 });
+  await b.waitForFunction(() => /Old revisions/.test(document.querySelector("#results").textContent), null, { timeout: 10000 });
+  const raw = await b.evaluate(async (J) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("dragon"); for (const n of J.split("/").filter(Boolean)) d = await d.getDirectoryHandle(n);
+    return [...new Uint8Array(await (await (await d.getFileHandle("PROJ-00451_TA-02_V-Arm_r3.btdp")).getFile()).arrayBuffer())]; }, J);
+  ok("The .btdp lands in TA-02 byte for byte, Windows line ends and all", Buffer.from(raw).equals(Buffer.from(BTDP, "latin1")), `${raw.length} bytes`);
+  got = await folderFiles(b, "dragon");
+  ok("…the STEP r2 it replaced moves into Old revisions under a name of its own, leaving the other file there alone", got[J + "Old revisions/PROJ-00451_TA-02_V-Arm_r2 (2).step"] === "ISO-10303-21; v arm r2"
+     && got[J + "Old revisions/PROJ-00451_TA-02_V-Arm_r2.step"] === "someone else's" && !(J + "PROJ-00451_TA-02_V-Arm_r2.step" in got)
+     && Object.keys(got).filter(k => k.startsWith(J) && !/Old revisions/.test(k) && /V-Arm/.test(k)).join() === J + "PROJ-00451_TA-02_V-Arm_r3.btdp", Object.keys(got).join(", "));
   ok("No page errors on the Bend-Tech’s page", B.errs.length === 0, B.errs.join(" | "));
 
   // ---- the router: a revision before pickup, then Get files with no folder support (Downloads) ----

@@ -186,6 +186,7 @@
   .resbar{margin:4px 2px 14px}
   .resbar .btn{display:inline-flex; align-items:center; gap:8px}
   select.pick.big{font-size:20px; font-weight:700; min-height:46px}
+  select.pick.rsel{min-height:38px; padding:4px 8px; font-size:15px}
   .kpis{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; margin-bottom:12px}
   .kpi{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 18px}
   .kpi .kt{color:var(--ink2); font-weight:600}
@@ -210,7 +211,7 @@
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
    Feedback button are in the shared file loaded above, sf-common-2026-11-17.1.js. */
-var PAGE_VERSION = "2026-12-09.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-13.2";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
@@ -353,11 +354,61 @@ function exportName(m) {
   return `inventory-counts-${ym}${m.kind === "starting" ? "-starting" : m.status === "closed" ? "" : "-not-closed"}.csv`;
 }
 
+/* ---- lumber pulls (13 Dec, build 1 part D; behind the database's inventory switch, lumber_on('inventory')) ----
+   With the switch on: a lumber slip is entered by bundle range (add_lumber_receipt), and a slip entered without one
+   can be given one (lumber_receipt_range_save); month-end comes from the lumber page's pulls for sheets uploaded after
+   the switch went on (rolled_by 'pulls'), and only the older ones keep the Not pulled tick; Results shows each lumber
+   count's gap from on hand (v_lumber_count_gaps) and exports the pulls (v_lumber_export). Off, the page is as before. */
+/** The ranges a slip can name, shortest first: one length (8'), 6' to 16', and the bundles lumber comes in (7/8', 9/10', 11/12',
+ *  13/14', 15/16', mostly the longer length) and the 6/7' racks the count has. Not 8/9' or 10/11': no bundle comes that way. */
+function slipRanges(ranges) {
+  return (ranges || []).filter(r => Number(r.long_ft) >= 6 && Number(r.long_ft) <= 16 && Number(r.short_ft) >= 6
+                                    && (Number(r.long_ft) === Number(r.short_ft) || Number(r.short_ft) % 2 === 1 || Number(r.short_ft) === 6))
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map(r => ({ key: r.key, text: Number(r.long_ft) === Number(r.short_ft) ? `${r.key} only` : `${r.key} bundle` }));
+}
+/** How a sheet on the month-end list counts. rolled_by 'pulls' (uploaded after the switch went on) goes by the pulls;
+ *  'tick' (or a database from before lumber.sql) by the Not pulled tick. */
+function rollStatus(p) {
+  if ((p.rolled_by || "tick") !== "pulls") return { kind: "tick" };
+  if (p.first_pull_at) return { kind: "pulled", text: "Lumber pulled", when: p.first_pull_at };
+  if (Number(p.mill_done) > 0) return { kind: "counted", text: "Milling has counted it, but no lumber pull is recorded. It counts this month." };
+  return { kind: "waiting", text: "No lumber pulled yet. It rolls over by itself." };
+}
+/** The roll-over still needs ticking when the switch is off, or while a sheet on the list goes by the tick (the database's own rule) */
+const rolloverNeeded = (pool, lumOn) => !lumOn || (pool || []).some(p => (p.rolled_by || "tick") !== "pulls");
+/** One lumber count's gaps, biggest first, with the totals */
+function gapRows(gaps, monthEnd) {
+  const rows = (gaps || []).filter(g => String(g.as_of).slice(0, 10) === monthEnd)
+    .map(g => ({ name: g.name, range: g.range_key || "no range", said: Number(g.on_hand_said) || 0, counted: Number(g.counted) || 0, gap: Number(g.gap) || 0 }))
+    .sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap) || a.name.localeCompare(b.name) || a.range.localeCompare(b.range));
+  const tot = rows.reduce((t, r) => ({ said: t.said + r.said, counted: t.counted + r.counted, gap: t.gap + r.gap }), { said: 0, counted: 0, gap: 0 });
+  return { rows, tot };
+}
+const LUMBER_EXPORT_HEAD = ["Date", "Time", "Who", "Login", "What", "Sheets", "Wood", "Bundle", "Board length (ft)", "Rack offcut length (in)", "Cut",
+  "Leftover (in)", "End of board", "Width suggested (in)", "Width pulled (in)", "Boards", "Board feet", "Reason", "Note", "Plan bd ft",
+  "One size per board bd ft", "Allowance", "13'+ released", "Entered by mistake", "List", "Line", "Extra top", "Reclaimed bd ft"];
+/** v_lumber_export's rows (one per cut-list line, Full Custom pull, rack entry, 13'+ release and extra top used or marked), oldest first, as spreadsheet rows */
+function lumberExportRows(rows) {
+  const n = (v) => v === null || v === undefined || v === "" ? "" : Number(v);
+  return [...(rows || [])].sort((a, b) => String(a.at).localeCompare(String(b.at)) || String(a.list_id || "").localeCompare(String(b.list_id || "")) || (a.line_no || 0) - (b.line_no || 0))
+    .map(r => [r.date, r.time, r.who || "", r.login || "", r.what || "", r.sheets || "", r.wood || "", r.bundle || "", n(r.board_ft), n(r.rack_len_in), r.cut || "",
+      n(r.leftover_in), r.end_of_board || "", n(r.suggested_width_in), n(r.pulled_width_in), n(r.boards), n(r.board_feet), r.reason || "", r.note || "",
+      n(r.plan_bf), n(r.one_size_bf), n(r.allowance), r.held_released ? "yes" : "", r.entered_by_mistake || "", r.list_id || "", n(r.line_no),
+      r.extra_top || "", n(r.reclaimed_bf)]);
+}
+const lumberExportCsv = (rows) => "﻿" + [LUMBER_EXPORT_HEAD, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+/** lumber-pulls-2026-12.csv */
+const lumberExportName = (monthEnd) => `lumber-pulls-${String(monthEnd).slice(0, 7)}.csv`;
+/** The first and last day of the month a month-end date ends: "2026-12-31" → ["2026-12-01", "2026-12-31"] */
+const monthSpan = (monthEnd) => [String(monthEnd).slice(0, 8) + "01", String(monthEnd).slice(0, 10)];
+
 /* ---- end core ---- */
 
 if (typeof module !== "undefined") module.exports = {
   friendlyError, stockIn, lineBf, rowsOf, fracText, setWhole, toggleQuarter, ftin, prevMonthEnd, lumberLines, currentMatches, norm, monthName,
   csvCell, shopTime, exportRows, exportCsv, exportName, EXPORT_HEAD,
+  slipRanges, rollStatus, rolloverNeeded, gapRows, lumberExportRows, lumberExportCsv, lumberExportName, LUMBER_EXPORT_HEAD, monthSpan,
 };
 
 
@@ -393,6 +444,7 @@ if (typeof document !== "undefined") (function () {
     counts: [], deptList: store.get("deptlist", "plywood"), deptDrafts: store.get("deptdrafts", {}),
     exportMonth: null, exporting: false, exportMsg: null,
     folds: store.get("folds", {}), working: store.get("working", false), valItems: false, slipKind: "lumber",
+    lum: { on: false }, lumExporting: false,                      // lumber pulls (13 Dec): the inventory switch and what it brings
   };
 
   // ---------- data ----------
@@ -420,6 +472,7 @@ if (typeof document !== "undefined") (function () {
       S.prices = new Map(prices.map(p => [p.item_id, p]));
       S.curLines = lines.filter(l => l.month_end === S.month); S.prevLines = lines.filter(l => l.month_end === prev);
       rebuildLines();
+      S.lum = await loadLumber();
       S.missing = false; S.msg = null;
       if (!S.pickMonth || !S.scrap.some(r => r.month_end === S.pickMonth)) S.pickMonth = S.month;
     } catch (e) {
@@ -427,6 +480,20 @@ if (typeof document !== "undefined") (function () {
       if (!S.missing) S.msg = { ok: false, text: friendlyError(e) };
     }
     S.loaded = true;
+  }
+  /* lumber pulls (13 Dec): with the database's inventory switch on, the bundle ranges, each slip's range this month and the
+     lumber counts' gaps. A database without lumber.sql, or with the switch off, gives { on: false }: the page is as before. */
+  async function loadLumber() {
+    const on = await Promise.resolve(db.rpc("lumber_on", { p_key: "inventory" })).catch(e => ({ error: e }));
+    if (on.error || on.data !== true) return { on: false };
+    const [from, to] = monthSpan(S.month);
+    const [rg, rr, gp] = await Promise.all([
+      Promise.resolve(db.from("lumber_ranges").select("*")).catch(e => ({ error: e })),
+      Promise.resolve(db.from("v_lumber_receipts").select("receipt_id,range_key").gte("received_on", from).lte("received_on", to)).catch(e => ({ error: e })),
+      Promise.resolve(db.from("v_lumber_count_gaps").select("*")).catch(e => ({ error: e }))]);
+    const bad = [rg, rr, gp].find(x => x.error);
+    if (bad) throw bad.error;
+    return { on: true, ranges: slipRanges(rg.data), range: new Map((rr.data || []).map(x => [x.receipt_id, x.range_key])), gaps: gp.data || [] };
   }
   function rebuildLines() {
     S.lines = lumberLines(lumberItems(true), S.curLines, S.prevLines);
@@ -554,7 +621,9 @@ if (typeof document !== "undefined") (function () {
     const lumStarted = S.curLines.some(l => (l.bundles || []).length) || Object.keys(S.pending).length > 0;
     const depts = DEPT_LISTS(), due = depts.filter(s => s.due), inn = due.filter(s => s.done), deptDone = due.length > 0 && inn.length === due.length;
     const reached = depts.some(s => s.count_day_reached);
-    const roDone = !!mr.rollover_done_at, pool = S.pool.filter(p => !p.mill_finished), probs = probsOf();
+    // lumber pulls (13 Dec): with the inventory switch on, a sheet uploaded since goes by the pulls; only older ones need ticking
+    const roNeed = rolloverNeeded(S.pool, S.lum.on), byPulls = S.lum.on && S.pool.some(p => p.rolled_by === "pulls");
+    const roDone = !!mr.rollover_done_at || !roNeed, pool = S.pool.filter(p => !p.mill_finished), probs = probsOf();
     const allIn = S.status.every(s => !s.due || s.done);
     const canClose = allIn && roDone && probs.length === 0 && !closed();
 
@@ -587,7 +656,7 @@ if (typeof document !== "undefined") (function () {
     // step 3: the roll-over, ticked in place
     const step3 = `<details class="sfold" data-fold="roll" ${foldOpen("roll", false) ? "open" : ""}>
       <summary class="srow ${roDone ? "done" : ""}">${circ(3, roDone)}<span class="tx"><span class="tt">Roll-over</span>
-        <span class="ss">${roDone ? `Reviewed by ${esc(mr.rollover_done_by || "")}` : "Tick the sheets whose lumber hasn't been pulled"}${probs.length ? ` <span class="flag">${probs.length} need${probs.length === 1 ? "s" : ""} fixing</span>` : ""}</span></span>
+        <span class="ss">${!roNeed ? "From the lumber page's pulls: nothing to tick" : mr.rollover_done_at ? `Reviewed by ${esc(mr.rollover_done_by || "")}` : byPulls ? "Tick the older sheets whose lumber hasn't been pulled" : "Tick the sheets whose lumber hasn't been pulled"}${probs.length ? ` <span class="flag">${probs.length} need${probs.length === 1 ? "s" : ""} fixing</span>` : ""}</span></span>
         <span class="big num">${pool.length} sheet${pool.length === 1 ? "" : "s"}</span>${CHEV}</summary>
       <div class="fbody flush">${rolloverBody()}</div></details>`;
 
@@ -613,9 +682,15 @@ if (typeof document !== "undefined") (function () {
     const today = new Date(), iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const maxDate = iso < S.month ? iso : S.month, kind = S.slipKind === "plywood" ? "plywood" : "lumber";
     const slips = (n) => `${n} slip${n === 1 ? "" : "s"}`;
-    const sum = rec.length ? `Lumber ${f0(lumTot)} bd ft on ${slips(lum.length)} · Plywood ${plyTot} sheet${plyTot === 1 ? "" : "s"} on ${slips(ply.length)}` : "None yet this month";
+    // lumber pulls (13 Dec): with the inventory switch on, each lumber slip has its bundle range; one without is on hand but not planned with
+    const L = S.lum.on ? S.lum : null, noRange = L ? lum.filter(r => !L.range.get(r.id)).length : 0;
+    const sum = (rec.length ? `Lumber ${f0(lumTot)} bd ft on ${slips(lum.length)} · Plywood ${plyTot} sheet${plyTot === 1 ? "" : "s"} on ${slips(ply.length)}` : "None yet this month")
+      + (noRange ? ` <span class="flag">${noRange} without a bundle range</span>` : "");
+    const rangeOpts = (cur) => (L.ranges || []).map(o => `<option value="${esc(o.key)}" ${o.key === cur ? "selected" : ""}>${esc(o.text)}</option>`).join("");
+    const rangeSel = (r) => { const cur = L.range.get(r.id) || "";
+      return ` · <select class="pick rsel" data-lrange="${esc(r.id)}" aria-label="Bundle range of this slip">${cur ? "" : `<option value="" selected>No bundle range</option>`}${rangeOpts(cur)}</select>${cur ? "" : ` <span class="flag">Give it its range</span>`}`; };
     const rows = [...rec].sort((a, b) => String(a.received_on).localeCompare(String(b.received_on))).map(r => `<tr class="${r.mistake_at ? "mistake" : ""}"><td>${esc(dayShort(r.received_on))}</td>
-      <td class="l">${esc(r.supplier || "—")}</td><td class="l">${r.kind === "plywood" ? `Plywood · <b class="num">${r.sheets}</b> sheets` : `${esc((itemById(r.item_id) || {}).name || "?")} · <b class="num">${f0(r.board_feet)}</b> bd ft`}</td>
+      <td class="l">${esc(r.supplier || "—")}</td><td class="l">${r.kind === "plywood" ? `Plywood · <b class="num">${r.sheets}</b> sheets` : `${esc((itemById(r.item_id) || {}).name || "?")} · <b class="num">${f0(r.board_feet)}</b> bd ft${L && !r.mistake_at ? rangeSel(r) : ""}`}</td>
       <td>${r.mistake_at ? `<span class="note">Entered by mistake · ${esc(r.mistake_by_name)}</span>` : closed() ? "" : `<button class="link" data-mistake="${esc(r.id)}">Entered by mistake</button>`}</td></tr>`).join("");
     const form = closed() ? "" : `<div class="form slipform">
         <label>Lumber or plywood<select id="rkind"><option value="lumber" ${kind === "lumber" ? "selected" : ""}>Lumber</option><option value="plywood" ${kind === "plywood" ? "selected" : ""}>Plywood</option></select></label>
@@ -623,6 +698,7 @@ if (typeof document !== "undefined") (function () {
         <label>Supplier<input id="rs" list="suppliers" placeholder="${kind === "plywood" ? "Hood Distribution – DSI" : "Frank Miller Lumber"}"></label>
         <label data-for="lumber" ${kind === "lumber" ? "" : "hidden"}>Species and thickness<select id="rk"><option value="">Choose…</option>${lumberItems(false).map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select></label>
         <label data-for="lumber" ${kind === "lumber" ? "" : "hidden"}>Board feet<input id="rb" type="number" inputmode="decimal" min="1"></label>
+        ${L ? `<label data-for="lumber" ${kind === "lumber" ? "" : "hidden"}>Bundle range<select id="rr"><option value="">Choose…</option>${rangeOpts("")}</select></label>` : ""}
         <label data-for="plywood" ${kind === "plywood" ? "" : "hidden"}>Sheets<input id="pn" type="number" inputmode="numeric" min="1"></label>
         <button class="btn" data-addslip>Add the slip</button></div>
       <datalist id="suppliers">${[...new Set(["Frank Miller Lumber", "Charles F. Shiels & Co.", "Hood Distribution – DSI", ...S.receipts.map(r => r.supplier).filter(Boolean)])].map(s => `<option>${esc(s)}</option>`).join("")}</datalist>`;
@@ -631,26 +707,33 @@ if (typeof document !== "undefined") (function () {
         <span class="link">${closed() ? "See the slips" : "Add or see slips"}</span>${CHEV}</summary>
       <div class="fbody flat">${form}
         ${rec.length ? `<div class="tw" style="margin-top:12px"><table style="min-width:520px"><thead><tr><th>Date</th><th class="l">Supplier</th><th class="l">What</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
-        <p class="note">One line per packing slip; the totals add themselves up. Nothing is deleted: a wrong slip is marked <i>Entered by mistake</i> and stops counting, but stays on record.</p></div></details>`;
+        <p class="note">${L ? "One line per bundle range on each packing slip: a slip with two 11/12' bundles of Maple 6/4 and one 9/10' bundle is two lines. The lumber page plans cut lists by bundle range, so a slip with no range is on hand but isn't planned with until it has one. "
+          : "One line per packing slip; the totals add themselves up. "}Nothing is deleted: a wrong slip is marked <i>Entered by mistake</i> and stops counting, but stays on record.</p></div></details>`;
   }
 
   function rolloverBody() {
     const pool = S.pool.filter(p => !p.mill_finished).sort((a, b) => (b.mill_done === 0) - (a.mill_done === 0) || a.project_id.localeCompare(b.project_id) || a.sheet_number - b.sheet_number);
     const fromBefore = S.pool.filter(p => p.carried_over).length, finished = S.pool.length - pool.length;
     const rolled = pool.filter(p => p.rolled), rolledBf = rolled.reduce((a, p) => a + (Number(p.board_feet) || 0), 0);
-    const done = !!monthRow().rollover_done_at, probs = probsOf();
-    return `<p class="note rointro">${S.pool.length} sheets go through Milling this month${fromBefore ? ` (${fromBefore} rolled over from before)` : ""}; ${finished} are finished in Milling and count by themselves. These ${pool.length} are still in Milling.</p>
+    const done = !!monthRow().rollover_done_at, probs = probsOf(), need = rolloverNeeded(S.pool, S.lum.on);
+    const nPulls = S.lum.on ? S.pool.filter(p => p.rolled_by === "pulls").length : 0;
+    const pullCell = (st) => st.kind === "pulled" ? `<span class="note" style="width:160px">Lumber pulled ${esc(dayShort(st.when))}. It counts this month.</span>`
+      : st.kind === "counted" ? `<span style="width:160px"><span class="flag">No pull recorded</span><span class="note" style="display:block">Milling has counted it, so it counts this month.</span></span>`
+      : `<span class="note" style="width:160px">No lumber pulled yet. It rolls over by itself.</span>`;
+    return `<p class="note rointro">${S.pool.length} sheets go through Milling this month${fromBefore ? ` (${fromBefore} rolled over from before)` : ""}; ${finished} are finished in Milling and count by themselves. These ${pool.length} are still in Milling.${
+        nPulls ? ` ${nPulls === S.pool.length ? "Every sheet" : `${nPulls} of them`} went in after the lumber pulls began, so the lumber page's pulls say which count: a sheet counts once its lumber is pulled, and one with no pull rolls over by itself.${need ? " The older ones still need the Not pulled tick." : ""}` : ""}</p>
       ${pool.length ? pool.map(p => `<div class="ro ${p.rolled ? "rolled" : ""}"><div class="w"><b>${esc(p.project_id)}</b><span>Sheet ${p.sheet_number} · ${esc(p.item_code || "")}</span>
           ${p.carried_over ? ` <span class="tag">From ${esc(monthShort(p.upload_month))}</span>` : ""}${p.is_active ? "" : ` <span class="tag">Job not in production</span>`}
           <div class="note">${esc(p.species || "no species")} · ${esc(p.shape || "")} ${esc(p.width || "?")}${p.length ? ` × ${esc(p.length)}` : ""} · ${esc(p.thickness || "?")} · ${p.qty} top${p.qty === 1 ? "" : "s"} · Milling ${p.mill_done} of ${p.mill_required}</div>
           ${p.problem ? `<div style="margin-top:4px"><span class="flag">${esc(p.problem)}</span></div>` : p.leave_out ? `<div class="note">Left out — not lumber</div>` : ""}</div>
         <div class="bfv"><b class="num">${p.board_feet !== null ? f0(p.board_feet) : "—"}</b><div class="note">${p.board_feet !== null ? `bd ft ${esc(p.stock)}` : p.leave_out ? "left out" : isSizeProb(p) ? "fix the work order" : "fix in Setup"}</div></div>
-        ${p.mill_done > 0 ? `<span class="note" style="width:160px">Pieces counted — lumber is out</span>`
+        ${rollStatus(p).kind !== "tick" ? pullCell(rollStatus(p)) : p.mill_done > 0 ? `<span class="note" style="width:160px">Pieces counted — lumber is out</span>`
           : `<label class="tick"><input type="checkbox" data-roll="${esc(p.job_id)}|${p.sheet_number}" ${p.rolled ? "checked" : ""} ${closed() ? "disabled" : ""}> Not pulled</label>`}</div>`).join("")
         : `<div class="ro muted">Nothing is still in Milling. Every sheet on the list counts this month.</div>`}
       <div class="ro robar"><span style="flex:1 1 240px">${rolled.length} sheet${rolled.length === 1 ? "" : "s"} roll${rolled.length === 1 ? "s" : ""} to next month (${f0(rolledBf)} bd ft).${probs.length ? ` ${fixWords().map(w => w[0].toUpperCase() + w.slice(1)).join(". ")}.` : ""}</span>
         ${setupProbs().length ? `<button class="link" data-go="setup">Match in Setup</button>` : ""}
         ${closed() ? "" : done ? `<span style="color:var(--teal-ink);font-weight:700">✓ Reviewed by ${esc(monthRow().rollover_done_by)}</span> <button class="link" data-rodone="0">Change it</button>`
+                              : !need ? `<span style="color:var(--teal-ink);font-weight:700">✓ Nothing to tick: the lumber pulls say which sheets count</span>`
                               : `<button class="btn" data-rodone="1">Done — these are right</button>`}</div>`;
   }
 
@@ -794,15 +877,44 @@ if (typeof document !== "undefined") (function () {
     const kValue = `<div class="n num">${money(valTot)}</div><div class="note">${isOpen ? "At today's prices; they're saved when the month closes" : "At the prices the month closed with"}</div>`;
     return `<div class="monthpick resbar"><label class="muted small" for="xm">Month</label>
         <select class="pick big" id="xm">${ms.map(me => `<option value="${esc(me)}" ${me === pm ? "selected" : ""}>${esc(label(me))}</option>`).join("")}</select>
-        <button class="btn" data-export ${S.exporting ? "disabled" : ""}>${S.exporting ? "Exporting…" : `${DOWN}Export counts`}</button></div>
+        <button class="btn" data-export ${S.exporting ? "disabled" : ""}>${S.exporting ? "Exporting…" : `${DOWN}Export counts`}</button>${S.lum.on
+          ? `<button class="btn ghost" data-lumexport ${S.lumExporting ? "disabled" : ""}>${S.lumExporting ? "Exporting…" : `${DOWN}Export lumber pulls`}</button>` : ""}</div>
       ${S.exportMsg ? `<div class="banner ${S.exportMsg.ok ? "ok" : ""}" role="status">${esc(S.exportMsg.text)}</div>` : ""}
-      <p class="note" style="margin:-6px 2px 14px">Export counts: a spreadsheet file (CSV) of every list's counts for the month picked, as sent — one row per item, and lumber one row per bundle. No prices. It goes to your Downloads folder.</p>
+      <p class="note" style="margin:-6px 2px 14px">Export counts: a spreadsheet file (CSV) of every list's counts for the month picked, as sent — one row per item, and lumber one row per bundle. No prices. It goes to your Downloads folder.${S.lum.on
+        ? " Export lumber pulls: every cut-list line pulled or not used, Full Custom pull, offcut rack entry and 13'+ release from the lumber page in the month picked, one row each, with what was suggested beside what was pulled. Bring it to a chat to look for improvements." : ""}</p>
       <div class="kpis"><div class="kpi"><div class="kt">Scrap rate, all lumber</div>${kScrap}</div><div class="kpi"><div class="kt">Inventory value</div>${kValue}</div></div>
-      ${isOpen && !monthRow().rollover_done_at ? `<div class="banner">The month-end roll-over isn't done yet<small>Until you pick the sheets whose lumber hasn't been pulled, they count as used and the 0-scrap numbers run high.</small></div>` : ""}
+      ${isOpen && !monthRow().rollover_done_at && rolloverNeeded(S.pool, S.lum.on) ? `<div class="banner">The month-end roll-over isn't done yet<small>Until you pick the sheets whose lumber hasn't been pulled, they count as used and the 0-scrap numbers run high.</small></div>` : ""}
       ${isOpen && !monthRow().lumber_done_at ? `<div class="banner">The lumber count isn't marked done<small>Until it is, "this month's count" is whatever has been typed so far.</small></div>` : ""}
       ${probs.length ? `<div class="banner">${probs.length} sheet${probs.length === 1 ? "" : "s"} left out of 0-scrap<small>${probs.slice(0, 6).map(p => `${esc(p.project_id)} sheet ${p.sheet_number}: ${esc(p.problem)}`).join(" · ")}${probs.length > 6 ? " …" : ""}${probs.some(p => !isSizeProb(p)) ? " — species and thickness are fixed in Setup." : ""}</small></div>` : ""}
       ${scrapTable(rows)}
+      ${S.lum.on ? gapsTable(pm) : ""}
       ${valuesTable(vals)}`;
+  }
+  // lumber pulls (13 Dec): a lumber count marked done, against what on hand said that day, by bundle range
+  const gapText = (g) => Math.abs(g) < 0.5 ? "0" : (g > 0 ? "+" : "−") + f0(Math.abs(g));
+  function gapsTable(pm) {
+    const { rows, tot } = gapRows(S.lum.gaps, pm);
+    if (!rows.length) return "";
+    return `<div class="sechead"><div class="sec">Lumber count against on hand · board feet</div></div>
+      <div class="tw"><table style="min-width:520px"><thead><tr><th>Species and thickness</th><th class="l">Bundle</th><th>On hand said</th><th>Counted</th><th>Gap</th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="l">${esc(r.range)}</td><td class="num">${f0(r.said)}</td><td class="num">${f0(r.counted)}</td><td class="num"><b>${gapText(r.gap)}</b></td></tr>`).join("")}
+        <tr class="grand"><td>All lumber</td><td></td><td class="num">${f0(tot.said)}</td><td class="num">${f0(tot.counted)}</td><td class="num"><b>${gapText(tot.gap)}</b></td></tr></tbody></table></div>
+      <p class="note">On hand said = the count before, plus the deliveries since, less the lumber page's pulls since. A gap above 0 means less was on the racks than the pulls left: a pull not entered, a slip entered short, or a counting slip; below 0, more was there. This count is on hand from now on either way.</p>`;
+  }
+  async function exportLumber(me) {
+    S.lumExporting = true; S.exportMsg = null; render();
+    try {
+      const [from, to] = monthSpan(me);
+      const got = await all(() => db.from("v_lumber_export").select("*").gte("date", from).lte("date", to).order("at").order("list_id").order("line_no"));
+      if (!got.length) { S.exportMsg = { ok: false, text: `Nothing was pulled on the lumber page in ${monthName(me)}, so there's nothing to export.` }; return; }
+      const rows = lumberExportRows(got);
+      const blob = new Blob([lumberExportCsv(rows)], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = lumberExportName(me);
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      S.exportMsg = { ok: true, text: `Exported ${a.download} — ${rows.length} row${rows.length === 1 ? "" : "s"}.` };
+    } catch (e) {
+      S.exportMsg = { ok: false, text: isNetworkError(e) ? "Can't reach the database right now, so nothing was exported. Try again when the connection is back." : friendlyError(e) };
+    } finally { S.lumExporting = false; render(); }
   }
   function scrapTable(rows) {
     const work = !!S.working, by = {}; rows.forEach(r => (by[r.stock] = by[r.stock] || []).push(r));
@@ -958,6 +1070,7 @@ if (typeof document !== "undefined") (function () {
       if (!(S.lines.get(id) || []).length) S.lines.set(id, [{ item_id: id, length_in: 114, width_in: ROW_W, bundles: [null] }]); render(); });
     on("#xm", (el) => { S.pickMonth = el.value; S.exportMsg = null; render(); }, "change");
     on("[data-export]", () => { const el = document.getElementById("xm"); exportCounts(el ? el.value : S.pickMonth); });
+    on("[data-lumexport]", () => { const el = document.getElementById("xm"); exportLumber(el ? el.value : S.pickMonth); });
     on("[data-golist]", (el) => { S.deptList = el.dataset.golist; store.set("deptlist", S.deptList); go("dept"); });
     on("[data-dlist]", (el) => { S.deptList = el.dataset.dlist; store.set("deptlist", S.deptList); S.msg = null; render(); });
     on("[data-dinv]", (el) => {
@@ -993,12 +1106,15 @@ if (typeof document !== "undefined") (function () {
     on("[data-rodone]", (el) => rpc("set_rollover_done", { p_done: el.dataset.rodone === "1" }));
     on("[data-roll]", (el) => { const [job, n] = el.dataset.roll.split("|"); rpc("set_rollover", { p_job: job, p_sheet_number: Number(n), p_rolled: el.checked }); }, "change");
     on("#rkind", (el) => { S.slipKind = el.value; app.querySelectorAll("[data-for]").forEach(x => { x.hidden = x.dataset.for !== el.value; }); }, "change");
-    on("[data-addslip]", () => {                          // one form for both kinds of slip; the same call as before
+    on("[data-addslip]", () => {                          // one form for both kinds of slip; the same calls as before
       const ply = val("rkind") === "plywood";
+      if (!ply && S.lum.on)                                  // lumber pulls (13 Dec): with the inventory switch on, a lumber slip goes in with its bundle range
+        return rpc("add_lumber_receipt", { p_date: val("rd"), p_supplier: val("rs"), p_item: val("rk") || null, p_board_feet: Number(val("rb")) || null, p_range: val("rr") || null, p_note: null, p_client_id: newId() });
       rpc("add_inventory_receipt", ply
         ? { p_kind: "plywood", p_date: val("rd"), p_supplier: val("rs"), p_item: null, p_board_feet: null, p_sheets: Number(val("pn")) || null, p_note: null, p_client_id: newId() }
         : { p_kind: "lumber", p_date: val("rd"), p_supplier: val("rs"), p_item: val("rk") || null, p_board_feet: Number(val("rb")) || null, p_sheets: null, p_note: null, p_client_id: newId() });
     });
+    on("[data-lrange]", (el) => { if (el.value) rpc("lumber_receipt_range_save", { p_receipt: el.dataset.lrange, p_range: el.value }, "Bundle range saved"); }, "change");
     on("[data-mistake]", (el) => { if (confirm("Mark this slip as entered by mistake? It stays on record but stops counting.")) rpc("mark_receipt_mistake", { p_id: el.dataset.mistake }); });
     on("[data-close]", () => { if (confirm(`Close ${monthName(S.month)}? The counts, the sheets and today's prices are saved for good, and next month's list starts with the rolled-over sheets.`)) rpc("close_inventory_month", {}); });
     on("[data-drill]", (el) => { S.drill = el.dataset.drill; render(); });

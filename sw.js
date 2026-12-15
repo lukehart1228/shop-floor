@@ -145,12 +145,17 @@ const good = (hit) => (hit && hit.ok ? hit : undefined);                        
 const saved = (req) => caches.open(SHELL).then((c) => c.match(req)).then(good);                                           // this site's saved copy only, and only a good one
 const savedLibrary = (req) => caches.open(SHELL).then((c) => c.match(req));                                               // a library's copy may be unreadable (opaque) and still right
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+// 12 Dec: the lumber page and its two scripts, so the lumber tablet opens with no signal even before it has opened them once.
+// Saved one by one at install when GitHub has them; one that's missing never holds the install up. (A renamed shared script
+// is named here too.)
+const LUMBER = ["./lumber.html", "./sf-lumber.js", "./sf-common-2026-11-17.1.js"];
 // Pages taken off GitHub for good (the kit's testing/RETIRED_PAGES; test_sw_assets.js checks the two lists agree).
 const RETIRED = ["upload.html", "lab.html", "step.html"];
 const retired = (url) => RETIRED.some((p) => url.pathname.endsWith("/" + p));
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES).then(() => Promise.all(LUMBER.map((f) => c.add(f).catch(() => null)))))
+    .then(() => self.skipWaiting()));
 });
 
 // On taking over: clear this site's older saved copies, any error page an older helper saved, and retired pages.

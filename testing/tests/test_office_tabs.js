@@ -141,7 +141,10 @@ async function session(browser, user) {
   let saved = {}; for (let i = 0; i < 20; i++) { saved = (await q("select next_number, phone from arrow_po_settings"))[0] || {}; if (saved.next_number === 40) break; await p.waitForTimeout(500); }
   ok("…saving it sets the next AR number, and only that", saved.next_number === 40 && saved.phone === "555-0100");
   t = await p.innerText("main");
-  ok("Setup has Supply lists, one fold per department with a Supplies tab", /Supply lists/.test(t) && (await p.$$('details[data-keep^="sup_"]')).length === 7);
+  // 14 Dec: as many folds as purchasing.html's SUP_DEPTS names (Metal-Cut made it 8), not a number written here
+  const supDepts = (fs.readFileSync(path.join(OUT, "purchasing.html"), "utf8").match(/const SUP_DEPTS = \[([^\]]*)\]/) || ["", ""])[1].split(",").filter(x => x.trim()).length;
+  const folds = (await p.$$('details[data-keep^="sup_"]')).length;
+  ok("Setup has Supply lists, one fold per department with a Supplies tab", /Supply lists/.test(t) && supDepts >= 7 && folds === supDepts, `${folds} folds, ${supDepts} departments with a Supplies tab`);
   await p.evaluate(() => { document.querySelector('details[data-keep="sup_cnc"]').open = true; });
   await p.click('[data-supadd="cnc"]'); await p.waitForSelector("#supName");
   await p.fill("#supName", "Shop rags"); await p.fill('[data-supg="0"][data-part="label"]', "Kind"); await p.fill('[data-supg="0"][data-part="options"]', "Cotton, Blue paper");

@@ -101,6 +101,8 @@
   .crow .cw{flex:0 0 23rem; font-weight:700}
   .crow .cp{flex:0 0 12rem; color:#A3A9BC}
   .crow .cn{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .crow .cq{flex:0 0 auto; margin-left:1.6rem; color:#C2BAA0}      /* qc_floor.sql: QC n of m while QC is on */
+  .crow .cq.done{color:#00B4B2}
 
   /* going out */
   .out{display:flex; align-items:center; padding:1.3rem 2.4rem; flex:0 0 auto; white-space:nowrap}
@@ -266,7 +268,7 @@ function sfMarkPdf(PDFLib, doc) {
    link it shows nothing. This page makes one request to the database and needs no library, so it runs on
    older smart-TV browsers. Its second lock (the database says live or test) comes in that one request. */
 
-var TV_VERSION = "2026-11-19.1";
+var TV_VERSION = "2026-12-13.1";
 var REFRESH_SECONDS = 30;     // how often the numbers are fetched
 var HIDE_AFTER_SECONDS = 90;  // with no connection this long, the numbers are hidden rather than shown stale
 var PICTURE_SECONDS = 20;     // in its new home: how long each picture stays
@@ -455,7 +457,8 @@ function tvModel(s) {
     home: s.home || [],      // the older database sends none: the panel shows its empty words
     // tv_coming.sql (20 Oct): the next 10 jobs by delivery date. The older database sends none: the department rows show as before.
     hasComing: Object.prototype.toString.call(s.coming) === "[object Array]",
-    coming: (s.coming || []).map(function (c) { return { p: short(c.project_id), name: c.job_name, when: comingWords(c.delivery_date, today) }; }),
+    coming: (s.coming || []).map(function (c) { var q = s.qc && s.qc[c.project_id];        // qc_floor.sql (13 Dec): QC n of m, only while QC is on
+      return { p: short(c.project_id), name: c.job_name, when: comingWords(c.delivery_date, today), qc: q && q.of ? "QC " + q.passed + " of " + q.of : "", qcDone: !!(q && q.of && q.passed >= q.of) }; }),
   };
 }
 
@@ -614,7 +617,8 @@ if (typeof document !== "undefined") (function () {
   function comingHtml(m) {
     return '<div class="panel coming"><div class="ch"><h2>Coming up</h2><span>Next ' + (m.coming.length > 1 ? m.coming.length + ' jobs' : 'job') + ' by delivery date</span></div>' +
       (m.coming.length ? m.coming.map(function (c) {
-        return '<div class="crow"><span class="cw">' + esc(c.when) + '</span><span class="cp cond">' + esc(c.p) + '</span><span class="cn">' + esc(c.name) + '</span></div>';
+        return '<div class="crow"><span class="cw">' + esc(c.when) + '</span><span class="cp cond">' + esc(c.p) + '</span><span class="cn">' + esc(c.name) + '</span>' +
+          (c.qc ? '<span class="cq cond' + (c.qcDone ? ' done' : '') + '">' + esc(c.qc) + '</span>' : '') + '</div>';
       }).join("") : '<p class="empty">No job on the floor has a delivery date in Monday from today on.</p>') + '</div>';
   }
 

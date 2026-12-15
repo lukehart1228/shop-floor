@@ -343,9 +343,9 @@ const LOCK_AFTER_MINUTES = 15;
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 
-const DEPT_ORDER = ["milling", "cnc", "sanding", "finishing", "full_custom", "metal", "assembly_qc"];
+const DEPT_ORDER = ["milling", "cnc", "sanding", "finishing", "full_custom", "metal_cut", "metal", "assembly_qc"];   // 14 Dec: Metal-Cut (metal_cut.sql)
 const DEPT_NAME = { milling: "Milling", cnc: "CNC", sanding: "Sanding", finishing: "Finishing",
-                    full_custom: "Full Custom", metal: "Metal", assembly_qc: "Assembly / QC", delivery: "Delivery" };
+                    full_custom: "Full Custom", metal_cut: "Metal-Cut", metal: "Metal", assembly_qc: "Assembly / QC", delivery: "Delivery" };
 /* every department that logs, counted or not (Delivery is log-only) */
 const LOG_DEPTS = [...DEPT_ORDER, "delivery"];
 const LEVEL_NAME = { critical: "Critical", priority: "Priority", watch: "Watch" };
@@ -431,7 +431,8 @@ function groupRules(rules, columns) {
 /** Which departments a catch-up rule column offers as tick boxes. */
 function ruleDepartments(columnKey) {
   if (columnKey === "wood") return ["milling", "cnc", "sanding", "finishing"];
-  if (columnKey === "assembly_qc") return ["milling", "cnc", "sanding", "finishing", "full_custom", "metal", "assembly_qc"];
+  if (columnKey === "assembly_qc") return ["milling", "cnc", "sanding", "finishing", "full_custom", "metal_cut", "metal", "assembly_qc"];
+  if (columnKey === "metal") return ["metal_cut", "metal"];                  // 14 Dec: Monday's Metal column covers Metal-Cut too
   return [columnKey];
 }
 
@@ -657,6 +658,125 @@ function libraryIndexCsv(rows) {
 /** An Arrow PO as a PDF: a copy of the NEW form in Luke's Arrow Powder Coat PO Sheet template (4 Nov; the tablet prints the
  *  same as HTML). `po` is an arrow_pos row: its header and lines exactly as made. Letter, portrait; at least ten line rows,
  *  the grey label boxes and the shaded Base Description, Arrow Color and Amount columns as on the sheet. */
+/** The QC record (qc_floor.sql, 13 Dec; the QC checklist tab): Purposeful Design's internal paper for one job. One line per piece
+ *  passed (sheet, item, piece n of qty, when, who, the signature they drew once on the tablet), a line where a piece was sent back
+ *  (what the QC person wrote and how many photos), and the pieces counted by hand before QC switched on. Item codes and pieces
+ *  only: never work order text. `d` is qc_record_data()'s reply; `logo` the PD logo's PNG bytes (or null); `rev` its revision. */
+async function qcRecordPdf(PDFLib, d, logo, rev) {
+  const { PDFDocument, StandardFonts, rgb } = PDFLib, doc = await PDFDocument.create();
+  const f = await doc.embedFont(StandardFonts.Helvetica), b = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 612, H = 792, M = 40, IW = W - 2 * M;
+  const ink = rgb(0.094, 0.114, 0.18), muted = rgb(0.42, 0.404, 0.341), line = rgb(0.894, 0.875, 0.812), white = rgb(1, 1, 1);
+  const sawdust = rgb(1, 0.957, 0.835), orange = rgb(0.929, 0.369, 0.059), orangeInk = rgb(0.71, 0.259, 0.039), teal = rgb(0, 0.706, 0.698), tealInk = rgb(0, 0.502, 0.494), tealBg = rgb(0.918, 0.969, 0.969);
+  const clean = (t) => String(t == null ? "" : t).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/·/g, "-").replace(/[^\x20-\x7e]/g, "");
+  const tw = (t, size, font) => font.widthOfTextAtSize(clean(t), size);
+  const fit = (t, width, size, font) => { let s = clean(t); while (s && tw(s, size, font) > width) s = s.slice(0, -1); return s; };
+  const wrap = (t, width, size, font = f) => { const out = []; let cur = "";
+    for (const w of clean(t).split(/\s+/).filter(Boolean)) { const tryL = cur ? cur + " " + w : w; if (tw(tryL, size, font) > width && cur) { out.push(cur); cur = w; } else cur = tryL; }
+    if (cur) out.push(cur); return out.length ? out : [""]; };
+  const shop = (ts, withDay = true) => { if (!ts) return ""; const dt = new Date(ts); if (isNaN(dt)) return String(ts);
+    return new Intl.DateTimeFormat("en-US", { timeZone: "America/Indiana/Indianapolis", ...(withDay ? { month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit" }).format(dt); };
+  const day = (ts) => !ts ? "" : new Intl.DateTimeFormat("en-US", { timeZone: "America/Indiana/Indianapolis", month: "short", day: "numeric", year: "numeric" }).format(new Date(ts));
+  const made = new Date();
+  const logoImg = logo ? await doc.embedPng(logo).catch(() => null) : null;
+  const sigs = {};
+  for (const [id, png] of Object.entries(d.signatures || {})) {
+    try { const bytes = Uint8Array.from(atob(String(png).split(",")[1] || ""), c => c.charCodeAt(0)); sigs[id] = await doc.embedPng(bytes); } catch (e) { sigs[id] = null; }
+  }
+  const pages = [];
+  let page, y;
+  const text = (t, x, yy, size = 9.5, font = f, color = ink) => page.drawText(clean(t), { x, y: yy, size, font, color });
+  const cols = [{ k: "Sheet", w: 40 }, { k: "Item", w: 82 }, { k: "Piece", w: 52 }, { k: "Passed", w: 100 }, { k: "QC by", w: 96 }, { k: "Signature", w: IW - 370 }];
+  const colX = []; cols.reduce((x, c) => { colX.push(x); return x + c.w; }, M);
+  const head = () => {
+    page.drawRectangle({ x: M, y: y - 18, width: IW, height: 18, color: ink });
+    cols.forEach((c, i) => text(c.k.toUpperCase(), colX[i] + (i === 0 || i === 2 ? (c.w - tw(c.k.toUpperCase(), 7.5, b)) / 2 : 6), y - 12.5, 7.5, b, white));
+    y -= 18;
+  };
+  const newPage = (first) => {
+    page = doc.addPage([W, H]); pages.push(page); y = H - M;
+    if (first) {
+      if (logoImg) { const lw = 166, lh = lw * logoImg.height / logoImg.width; page.drawImage(logoImg, { x: M, y: y - lh, width: lw, height: lh }); y -= lh + 6; }
+      else { text("PURPOSEFUL DESIGN", M, y - 18, 18, b); y -= 24; }
+      String(d.address || "").split(/\n/).filter(s => s.trim()).slice(0, 4).forEach(l => { text(fit(l, 260, 8.5, f), M, y - 9, 8.5, f, muted); y -= 11; });
+      text("QUALITY CONTROL RECORD", W - M - tw("QUALITY CONTROL RECORD", 17, b), H - M - 20, 17, b);
+      const sub = "Final inspection at Assembly / QC" + (rev && rev > 1 ? ` - revision ${rev}` : "");
+      text(sub, W - M - tw(sub, 9, f), H - M - 34, 9, f, muted);
+      y = Math.min(y, H - M - 52) - 8;
+      page.drawRectangle({ x: M, y: y - 2.2, width: IW, height: 2.2, color: ink }); y -= 14;
+      const boxes = [["PROJECT", d.project_id || ""], ["JOB", d.name || ""], [d.complete ? "QC COMPLETE" : "QC SO FAR", d.complete ? day(d.completed_at) : `${d.passed} of ${d.of} pieces`]];
+      const bw = [IW * 0.22, IW * 0.53, IW * 0.25];
+      page.drawRectangle({ x: M, y: y - 34, width: IW, height: 34, borderColor: ink, borderWidth: 1.1 });
+      let bx = M;
+      boxes.forEach(([k, v], i) => { if (i) page.drawLine({ start: { x: bx, y: y - 34 }, end: { x: bx, y }, thickness: .6, color: line });
+        text(k, bx + 8, y - 11, 7, b, muted); text(fit(v, bw[i] - 16, 11.5, b), bx + 8, y - 26, 11.5, b); bx += bw[i]; });
+      y -= 46;
+      const st = "Each piece below was checked against its production work order, section by section, at Assembly / QC, and passed. Each line is signed by the person who passed it, at the time shown. Pieces sent back are shown where they happened, with what was wrong. Each finished piece's photo, and the photos of anything sent back, are filed in this job's Production > Photos folder.";
+      for (const l of wrap(st, IW, 8.8)) { text(l, M, y - 9, 8.8); y -= 11.5; }
+      y -= 8;
+    } else {
+      text(`${d.project_id || ""} - QC record (continued)`, M, y - 10, 9, b, muted); y -= 22;
+    }
+    head();
+  };
+  newPage(true);
+  const room = (h) => { if (y - h < M + 40) newPage(false); };
+  for (const L of d.lines || []) {
+    if (L.kind === "back") {
+      const secs = (L.sections || []).map(s => `${Number(s.n) === 0 ? "" : `Section ${s.n}: `}"${s.note}"`).join("; ");
+      const words = `Sent back ${shop(L.at)} - ${L.by || "someone"} - ${secs}${L.photos ? ` - ${L.photos} photo${L.photos === 1 ? "" : "s"}` : ""}`;
+      const ls = wrap(words, IW - 186, 8.6), h = Math.max(20, 8 + ls.length * 11);
+      room(h);
+      page.drawRectangle({ x: M, y: y - h, width: IW, height: h, color: sawdust });
+      page.drawRectangle({ x: M, y: y - h, width: 3.5, height: h, color: orange });
+      text(String(L.sheet), colX[0] + (cols[0].w - tw(String(L.sheet), 9.5, f)) / 2, y - 13);
+      text(fit(L.item || "", cols[1].w - 10, 9.5, b), colX[1] + 6, y - 13, 9.5, b);
+      const pc = `${L.piece} of ${L.of}`; text(pc, colX[2] + (cols[2].w - tw(pc, 9.5, f)) / 2, y - 13);
+      ls.forEach((l, i) => text(l, colX[3] + 6, y - 13 - i * 11, 8.6, i === 0 ? f : f, i === 0 ? orangeInk : ink));
+      y -= h;
+    } else if (L.kind === "before") {
+      const h = 20; room(h);
+      text(String(L.sheet), colX[0] + (cols[0].w - tw(String(L.sheet), 9.5, f)) / 2, y - 13);
+      text(fit(L.item || "", cols[1].w - 10, 9.5, b), colX[1] + 6, y - 13, 9.5, b);
+      const pc = L.piece === 1 ? `1 of ${L.of}` : `1-${L.piece} of ${L.of}`; text(pc, colX[2] + (cols[2].w - tw(pc, 9.5, f)) / 2, y - 13);
+      text(`Counted by hand before QC was switched on (${day(L.at)})`, colX[3] + 6, y - 13, 8.6, f, muted);
+      page.drawLine({ start: { x: M, y: y - h }, end: { x: M + IW, y: y - h }, thickness: .6, color: line });
+      y -= h;
+    } else {
+      const h = 36; room(h);
+      text(String(L.sheet), colX[0] + (cols[0].w - tw(String(L.sheet), 9.5, f)) / 2, y - 20);
+      text(fit(L.item || "", cols[1].w - 10, 9.5, b), colX[1] + 6, y - 20, 9.5, b);
+      const pc = `${L.piece} of ${L.of}`; text(pc, colX[2] + (cols[2].w - tw(pc, 9.5, f)) / 2, y - 20);
+      text(shop(L.at), colX[3] + 6, y - (L.recheck ? 16 : 20), 9.5);
+      if (L.recheck) text("Passed on re-check", colX[3] + 6, y - 27, 7.5, f, muted);
+      text(fit(L.by || "", cols[4].w - 10, 9.5, f), colX[4] + 6, y - 20, 9.5);
+      const img = L.sig ? sigs[L.sig] : null, sx = colX[5] + 6, sw = cols[5].w - 14;
+      if (img) { const s = Math.min(sw / img.width, 26 / img.height); page.drawImage(img, { x: sx, y: y - 30, width: img.width * s, height: img.height * s }); }
+      else text("No signature on file", sx, y - 20, 8, f, muted);
+      page.drawLine({ start: { x: sx, y: y - 31 }, end: { x: sx + sw, y: y - 31 }, thickness: .5, color: rgb(.54, .54, .54) });
+      page.drawLine({ start: { x: M, y: y - h }, end: { x: M + IW, y: y - h }, thickness: .6, color: line });
+      y -= h;
+    }
+  }
+  if (!(d.lines || []).length) { room(24); text("No piece has been checked yet.", M + 6, y - 15, 9.5, f, muted); y -= 24; }
+  room(30); y -= 10;
+  page.drawRectangle({ x: M, y: y - 24, width: IW, height: 24, color: d.complete ? tealBg : sawdust });
+  page.drawRectangle({ x: M, y: y - 24, width: 4.5, height: 24, color: d.complete ? teal : orange });
+  // pieces counted by hand before QC was switched on are done, but nobody passed them: the last line says so
+  const before = (d.lines || []).filter(L => L.kind === "before").reduce((a, L) => a + (Number(L.piece) || 0), 0);
+  const sum = before ? `${Math.max(0, d.passed - before)} of ${Math.max(0, d.of - before)} pieces passed QC.` : `${d.passed} of ${d.of} pieces passed.`;
+  text(sum, M + 14, y - 15.5, 10.5, b, d.complete ? tealInk : ink);
+  text(before ? `${before} more ${before === 1 ? "was" : "were"} counted by hand before QC was switched on.`
+     : d.complete ? "Every item on this job has passed QC." : "QC isn't finished on this job yet.", M + 22 + tw(sum, 10.5, b), y - 15.5, 10);
+  pages.forEach((p, i) => {
+    page = p;
+    p.drawLine({ start: { x: M, y: M + 14 }, end: { x: W - M, y: M + 14 }, thickness: .6, color: line });
+    text(`${d.project_id || ""} - QC record${rev && rev > 1 ? ` r${rev}` : ""} - made ${day(made)} ${shop(made, false)}`, M, M + 3, 7.5, f, muted);
+    const pg = `Page ${i + 1} of ${pages.length}`; text(pg, W - M - tw(pg, 7.5, f), M + 3, 7.5, f, muted);
+  });
+  await sfMarkPdf(PDFLib, doc);                   // on test, TEST across the top of every page
+  return await doc.save({ useObjectStreams: false });
+}
 async function arrowPoPdf(PDFLib, po) {
   const { PDFDocument, StandardFonts, rgb } = PDFLib, doc = await PDFDocument.create();
   const f = await doc.embedFont(StandardFonts.Helvetica), b = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -1047,7 +1167,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-01.2";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-14.2";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -1151,12 +1271,18 @@ if (typeof document !== "undefined") (function () {
     // Purchasing (10 Nov, Luke): its own page like Deliveries; buying left Operations for its Buy tab. Managers only (the database decides).
     { key: "purchasing", label: "Purchasing", file: "purchasing.html", page: "purchasing", note: "Buy, savings, prices", tab: true },
     { key: "inventory", label: "Inventory", file: "inventory.html", page: "inventory", note: "Month-end counts, scrap rate" },
+    // Lumber (13 Dec, lumber pulls build 1 part D): the lumber page, for managers, once the database's inventory switch is on (lumber.sql)
+    { key: "lumber", label: "Lumber", file: "lumber.html", page: "lumber", note: "Lumber pulls, offcuts, on hand", lumber: true },
+    // Metal (14 Dec, Dragon nests): the office's side of the Bend-Tech's Nest tab, for managers, once the database's nesting switch is on (metal_nest.sql)
+    { key: "metal", label: "Metal", file: "metal.html", page: "metal", note: "Dragon nests, parts to cut, stick lengths", metal: true },
     // Data (4 Nov; was Pace): every tracked number lives here from now on, each kind as a tab inside data's page (pace.html)
     { key: "pace", label: "Data", file: "pace.html", page: "pace", note: "Pace, time in stage, working days" },
     // Job status is a tab beside Operations (4 Nov), still opened as a section; tab: true keeps it out of the ☰ list
   ];
-  const sectionOf = (k) => SECTIONS.find(x => x.key === k) || null;
-  const mySections = () => SECTIONS.filter(x => x.lab ? !!(S.me && S.me.lab)       // the lab: only logins let in with lab_allow() (lab.sql)
+  const sectionOf = (k) => SECTIONS.find(x => x.key === k && (!x.lumber || S.lumberOn) && (!x.metal || S.metalOn)) || null;
+  const mySections = () => SECTIONS.filter(x => x.lumber ? isManager(S.me) && S.lumberOn          // Lumber: managers, with the inventory switch on
+    : x.metal ? isManager(S.me) && S.metalOn           // Metal: managers, with the nesting switch on
+    : x.lab ? !!(S.me && S.me.lab)       // the lab: only logins let in with lab_allow() (lab.sql)
     : isManager(S.me) || (S.me && S.me.scheduler && x.scheduler));
   const secBox = document.createElement("div"); secBox.id = "secs"; secBox.hidden = true; document.body.appendChild(secBox);
   const frames = {};
@@ -1208,6 +1334,7 @@ if (typeof document !== "undefined") (function () {
     photos: [], photoStatus: null, photoMissing: false, phText: "", phJob: null, viewer: null, arch: null, jobZip: null,
     // this build: the menu, the sync alert, find a job, the job page
     menu: false, sync: null, allJobs: null, jobFind: "", jobView: null, job: null,
+    lumberOn: false, metalOn: false, lumberFlags: [],          // 13 Dec: the inventory switch (lumber.sql) and the floor's lumber flags
   };
   // Setup lives in the ☰ menu now (it's the least-used); it still opens as a screen of its own
   // Operations = what used to be Needs you, with Flags; Routine tasks and Departments live in Setup
@@ -1228,6 +1355,11 @@ if (typeof document !== "undefined") (function () {
     try { return await q(p); }
     catch (e) { if (/does not exist|schema cache|could not find/i.test(String(e.message))) S.missing = true; else S.notice = friendlyError(e); return null; }
   }
+  // lumber pulls (13 Dec, lumber.sql): with the database's inventory switch on, ☰ Lumber for managers and the floor's lumber flags on
+  // Operations (out of boards, bad boards, not enough for every job waiting, a delivery with no bundle range, a sheet counted with no
+  // pull). The reorder flag is Purchasing's. A database without lumber.sql, or with the switch off: nothing, as before.
+  async function loadLumberOn() { S.lumberOn = (await quiet(db.rpc("lumber_on", { p_key: "inventory" }))) === true;
+    S.metalOn = (await quiet(db.rpc("metal_nest_on", {}))) === true; }          // 14 Dec: ☰ Metal, with the nesting switch on (metal_nest.sql); quiet without it
   async function loadCounts() {
     const [probs, flags, sup, arr, set, defs, metal, inv] = await Promise.all([
       soft(db.from("v_problems").select("*")), soft(db.from("v_flags").select("*").eq("is_open", true)),
@@ -1238,6 +1370,8 @@ if (typeof document !== "undefined") (function () {
     if (probs) S.problems = probs;
     if (defs) S.defects = defs;
     S.inv = inv || [];
+    await loadLumberOn();
+    S.lumberFlags = S.lumberOn ? ((await quiet(db.from("v_lumber_flags").select("*"))) || []).filter(f => f.kind !== "reorder") : [];
     S.metal = (metal || []).slice().sort((a, b) => String(a.delivery_date || "9999").localeCompare(String(b.delivery_date || "9999")));
     if (flags) S.flags = flags.concat((S.flags || []).filter(f => !f.is_open));
     if (sup) S.supplies = sup.concat((S.supplies || []).filter(r => !r.is_open));
@@ -1483,12 +1617,31 @@ if (typeof document !== "undefined") (function () {
   }
   async function openJob(id) {
     S.jobBack = S.jobView ? S.jobBack : S.tab;
-    S.jobView = id; S.job = null; S.item = null; S.menu = false; S.msg = null; S.d3 = null;
+    S.jobView = id; S.job = null; S.item = null; S.menu = false; S.msg = null; S.d3 = null; S.qcRecErr = null;
     if (S.section) { S.section = null; store.set("section", null); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
     render(); scrollTo(0, 0);
     await loadJob(id); render();
   }
 
+  /** QC (qc_floor.sql): "QC 2 of 4", and how many are sent back */
+  const qcFact = (q) => `QC ${q.passed} of ${q.of}${q.back ? ` · ${q.back} sent back` : ""}`;
+  let qcLogoBytes;
+  async function qcLogo() {
+    if (qcLogoBytes !== undefined) return qcLogoBytes;
+    try { const r = await fetch("pd-logo.png", { cache: "force-cache" }); qcLogoBytes = r.ok ? new Uint8Array(await r.arrayBuffer()) : null; } catch (e) { qcLogoBytes = null; }
+    return qcLogoBytes;
+  }
+  /** The office opens a job's QC record any time, to see how far QC has got */
+  async function openQcRecord(job) {
+    S.qcRecBusy = true; S.qcRecErr = null; render();
+    try {
+      const d = await Promise.resolve(db.rpc("qc_record_data", { p_job: job.id }));
+      if (d.error) throw d.error;
+      const bytes = await qcRecordPdf(await pdfLib(), d.data, await qcLogo(), null);
+      saveBlob(new Blob([bytes], { type: "application/pdf" }), `${job.project_id || "Job"} QC record.pdf`);
+    } catch (e) { S.qcRecErr = `The QC record couldn't be made (${e && e.message ? e.message : e}). Try again in a moment.`; }
+    S.qcRecBusy = false; render();
+  }
   function jobScreen() {
     const J = S.job;
     if (J && S.item !== null && S.item !== undefined && J.st) return itemScreen();
@@ -1542,6 +1695,7 @@ if (typeof document !== "undefined") (function () {
         <div class="srow"><span class="k">Photos${J.photoCount ? `<span class="n">${J.photoCount}</span>` : ""}</span><span class="v">${J.photoCount ? `${J.photoCount} photo${J.photoCount === 1 ? "" : "s"}` : "None yet"}</span>${J.photoCount ? `<button class="a" data-jobphotos="1">See them</button>` : "<span></span>"}</div>
         ${tv.length ? `<div class="srow"><span class="k">Floor TV</span><span class="v">${tvV}<span class="m">To hide one picture, open it under Photos and deliveries below and use the button under it.</span></span>${tvA || "<span></span>"}</div>` : ""}
         <div class="srow"><span class="k">Load-outs</span><span class="v">${loV}</span><span></span></div>
+        ${J.st && J.st.qc ? `<div class="srow"><span class="k">QC record</span><span class="v">${esc(qcFact(J.st.qc))}<span class="m">${S.qcRecErr ? `<b>${esc(S.qcRecErr)}</b>` : J.st.qc.passed >= J.st.qc.of ? "Filed in the job's Production › Job Data folder by the next save." : "Filed in Production › Job Data once the last piece passes."}</span></span><button class="a" data-qcrec="1"${S.qcRecBusy ? " disabled" : ""}>${S.qcRecBusy ? "Making it…" : "Open it"}</button></div>` : ""}
       </section>`;
 
     const done = J.sheets.length ? g.totals.reduce((a, t) => a + t.done, 0) : 0;
@@ -1554,6 +1708,7 @@ if (typeof document !== "undefined") (function () {
         <div class="fact"><small>Work order</small><b>${J.wo ? `v${J.wo.version} · ${J.sheets.length} sheet${J.sheets.length === 1 ? "" : "s"} · ${pieces} pieces` : "none uploaded"}</b></div>
         ${J.st ? `<div class="fact"><small>Trip</small><b>${esc(JS.tripFact(J.st))}</b></div>` : ""}
         ${J.wo ? `<div class="fact"><small>Steps done</small><b>${done} of ${g.totals.reduce((a, t) => a + t.req, 0)}</b></div>` : ""}
+        ${J.st && J.st.qc ? `<div class="fact"><small>QC at Assembly / QC</small><b>${esc(qcFact(J.st.qc))}</b></div>` : ""}
         ${flag ? `<div class="fact flag ${flag.level}"><small>${esc(LEVEL_NAME[flag.level])} · set by ${esc(flag.set_by_name)}, ${esc(ago(flag.set_at))}${flag.department_name ? ` · ${esc(flag.department_name)} only` : ""}</small><b>${esc(flag.note)}</b></div>` : ""}
       </div>
       <div class="jobcols"><section class="panel"><h2 style="margin-bottom:4px">Items, by department</h2>${J.st && (J.st.sheets || []).length ? `<p class="sub" style="margin:0 0 10px">One row per work order sheet. Tap a sheet for its work order page, its 3D design and where it is.</p>` : ""}${grid}</section><div class="side">${side}</div></div>
@@ -1583,7 +1738,8 @@ if (typeof document !== "undefined") (function () {
       <div class="say"><p>${esc(JS.itemSentence(j, s))}</p><small>${esc(J.job.project_id || "")} · ${esc(J.job.name)}</small></div>
       <div class="facts"><div class="fact"><small>This item's trip</small><b>${esc(JS.itemTripFact(j, s))}</b></div>
         ${arrow ? `<div class="fact"><small>Arrow</small><b>${esc(arrow)}</b></div>` : ""}
-        ${s.issue ? `<div class="fact"><small>Open issue · ${esc(s.issue.dept)}${s.issue.stopped ? " · work stopped" : ""}</small><b>${esc(s.issue.text)}</b></div>` : ""}</div>
+        ${s.issue ? `<div class="fact"><small>Open issue · ${esc(s.issue.dept)}${s.issue.stopped ? " · work stopped" : ""}</small><b>${esc(s.issue.text)}</b></div>` : ""}
+        ${(() => { const q = j.qc && (j.qc.sheets || []).find(x => x.n === s.n); return q ? `<div class="fact"><small>QC at Assembly / QC</small><b>${esc(qcFact(q))}</b></div>` : ""; })()}</div>
       <div class="jobcols"><section class="panel"><h2>Work order page</h2>${pic}${s.page && img ? `<p class="sub" style="margin:6px 0 0">Tap the page to make it ${S.pgBig ? "smaller" : "bigger"}.</p>` : ""}</section>
         <div class="side"><section class="panel"><h2>Departments</h2>${rows || `<p class="sub">No departments on this sheet.</p>`}
           ${design ? `<button class="go" style="width:100%; margin-top:12px" data-d3="${esc(design.id)}">Open the 3D design</button>` : ""}
@@ -1705,7 +1861,7 @@ if (typeof document !== "undefined") (function () {
   }
 
   // ---------- one item (one work order sheet): 4 Nov ----------
-  const SHORT = { full_custom: "FC", milling: "Mill", cnc: "CNC", sanding: "Sand", finishing: "Fin", metal_paint: "Paint", metal: "Metal", assembly_qc: "QC" };
+  const SHORT = { full_custom: "FC", milling: "Mill", cnc: "CNC", sanding: "Sand", finishing: "Fin", metal_paint: "Paint", metal_cut: "Cut", metal: "Metal", assembly_qc: "QC" };
   const WOOD = ["milling", "cnc", "sanding", "finishing"];
   const itemDepts = (j, s) => (j.departments || []).filter(D => (s.p || {})[D.key])
     .map(D => ({ key: D.key, name: D.name, finish_by: D.finish_by, done: s.p[D.key].done, total: s.p[D.key].of }));
@@ -2140,6 +2296,12 @@ if (typeof document !== "undefined") (function () {
     if ((S.inv || []).length) parts.push(sec("inventory", "Inventory", S.inv.length, `<div class="panel">${S.inv.map(n => `
         <div class="task"><div class="what">${esc(n.text)}</div><div class="detail"><button class="link" data-section="inventory" style="padding:0">Open Inventory</button></div></div>`).join("")}</div>`));
 
+    // 13 Dec: the lumber page's flags to the office (lumber.sql's v_lumber_flags, inventory switch on); each clears by itself
+    if ((S.lumberFlags || []).length) parts.push(sec("lumber", "Lumber", S.lumberFlags.length, `<p class="sub">From the lumber page and the deliveries. Each clears by itself: a line the lumber tablet couldn't use after two weeks, a delivery once it has its bundle range, a sheet once its lumber is pulled or the month closes.</p>
+      <div class="panel">${S.lumberFlags.map(f => `
+        <div class="task"><div class="what">${esc(f.text)}</div><div class="detail">${f.kind === "no_range" || f.kind === "no_pull"
+          ? `<button class="link" data-section="inventory" style="padding:0">Open Inventory</button>` : `<button class="link" data-section="lumber" style="padding:0">Open Lumber</button>`}</div></div>`).join("")}</div>`));
+
     if ((S.metal || []).length) parts.push(sec("metal", "Needs metal cut sheets", S.metal.length, `<p class="sub">Jobs where Monday's Metal Status says “Not Ready”. Each clears by itself within 15 minutes of Metal Status changing in Monday.</p>
       <div class="panel">${S.metal.map(t => { const d = daysLeft(t.delivery_date); return `
         <div class="task">
@@ -2346,6 +2508,7 @@ if (typeof document !== "undefined") (function () {
   }
   const tripWord = (l) => l.kind === "shipping" ? (l.pickup_steps ? "BOL pickup" : "Shipment") : l.kind === "customer_pickup" ? "Customer pickup" : "Delivery";
   const photoWhat = (p) => p.kind === "loadout" ? (p.truck ? `Truck ${p.truck}, loaded` : p.stage === "bol" ? (p.note || "BOL") : p.pallet ? `Pallet ${p.pallet}, wrapped` : p.sheet_number !== null ? `Sheet ${p.sheet_number}${p.piece ? ` · table ${p.piece}` : ""}${p.stage === "site" ? " · at the site" : ""}` : p.note || "")
+                                                : p.kind === "qc" ? `QC · sheet ${p.sheet_number}${p.note ? " · " + String(p.note).replace(/^QC, /, "") : ""}`
                                                 : `${p.department_name}${p.sheet_number !== null ? " · sheet " + p.sheet_number : ""}`;
   /** The floor TV's view of a job's white glove site photos (tv_photos.sql), by photo id, for the viewer's hide switch. */
   function rememberTvPics(rows) { S.tvPics = S.tvPics || {}; (rows || []).forEach(r => { S.tvPics[r.photo_id] = r; }); }
@@ -2372,7 +2535,7 @@ if (typeof document !== "undefined") (function () {
   }
   function viewerHtml() {
     const p = S.viewer; if (!p) return "";
-    const what = p.kind === "loadout" ? `Load-out · ${photoWhat(p)}` : p.kind === "defect" ? `Defect: ${p.defect_type || ""}` : `Issue: ${p.problem_body || ""}`;
+    const what = p.kind === "loadout" ? `Load-out · ${photoWhat(p)}` : p.kind === "defect" ? `Defect: ${p.defect_type || ""}` : p.kind === "qc" ? `Finished piece · ${photoWhat(p)}` : `Issue: ${p.problem_body || ""}`;
     return `<div class="ovl" data-closeviewer="1"><div class="viewer" role="dialog" aria-modal="true" aria-label="Photo">
       <img alt="Photo by ${esc(p.taken_by_name)}" data-photopath="${esc(p.storage_path)}">
       <div class="vcap"><b>${p.is_test ? "TEST " : ""}${esc(p.project_id)}${p.sheet_number !== null ? ` · sheet ${p.sheet_number}` : ""}</b> · ${esc(p.department_name)}
@@ -2402,7 +2565,7 @@ if (typeof document !== "undefined") (function () {
   /** A job's photos and what left the building (OneDrive's Look up a job until 11 Nov; now at the foot of the job page). */
   function jobPhotosHtml(j) {
       const live = j.photos.filter(p => !p.voided);
-      const onEntries = live.filter(p => p.kind !== "loadout");
+      const onEntries = live.filter(p => p.kind !== "loadout" && p.kind !== "qc"), qcShots = live.filter(p => p.kind === "qc");     // qc: each finished piece's photo (qc_floor.sql)
       const away = j.photos.filter(p => p.in_cloud === false), archived = [...new Set(away.map(p => p.archive_batch).filter(Boolean))];
       const offSaved = away.filter(p => !p.archive_batch).length;
       const mistakes = j.photos.length - live.length;
@@ -2432,6 +2595,7 @@ if (typeof document !== "undefined") (function () {
               ${v2 && l.site_steps && l.kind === "delivery" ? `<div class="meta2">Truck photos: ${(l.trucks_here || []).length}${l.other_items ? ` · ${l.other_items} other item${l.other_items === 1 ? "" : "s"}` : ""}</div>`
                 : v2 ? `<div class="meta2">${l.pieces_total ? `Tables on this ${pk ? "pickup" : ship ? "shipment" : "truck"}: ${(l.pieces_here || []).length} · ${tables} of ${l.pieces_total} photographed so far` : `${(l.pieces_here || []).length} photographed`}${ship ? ` · ${(l.pallets_here || []).length} wrapped pallet${(l.pallets_here || []).length === 1 ? "" : "s"}` : ""}${l.other_items ? ` · ${l.other_items} other item${l.other_items === 1 ? "" : "s"}` : ""}</div>` : `<div class="meta2">On this truck: ${(l.sheets_here || []).length ? `sheet${l.sheets_here.length === 1 ? "" : "s"} ${esc(l.sheets_here.join(", "))}` : "no sheets"}${l.other_items ? ` · ${l.other_items} other item${l.other_items === 1 ? "" : "s"}` : ""}${l.sheets_total ? ` · ${done} of ${l.sheets_total} sheets photographed so far` : ""}</div>`}
               ${photoStrip(mine, true)}</div>`; }).join("") : ""}
+        ${qcShots.length ? `<div class="deptname">Finished pieces, at QC</div>${photoStrip(qcShots, true)}` : ""}
         ${onEntries.length ? `<div class="deptname">On defects and issues</div>${photoStrip(onEntries, true)}` : ""}
         ${archived.length ? `<p class="sub" style="margin-top:12px">Some of this job's photos have been archived: ${archived.map(b => `photo-archive-${esc(b)}.zip, folder ${esc(j.project)}`).join("; ")}.</p>` : ""}
         ${offSaved ? `<p class="sub" style="margin-top:12px">${offSaved} of this job's photos ${offSaved === 1 ? "is" : "are"} off Supabase: ${offSaved === 1 ? "it's" : "they're"} in the job's OneDrive folder (${esc(SAVE_DIR)}) and the backup folder.</p>` : ""}
@@ -2933,6 +3097,7 @@ if (typeof document !== "undefined") (function () {
         }
         await saveParked(res, index, bk);                            // files from dropped zips (zip_drop.sql; nothing before it)
         await saveArrowPos(res, bk);                                 // Arrow POs (arrow_pos.sql; nothing before it)
+        await saveQcRecords(res, index, bk);                         // QC records (qc_floor.sql; nothing before it)
         if (res.copies.length) await saveOff(res);
         // remember where this save got to: OneDrive always moves on (skipped and failed jobs are retried by name);
         // the backup moves on only when every job reached it
@@ -3118,6 +3283,39 @@ if (typeof document !== "undefined") (function () {
     if (done.length) await Promise.resolve(db.rpc("record_arrow_po_filed", { p: done })).catch(() => null);
     res.pos = (res.pos || 0) + new Set(done.filter(d => d.place === "onedrive").map(d => d.id)).size;
   }
+  /** QC records (qc_floor.sql, 13 Dec): a job whose last piece has passed gets QC record.pdf in its Production › Job Data folder and
+   *  the backup folder; after a change the database asks for QC record r2.pdf, and the first stays. Never overwritten. */
+  async function saveQcRecords(res, index, bk) {
+    const r = await Promise.resolve(db.rpc("qc_records_to_file")).catch(e => ({ error: e }));
+    if (r.error || !Array.isArray(r.data) || !r.data.length) return;
+    let PDFLib;
+    try { PDFLib = await pdfLib(); } catch (e) { if (res.problems.length < 50) res.problems.push(`The QC records couldn't be made into PDFs yet (${e.message}).`); return; }
+    const done = [];
+    for (const q of r.data) {
+      const num = projNumber(q.project_id), matches = num === null ? [] : (index.get(num) || []), name = safeSeg(q.file_name);
+      let data = null;
+      for (const [place, open] of [["backup", bk ? () => fsDir(bk, [safeSeg(q.project_id), SAVE_DIR, SAVE_SUB.data], true) : null],
+                                   ["onedrive", matches.length === 1 ? () => fsDir(matches[0].dir, [SAVE_DIR, SAVE_SUB.data], true) : null]]) {
+        if (!open || q[place + "_bytes"]) continue;
+        try {
+          const dir = await open();
+          let size = await fsSize(dir, name);
+          if (size <= 0) {
+            if (!data) {
+              const d = await Promise.resolve(db.rpc("qc_record_data", { p_job: q.job_id }));
+              if (d.error) throw d.error;
+              if (d.data.fingerprint !== q.fingerprint) throw new Error("its QC changed while it was being saved; it's made again next time");
+              data = await qcRecordPdf(PDFLib, d.data, await qcLogo(), q.rev);
+            }
+            size = await fsWrite(dir, name, data); res.files++; res.bytes += size;
+          }
+          done.push({ job_id: q.job_id, rev: q.rev, place, bytes: size });
+        } catch (e) { if (res.problems.length < 50) res.problems.push(`${q.project_id}: ${q.file_name} couldn't be saved to ${place === "backup" ? "the backup folder" : "OneDrive"} (${e && e.message ? e.message : e}). It's tried again next time.`); }
+      }
+    }
+    if (done.length) await Promise.resolve(db.rpc("qc_record_filed", { p: done })).catch(() => null);
+    res.qc = (res.qc || 0) + new Set(done.filter(d => d.place === "onedrive").map(d => d.job_id)).size;
+  }
   /** Database index.csv, rewritten from what's actually in the library whenever it changes (the Outputs project reads it first) */
   async function saveLibraryIndex(res, sys) {
     if (!sys) return;
@@ -3248,6 +3446,7 @@ if (typeof document !== "undefined") (function () {
     app.querySelectorAll("[data-jobback]").forEach(b => b.onclick = async () => {
       S.d3 = null; S.jobView = null; S.job = null; S.tab = S.jobBack || S.tab; render(); scrollTo(0, 0); await loadTab(); render();
     });
+    app.querySelectorAll("[data-qcrec]").forEach(b => b.onclick = () => { if (S.job && S.job.job) openQcRecord({ id: S.job.id, project_id: S.job.job.project_id }); });
     app.querySelectorAll("[data-jobphotos]").forEach(b => b.onclick = () => { const el = document.getElementById("jobphotos"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); });
     // 11 Nov: one item (a work order sheet) of the open job
     app.querySelectorAll("[data-item]").forEach(b => b.onclick = () => {
@@ -3537,6 +3736,7 @@ if (typeof document !== "undefined") (function () {
     if (isManager(S.me)) {                      // the Prototype lab (18 Oct): asked, never assumed; a database without lab.sql says no
       let l = null; try { l = await db.rpc("lab_allowed", {}); } catch (e) { l = null; }
       S.me.lab = !!(l && !l.error && l.data === true);
+      await loadLumberOn();                     // 13 Dec: ☰ Lumber, with the inventory switch on
     }
     // which section to open: Julia always Deliveries; a manager, the link's #section or where they were last
     let want = (location.hash || "").slice(1) || store.get("section", null);

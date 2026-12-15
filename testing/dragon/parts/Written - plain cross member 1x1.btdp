@@ -1,0 +1,431 @@
+﻿Bend-Tech Dragon Part: DocType:BTF
+Interface: Designer
+Version: 1.17.21.0
+Comma Format: False
+PartSettings; [48]
+ Name: Cross Member
+ Date: 12/7/2026
+ Description: 
+ Revision: 
+ Notes: 
+ LastModified: 12/7/2026
+ DieName: 
+ MaterialName: 1.000" x 1.000" - 0.075" Square
+ MaterialWidth: {;::::::::::::::::02}
+ MaterialHeight: {;::::::::::::::::02}
+ MaterialHeight2: {3}
+ MaterialCorner: {;;:::::::::::3:1202}
+ MaterialWallThick: {52111111111111858102}
+ MaterialType: 1
+ Units: 0
+ InitialAngle: {3}
+ CutOffStart: {3}
+ CutOffEnd: {3}
+ SimBender: Rotary Draw - Clockwise
+ SimQuality: {8}
+ SimTravelPer: {5}
+ SimBendPer: {8}
+ SimRotationPer: {8}
+ SimSpeed: {74}
+ DisplayPoints: True
+ DisplayLines: True
+ DisplayArcs: True
+ DisplayHoles: True
+ DisplayText: True
+ DisplayDims: True
+ DisplayCutting: True
+ DisplayMarking: True
+ DisplayEtching: True
+ DisplayJaws: True
+ DisplayTangents: True
+ DisplayApexes: False
+ HideActions: False
+ PartID: Cross Member
+ PIDFont: __Arial
+ PIDOffsetX: {712}
+ PIDOffsetY: {3}
+ PIDAngle: {3}
+ PIDSize: {7402}
+ PIDForce: False
+ PIDOffsetYAsRotation: False
+ PIDProcess: 0
+ ModelLength: {34}
+ TotalLength: {34}
+Machine: 211521 Reg
+Model; [1,0]
+ Line 0; 
+  Start; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {34}
+   Y: {3}
+   Z: {3}
+  Direction; 
+   X: {3}
+   Y: {:6862158981184:4102}
+   Z: {3}
+  Length: {34}
+Quantity: {35}
+UserOrdered: False
+Start Profile; [13]
+ Type: Skin
+ Direction; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ SkinPoint; 
+  X: {3}
+  Y: {:;::::::::::432905}
+  Z: {3}
+ SkinPoint; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+End Profile; [13]
+ Type: Skin
+ Direction; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ SkinPoint; 
+  X: {34}
+  Y: {:;::::::::::432905}
+  Z: {3}
+ SkinPoint; 
+  X: {34}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {864::2581778934:58}
+ Point; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {964::2581778934:58}
+ Point; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {:64::2581778934:58}
+ Point; 
+  X: {34}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {;64::2581778934:58}
+ Point; 
+  X: {3}
+  Y: {:339792694199146:02}
+  Z: {3}
+CAD Point; [5]
+ ID: {274::2581778934:58}
+ Point; 
+  X: {34}
+  Y: {:339792694199146:02}
+  Z: {3}
+CAD Point; [5]
+ ID: {374::2581778934:58}
+ Point; 
+  X: {3}
+  Y: {667484188178271:03}
+  Z: {3}
+CAD Point; [5]
+ ID: {474::2581778934:58}
+ Point; 
+  X: {34}
+  Y: {667484188178271:03}
+  Z: {3}
+CAD Point; [5]
+ ID: {574::2581778934:58}
+ Point; 
+  X: {3}
+  Y: {7851766622573:6904}
+  Z: {3}
+CAD Point; [5]
+ ID: {674::2581778934:58}
+ Point; 
+  X: {34}
+  Y: {7851766622573:6904}
+  Z: {3}
+CAD Point; [5]
+ ID: {774::2581778934:58}
+ Point; 
+  X: {3}
+  Y: {9:3858156236432905}
+  Z: {3}
+CAD Point; [5]
+ ID: {874::2581778934:58}
+ Point; 
+  X: {34}
+  Y: {9:3858156236432905}
+  Z: {3}
+CAD Point; [5]
+ ID: {974::2581778934:58}
+ Point; 
+  X: {34}
+  Y: {3}
+  Z: {3}
+CAD Feature; [21]
+ ID: {:74::2581778934:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ End; 
+  X: {3}
+  Y: {:;::::::::::432905}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {;74::2581778934:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {34}
+  Y: {3}
+  Z: {3}
+ End; 
+  X: {34}
+  Y: {:;::::::::::432905}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+UserAction; [107]
+ ID: {284::2581778934:58}
+ GroupID: {3}
+ Description: Cut Start
+ ActionType: 1
+ ProcessType: 1
+ Kerf: {:;::::::::::::::6102}
+ Feedrate: {39}
+ CutOverlap: {3}
+ CutTravelDirectionRight: True
+ NRCCenter: {3}
+ DisablePMR: False
+ LeadIn; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {;;::::::::::::::302}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {772/2/}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {;;::::::::::::::31/2/}
+   Y: {3}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ LeadOut; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {3}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;::::::::::::::31/2/}
+   Y: {9:3858156236432905}
+   Z: {3}
+  End; 
+   X: {772/2/}
+   Y: {9:3858156236432905}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ PathItem; [20]
+  ID: {384::2581778934:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;::::::::::::::31/2/}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {;;::::::::::::::31/2/}
+   Y: {9:3858156236432905}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {484::2581778934:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {3}
+   Y: {:;::::::::::432905}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+UserAction; [107]
+ ID: {584::2581778934:58}
+ GroupID: {3}
+ Description: Cut End
+ ActionType: 2
+ ProcessType: 1
+ Kerf: {:;::::::::::::::6102}
+ Feedrate: {39}
+ CutOverlap: {3}
+ CutTravelDirectionRight: True
+ NRCCenter: {3}
+ DisablePMR: False
+ LeadIn; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {;;::::::::::::::302}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;::::::::::562/23}
+   Y: {9:3858156236432905}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/23}
+   Y: {9:3858156236432905}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ LeadOut; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {3}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/23}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {;;::::::::::562/23}
+   Y: {3}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ PathItem; [20]
+  ID: {684::2581778934:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/23}
+   Y: {9:3858156236432905}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/23}
+   Y: {3}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {784::2581778934:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {34}
+   Y: {:;::::::::::432905}
+   Z: {3}
+  End; 
+   X: {34}
+   Y: {3}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}

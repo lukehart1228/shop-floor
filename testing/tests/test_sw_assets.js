@@ -44,7 +44,7 @@ const savedList = (page) => page.evaluate(async () => {
   const browser = await chromium.launch(); let ctx = await browser.newContext({ serviceWorkers: "allow" }); let page = await ctx.newPage();
   const mark = async () => page.evaluate(() => [window.SF_MARK, getComputedStyle(document.body).getPropertyValue("--sf-mark").trim().replace(/'/g, "")]);
   await page.goto(base); await controlled(page);
-  ok("the worker installs and takes the page", true);
+  ok("the worker installs and takes the page (with the lumber page missing from GitHub: it never holds the install up, 12 Dec)", true);
   await page.reload(); await page.waitForLoadState("load");
   let [js, css] = await mark(); ok("under the worker the page gets the script and the stylesheet", js === "one" && css === "one", `${js} ${css}`);
   files["/sf-common-test.js"][0] = "window.SF_MARK = 'two';"; files["/sf-style-test.css"][0] = "body { --sf-mark: 'two'; }";
@@ -102,7 +102,9 @@ const savedList = (page) => page.evaluate(async () => {
     await page.goto(base + "office.html"); await page.waitForLoadState("load");
     down = 503; await page.goto(base + "office.html").catch(() => {});
     const poisoned = (await savedList(page)).filter(l => / 503$/.test(l));
-    ok("the older helper saves GitHub's error page over the office page (the finding, as found)", (await words(page)) === "GitHub error 503" && poisoned.some(l => /office\.html/.test(l)), poisoned.join("; "));
+    // 12 Dec: live's helper has R-31's fix since 9 Dec, so the helper this one takes over from saves no error page (§8: the line skips itself)
+    if (/const good = /.test(OLD)) skip("the older helper saving GitHub's error page: live's helper has R-31's fix since 9 Dec (shown 18 Nov on the helper before it)");
+    else ok("the older helper saves GitHub's error page over the office page (the finding, as found)", (await words(page)) === "GitHub error 503" && poisoned.some(l => /office\.html/.test(l)), poisoned.join("; "));
     down = 0; delete files["/lab.html"]; files["/sw.js"][0] = NEWSW;          // the release: the new helper on GitHub, the lab page gone
     await page.goto(base); await page.waitForLoadState("load");
     await page.evaluate(async () => {
@@ -123,6 +125,23 @@ const savedList = (page) => page.evaluate(async () => {
     ok("the retired page answers as GitHub does (not found), not from a saved copy", lab && lab.status() === 404 && (await words(page)) === "GitHub error 404", lab ? String(lab.status()) : "no answer");
     online = false; const labOff = await page.goto(base + "lab.html").then(() => words(page), () => "didn't open");
     ok("…and doesn't open with no connection either", labOff !== "the retired lab page", labOff);
+    online = true; await ctx.close();
+  }
+  // ---- 12 Dec: the lumber tablet opens with no signal before it has ever opened the lumber page ----
+  if (!/const LUMBER = \[/.test(NEWSW)) skip("the lumber page saved at install: this sw.js is from before 12 Dec");
+  else {
+    files = makeFiles(NEWSW);
+    files["/lumber.html"] = [pageOf("the lumber page"), "text/html"];
+    files["/sf-lumber.js"] = ["window.SF_LUMBER_MARK = 1;", "application/javascript"];
+    files["/sf-common-2026-11-17.1.js"] = ["window.SF_MARK = 'shared';", "application/javascript"];
+    ctx = await browser.newContext({ serviceWorkers: "allow" }); page = await ctx.newPage();
+    await page.goto(base); await controlled(page);
+    let list = [];
+    for (let i = 0; i < 40; i++) { list = await savedList(page); if (list.some(l => /lumber\.html 200/.test(l))) break; await page.waitForTimeout(250); }
+    ok("on install the worker saves the lumber page and its two scripts", ["/shop-floor/lumber.html 200", "/shop-floor/sf-lumber.js 200", "/shop-floor/sf-common-2026-11-17.1.js 200"].every(w => list.some(l => l.endsWith(w))), list.join("; "));
+    online = false;
+    const lum = await page.goto(base + "lumber.html").then(() => words(page), () => "didn't open");
+    ok("…so with no signal the lumber page opens though this device never opened it", lum === "the lumber page", lum);
     online = true; await ctx.close();
   }
   await browser.close(); server.close(); console.log(`\n${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);

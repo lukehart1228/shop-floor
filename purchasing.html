@@ -149,6 +149,9 @@
   .sheet select{width:100%; min-height:44px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; background:#fff}
   .sheet .r select{width:auto; flex:0 1 190px}
   .r.gone{opacity:.6}
+  /* 13 Dec: the lumber estimate's load mix */
+  .estmix{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+  .estmix input{text-align:right}
   .logsheet{max-width:720px}
   .logsheet input, .logsheet select{width:100%; min-height:42px; border:1px solid var(--gray); border-radius:8px; padding:6px 9px; background:#fff}
   .lab{display:block; font-size:13px; font-weight:600; color:var(--ink2); margin-bottom:2px}
@@ -206,7 +209,7 @@
    the data comes in from now on). A Purchases file is for loading past buys: it asks nothing, its new item names become
    items as it's added, and the page says so afterwards. Managers only.
    What's entered is the truth: PO lines, and buys with no PO from the Purchases file. */
-var PAGE_VERSION = "2026-12-01.2";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-14.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 const SCRAP_ALLOWANCE = 1.7;                 // the workbook's allowance: 1.7 bd ft bought for each bd ft in a top
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -428,7 +431,7 @@ function supplyListFor(items, dept) {
   const byOrder = (a, b) => (a.sort_order - b.sort_order) || String(a.name).localeCompare(String(b.name));
   return { live: mine.filter(i => !i.retired).sort(byOrder), retired: mine.filter(i => i.retired).sort(byOrder) };
 }
-const SUP_DEPTS = ["milling", "cnc", "sanding", "finishing", "full_custom", "metal", "assembly_qc"];   // the departments with a Supplies tab
+const SUP_DEPTS = ["milling", "cnc", "sanding", "finishing", "full_custom", "metal_cut", "metal", "assembly_qc"];   // the departments with a Supplies tab (14 Dec: Metal-Cut, its own list)
 async function poPdf(PDFLib, po, logoBytes) {
   const { PDFDocument, StandardFonts, rgb } = PDFLib, doc = await PDFDocument.create();
   const f = await doc.embedFont(StandardFonts.Helvetica), b = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -929,8 +932,117 @@ async function sha256Hex(buf) {
   const h = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
+/* ---- the lumber buying estimate (13 Dec, lumber pulls build 1 part D; Lumber pulls tab, Office: buying) ----
+   Behind the database's purchasing switch (lumber_on('purchasing')); everything comes from lumber_buying(), which reads
+   Purchasing's own buys, the table history, on hand and the deliveries by bundle range. For each wood, a year of the
+   history's tops is cut from the load the shop usually gets, one size per board with every end scrapped and the width
+   allowance included (the kit's buy.js, 12 Dec). Each size's share is its share of board demand, the area of its tops
+   (13 Dec: the kit weighted by width, which read maple 6/4 at 1.38; by area it reads about 1.41, as the review's own
+   model did). It is marked Estimate until two or three months of pulls and receiving by bundle exist. */
+const EST_RANGES = [["7/8'", 8, 7], ["9/10'", 10, 9], ["11/12'", 12, 11], ["13/14'", 14, 13], ["15/16'", 16, 15]];
+const EST_BAND = 0.08;                                    // two ways of modelling it disagree by about this much
+const EST_USUAL = [0.30, 0.30, 0.25, 0.12, 0.03];         // a placeholder: a random semi load, heavier on short lengths
+// ash 6/4: Frank Miller bills it by length (Lumber POs 1 and 20: 3,097 bd ft of 8', 2,533 of 10', 2,192 of 12', 894 of 14')
+const EST_USUAL_BY = { "ash|6/4": [0.355, 0.29, 0.25, 0.105, 0] };
+const EST_NOM = { "4/4": 1, "5/4": 1.25, "6/4": 1.5, "7/4": 1.75, "8/4": 2 };
+const estRanges = (short) => EST_RANGES.map(([id, l, s]) => ({ id, lens: [[l, 1 - short], [s, short]] }));
+/** Each size of the mix, with the board lengths it cuts from best: one size per board, trim off each board */
+function estSizes(mix, trim) {
+  const tot = (mix || []).reduce((a, m) => a + Number(m.share), 0) || 1;
+  return (mix || []).map(m => {
+    const L = Number(m.l), start = L + 2, ranked = [];
+    for (let ft = 7; ft <= 16; ft++) { const u = ft * 12 - trim, pieces = Math.floor(u / start); if (pieces) ranked.push({ ft, pieces, leftover: u - pieces * start, waste: (ft * 12 - pieces * start) / pieces }); }
+    ranked.sort((a, b) => a.waste - b.waste || a.ft - b.ft);
+    return { L, start, share: Number(m.share) / tot, ranked };
+  }).sort((a, b) => a.ranked.length - b.ranked.length || b.start - a.start);
+}
+/** A year of tops (as shares) cut from B of a load split across the ranges */
+function estCut(sizes, ranges, frac, B) {
+  const avail = {};
+  ranges.forEach((r, i) => { for (const [ft, f] of r.lens) avail[ft] = (avail[ft] || 0) + B * (frac[i] || 0) * f; });
+  const bought = { ...avail }, used = {}, tops = {}, feeds = {}, shortBy = {};
+  let short = 0;
+  for (const it of sizes) {
+    let rem = it.share;
+    for (const r of it.ranked) {
+      if (rem <= 1e-9) break;
+      if (!(avail[r.ft] > 0)) continue;
+      const ratio = r.ft * 12 / (r.pieces * it.L), take = Math.min(rem * ratio, avail[r.ft]);   // board per unit of finished top
+      avail[r.ft] -= take; rem -= take / ratio;
+      used[r.ft] = (used[r.ft] || 0) + take; tops[r.ft] = (tops[r.ft] || 0) + take / ratio;
+      (feeds[r.ft] = feeds[r.ft] || {})[it.L] = (feeds[r.ft][it.L] || 0) + take;
+    }
+    if (rem > 1e-6) { short += rem; shortBy[it.L] = rem; }
+  }
+  return { short, bought, used, tops, feeds, left: avail, shortBy };
+}
+/** The least of this load that makes the whole year, as board bought per unit of finished top (before the allowance) */
+function estSized(sizes, ranges, frac) {
+  const top = estCut(sizes, ranges, frac, 8);
+  if (top.short > 0.005) return { cant: top.short };
+  let lo = 1, hi = 8;
+  for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2; estCut(sizes, ranges, frac, m).short > 0.005 ? lo = m : hi = m; }
+  return { cant: 0, B: hi, r: estCut(sizes, ranges, frac, hi) };
+}
+/** Which of the five ranges a bundle range or one length falls in: 7' and 8' → 7/8', 9' and 10' → 9/10' … */
+const estRangeIndex = (key) => { const m = /^(\d+)(?:\/(\d+))?'$/.exec(String(key || "")); if (!m) return -1; const long = Number(m[2] || m[1]);
+  return Math.min(4, Math.max(0, Math.ceil(long / 2) - 4)); };
+/** The load usually got: from the deliveries entered by bundle range (1,000 bd ft or more in the last 12 months), else
+ *  Frank Miller's bills for ash 6/4, else the placeholder */
+function estUsual(g) {
+  const by = [0, 0, 0, 0, 0]; let bf = 0;
+  for (const [k, v] of Object.entries(g.received || {})) { const i = estRangeIndex(k); if (i < 0) continue; by[i] += Number(v) || 0; bf += Number(v) || 0; }
+  if (bf >= 1000) return { mix: by.map(x => x / bf), source: "deliveries", bf };
+  const key = `${String(g.species || "").toLowerCase()}|${((g.items || [])[0] || {}).stock || ""}`;
+  if (EST_USUAL_BY[key]) return { mix: EST_USUAL_BY[key], source: "bills" };
+  return { mix: EST_USUAL, source: "placeholder" };
+}
+const estTitle = (g) => { const st = (g.items || []).map(i => i.stock); return `${g.species} ${st.join(" or ")}${st.length > 1 ? ` (${g.grp} tops)` : ""}`; };
+const estKey = (g) => `${g.species}|${g.grp}`;
+/** A quote against a break-even: win, not, or too close to call */
+const estVerdict = (price, be) => price <= be * (1 - EST_BAND) ? "win" : price >= be * (1 + EST_BAND) ? "not" : "close";
+/** One wood's card, worked out. edit = this computer's own changes: { mix: [5 shares], price, qrange, qprice } */
+function estCard(g, edit, rules, boughtDays) {
+  const short = Number(rules && rules.short_share) || 0.22, trim = Number(rules && rules.trim) || 4, allow = Number(rules && rules.allowance) || 0.15, A = 1 + allow;
+  const ranges = estRanges(short), sizes = estSizes(g.mix, trim), usual = estUsual(g);
+  const U = edit && Array.isArray(edit.mix) && edit.mix.length === 5 && edit.mix.some(x => x > 0) ? edit.mix : usual.mix;
+  const sum = U.reduce((a, b) => a + b, 0) || 1, f = U.map(u => u / sum);
+  const paid = g.price ? Number(g.price.price) : null, price = edit && Number(edit.price) > 0 ? Number(edit.price) : paid;
+  const b0 = estSized(sizes, ranges, f), r = b0.cant ? estCut(sizes, ranges, f, 8) : b0.r;
+  const rows = ranges.map((rg, i) => {
+    const lens = rg.lens.map(([ft]) => ft), s = (k) => lens.reduce((a, ft) => a + (r[k][ft] || 0), 0), fd = {};
+    for (const ft of lens) for (const [L, v] of Object.entries(r.feeds[ft] || {})) fd[L] = (fd[L] || 0) + v;
+    return { id: rg.id, share: f[i], bought: s("bought"), used: s("used"), tops: s("tops"), left: s("left"),
+             feeds: Object.entries(fd).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([L]) => Number(L)) };
+  });
+  const pay = ranges.map((rg, i) => {
+    const gmix = f.map(u => u * 0.8); gmix[i] += 0.2;
+    const s = estSized(sizes, ranges, gmix);
+    return { id: rg.id, ratio: s.cant || b0.cant ? null : 1 + (b0.B - s.B) / (0.2 * s.B) };
+  });
+  const weak = rows.filter(x => x.used > 0.02).sort((a, b) => a.tops / a.used - b.tops / b.used)[0] || null;
+  const totB = rows.reduce((a, x) => a + x.bought, 0), totT = rows.reduce((a, x) => a + x.tops, 0), totL = rows.reduce((a, x) => a + x.left, 0);
+  const perYear = Number(g.bought_bf) > 0 ? Number(g.bought_bf) * 365 / Math.max(1, Number(boughtDays) || 365) : 0;
+  const nom = EST_NOM[((g.items || [])[0] || {}).stock] || 1.5;
+  const q = { range: (edit && edit.qrange) || (pay.filter(p => p.ratio != null).sort((a, b) => b.ratio - a.ratio)[0] || {}).id || "11/12'", price: edit && Number(edit.qprice) > 0 ? Number(edit.qprice) : null };
+  const qp = pay.find(x => x.id === q.range);
+  const quote = qp && qp.ratio != null && q.price && price ? { be: price * qp.ratio, verdict: estVerdict(q.price, price * qp.ratio) } : null;
+  return {
+    title: estTitle(g), key: estKey(g), allow, A, mix: U, usual, price, paid, edited: !!(edit && (edit.mix || Number(edit.price) > 0)),
+    // the shares as shown: typed ones as typed, the usual load as percents; and what they add up to
+    mixPct: U === usual.mix ? U.map(u => Math.round(u * 100)) : U.map(u => Math.round(u * 10) / 10), mixSum: U === usual.mix ? 100 : Math.round(sum * 10) / 10,
+    factor: totT > 0 ? totB * A / totT : null, intoTops: totB > 0 ? totT / totB / A * 1000 : 0, leftPer: totB > 0 ? totL / totB * 1000 : 0, leftShare: totB > 0 ? totL / totB : 0,
+    rows, pay, weak, cant: b0.cant, shortBy: Object.keys(r.shortBy).map(Number), quote, q,
+    perYear, covered: perYear > 0 ? Number(g.sqft_year) * nom / perYear : null,
+    months: perYear > 0 ? Number((g.on_hand || {}).bf || 0) / (perYear / 12) : null,
+    top: [...(g.mix || [])].sort((a, b) => Number(b.share) - Number(a.share)).slice(0, 4).map(m => ({ L: Number(m.l), share: Number(m.share),
+      best: ((sizes.find(x => x.L === Number(m.l)) || {}).ranked || []).slice(0, 2) })),
+  };
+}
+
 /* ---- end core ---- */
 if (typeof module !== "undefined") module.exports = {
+  EST_RANGES, EST_USUAL, EST_BAND, estRanges, estSizes, estCut, estSized, estRangeIndex, estUsual, estTitle, estKey, estVerdict, estCard,
   friendlyError, usd, price, mdy, compareBenchmark, lineMoney, poSummary, scrapMonths, lumberResults, supplierMix, checkLines,
   poPdf, poNumberText, poGrid, colPt, SCRAP_ALLOWANCE,
   poName, poFromNote, entries, baselineFor, pricesFor, chaseFor, lastPaid, csvCell, exportRows, exportCsv, EXPORT_HEAD, itemsCsv, matchGroups,
@@ -971,6 +1083,7 @@ if (typeof document !== "undefined") (function () {
     closedReqs: [], fileItems: [], filesReady: false, month: null, cat: "all", sheet: null, slipPo: null, keep: new Set(),
     logsReady: false, log: null, find: "",
     arrowPos: null, arrowSet: null, supItems: null, supEdit: null,
+    est: null, estEdit: store.get("est", {}),               // the lumber buying estimate (13 Dec): lumber_buying(), and this computer's own changes
   };
   /** a tab: drawn at once, then again with what's new (supply requests come in from the tablets all day) */
   const go = async (tab) => { S.tab = tab; store.set("tab", tab); try { history.replaceState(null, "", "#" + tab); } catch (e) {}
@@ -1100,9 +1213,12 @@ if (typeof document !== "undefined") (function () {
         Promise.resolve(db.rpc("purchase_file_items_list")).catch(e => ({ error: e })),
         Promise.resolve(db.rpc("purchase_logs_list")).catch(e => ({ error: e }))]);
       // 11 Nov: the Arrow POs (arrow_pos.sql) and the supply lists (supply_lists.sql) moved here from the office
-      const [ap, as, si] = await Promise.all([Promise.resolve(db.from("arrow_pos").select("*").order("made_at", { ascending: false }).limit(500)).catch(e => ({ error: e })),
+      const [ap, as, si, lb] = await Promise.all([Promise.resolve(db.from("arrow_pos").select("*").order("made_at", { ascending: false }).limit(500)).catch(e => ({ error: e })),
         Promise.resolve(db.rpc("arrow_po_settings_get")).catch(e => ({ error: e })),
-        Promise.resolve(db.from("supply_items").select("*")).catch(e => ({ error: e }))]);
+        Promise.resolve(db.from("supply_items").select("*")).catch(e => ({ error: e })),
+        Promise.resolve(db.rpc("lumber_buying")).catch(e => ({ error: e }))]);
+      // 13 Dec: the lumber buying estimate and the reorder flag (lumber.sql), only with the database's purchasing switch on
+      S.est = lb && !lb.error && lb.data && lb.data.on ? lb.data : null;
       S.arrowPos = ap && !ap.error ? ap.data || [] : null; S.arrowSet = as && !as.error ? as.data || {} : null;
       S.supItems = si && !si.error ? si.data || [] : null;
       if (r.error) throw r.error;
@@ -1193,7 +1309,9 @@ if (typeof document !== "undefined") (function () {
     const closed = S.closedReqs.map(r => `<div class="r"><div class="grow"><b>${esc(r.qty)} × ${esc(r.item)}</b>
         <small>${esc(r.department_name)}. ${r.state === "received" ? `Received${r.received_by_name ? ` by ${esc(r.received_by_name)}` : ""}` : r.not_ordering_reason ? `Not ordered: ${esc(r.not_ordering_reason)}` : esc(String(r.state).replace(/_/g, " "))}, ${esc(when(r.updated_at))}</small></div></div>`).join("");
     const deptOpts = S.depts.map(d => `<option value="${esc(d.key)}">${esc(d.name)}</option>`).join("");
-    return `<h2>Needs buying</h2><p class="sub">What the departments asked for on their tablets, oldest first.</p>
+    const reorder = S.est ? S.est.reorder || [] : [];
+    return `${reorder.length ? `<div class="banner" id="reorder">Reorder long stock<small>${reorder.map(r => esc(r.text)).join("<br>")}</small></div>` : ""}
+      <h2>Needs buying</h2><p class="sub">What the departments asked for on their tablets, oldest first.</p>
       <div class="row" style="margin:0 2px 12px">
         ${S.logsReady ? `<button class="btn or" data-logopen>${n ? `Log a purchase for ${n} ticked` : "Log a purchase"}</button>
           <button class="btn ghost" data-reqpo ${n ? "" : "disabled"}>Put ${n ? n + " ticked" : "ticked"} on a PO</button>`
@@ -1209,7 +1327,58 @@ if (typeof document !== "undefined") (function () {
         <p class="note" style="margin:6px 2px">The department taps Received on its tablet when it's in hand; Received here does the same.</p></details>` : ""}
       ${closed ? `<details class="fold" data-keep="closed" ${S.keep.has("closed") ? "open" : ""}><summary>Closed in the last 60 days (${S.closedReqs.length})</summary><div class="list">${closed}</div></details>` : ""}
       ${loggedSection()}
+      ${estSection()}
       ${posSection()}`;
+  }
+  // ---------- the lumber buying estimate (13 Dec; behind the purchasing switch) ----------
+  const pct = (x) => Math.round(x * 100) + "%";
+  function estSection() {
+    if (!S.est) return "";
+    const h = S.est.history || {};
+    const cards = (S.est.groups || []).map(estCardHtml).join("");
+    return `<details class="fold" data-keep="lumberest" ${S.keep.has("lumberest") ? "open" : ""}><summary>Lumber: what the loads you get are worth <span class="tag">Estimate</span></summary>
+      <p class="sub" style="max-width:80ch">Long lengths are rare, and the best price comes with a semi load that runs short. This starts from the load you usually get and asks how much of it ends up in tops, and when a sorted bundle on top pays for itself. It sharpens once deliveries are entered by bundle range and two or three months of pulls are logged.</p>
+      <p class="note" style="margin:0 2px 12px">Sizes come from the table history, ${esc(mdy(h.from))} to ${esc(mdy(h.to))}, with cutting boards left out. What was bought and the latest random-length price paid come from Purchasing's buys, the last 12 months. The load, the price and a quote can be changed here; the changes stay on this computer only. Ash 5/4 isn't here: it's bought only for a job with several larger 1" tops.</p>
+      ${cards || `<p class="muted">No wood has enough table history or buying yet to work out.</p>`}</details>`;
+  }
+  function estCardHtml(g) {
+    const c = estCard(g, S.estEdit[estKey(g)], S.est.rules, S.est.bought_days), k = esc(c.key), oh = g.on_hand || {};
+    const src = c.edited ? "Your own numbers, on this computer." : c.usual.source === "deliveries" ? `From the ${n0(c.usual.bf)} bd ft delivered in the last 12 months, entered by bundle range.`
+      : c.usual.source === "bills" ? "From Frank Miller's bills by length." : "A placeholder: a random semi load, heavier on short lengths. Type what your supplier really sends.";
+    const priceWords = g.price ? `Latest random-length price paid: ${price(g.price.price)}, ${esc(g.price.supplier)}, ${esc(mdy(g.price.on))}.` : "No random-length price on record: type the usual price.";
+    const rows = c.rows.map(x => x.bought < 1e-6 ? `<tr><td>${esc(x.id)}</td><td>0%</td><td>–</td><td>–</td><td class="l">–</td></tr>`
+      : `<tr><td>${esc(x.id)}</td><td>${pct(x.share)}</td><td>${x.used > 1e-6 ? pct(x.tops / x.used / c.A) : "–"}</td><td>${pct(x.left / x.bought)}</td><td class="l">${x.feeds.length ? x.feeds.map(L => L + '"').join(", ") + " tables" : "–"}</td></tr>`).join("");
+    const pay = c.pay.map(p => { if (p.ratio == null) return `<tr><td>${esc(p.id)}</td><td>–</td><td></td></tr>`;
+      if (!c.price) return `<tr><td>${esc(p.id)}</td><td>${p.ratio.toFixed(2)} × the usual</td><td></td></tr>`;
+      const be = c.price * p.ratio, d = be - c.price;
+      return `<tr><td>${esc(p.id)}</td><td>${price(be)}</td><td>${d >= 0 ? "+" : "−"}${price(Math.abs(d))} (${d >= 0 ? "+" : "−"}${Math.abs(Math.round(d / c.price * 100))}%)</td></tr>`; }).join("");
+    const qv = c.quote ? { win: `Likely a win: break-even is about ${price(c.quote.be)}.`, not: `Likely not a win: break-even is about ${price(c.quote.be)}.`,
+      close: `Too close to call: break-even is about ${price(c.quote.be)}, give or take ${Math.round(EST_BAND * 100)}%.` }[c.quote.verdict] : "";
+    const notes = [c.cant ? `${pct(c.cant)} of the year's tops (${c.shortBy.slice(0, 3).map(L => L + '"').join(", ")}) need longer stock than this load brings.` : "",
+      c.weak ? `${esc(c.weak.id)} does worst: ${pct(c.weak.tops / c.weak.used / c.A)} of it ends up in tops.` : ""].filter(Boolean).join(" ");
+    const months = c.months != null ? `about ${c.months.toFixed(1)} months at the last 12 months' buying rate` : "no buying rate to say how long that lasts";
+    return `<div class="card est" data-est="${k}">
+      <div class="titlerow" style="margin:0 0 4px"><div class="grow"><h2 style="font-size:21px;margin:0">${esc(c.title)}</h2></div>
+        <span class="note">${Number(g.bought_bf) > 0 ? `${n0(g.bought_bf)} bd ft bought in the last 12 months` : "No buys of it in the last 12 months"}</span></div>
+      ${c.covered != null && c.covered < 0.5 ? `<p class="note"><span class="tag flag">Check</span> The table history accounts for only about ${pct(c.covered)} of what was bought, so the size mix here may not match what this lumber really becomes.</p>` : ""}
+      <h3 style="margin:10px 2px 6px">The load you usually get</h3>
+      <div class="form estmix">${EST_RANGES.map(([id], i) => `<label>${esc(id)}<input class="n" inputmode="decimal" data-estmix="${k}|${i}" value="${c.mixPct[i]}" aria-label="${esc(c.title)}: share of the load in ${esc(id)}, percent"></label>`).join("")}
+        <label>Price per bd ft<input class="n" inputmode="decimal" data-estprice="${k}" value="${c.price ? price(c.price).slice(1) : ""}" placeholder="0.00" aria-label="${esc(c.title)}: usual price per bd ft"></label></div>
+      <p class="note" style="margin:6px 2px 0">${src}${c.mixSum !== 100 ? ` These add up to ${c.mixSum}%, so each is taken as its share of that.` : ""} ${priceWords}${c.edited ? ` <button class="link sm" data-estreset="${k}">Back to the usual</button>` : ""}</p>
+      <p style="margin:12px 2px 6px">Of every 1,000 bd ft of these loads, about <b>${n0(c.intoTops)}</b> ends up in tops${c.leftShare > 0.02 ? ` and <b>${n0(c.leftPer)}</b> is left on the rack` : ""}: a top takes about <b>${c.factor ? c.factor.toFixed(2) : "–"}</b> times its own board feet.</p>
+      <div class="tw"><table class="five"><thead><tr><th>Bundle</th><th>Share of the load</th><th>Into tops</th><th>Left on the rack</th><th class="l">Mostly feeds</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note" style="margin:6px 2px 0">${notes} One size per board with every end scrapped and the ${Math.round(c.allow * 100)}% width allowance taken off; the cut list on the lumber page does better by mixing sizes and using the offcut rack.</p>
+      <h3 style="margin:14px 2px 6px">Paying more for one sorted bundle</h3>
+      <div class="tw"><table class="five" style="min-width:420px"><thead><tr><th>Bundle</th><th>Break-even, about</th><th>Against the usual</th></tr></thead><tbody>${pay}</tbody></table></div>
+      <div class="row" style="margin:10px 2px 0"><span class="note">A quote:</span>
+        <select data-estqr="${k}" style="min-height:42px;border:1px solid var(--gray);border-radius:8px;padding:4px 8px" aria-label="${esc(c.title)}: the quote's bundle">${c.pay.filter(x => x.ratio != null).map(x => `<option ${x.id === c.q.range ? "selected" : ""}>${esc(x.id)}</option>`).join("")}</select>
+        <span class="note">at $</span><input class="in n" style="flex:0 1 120px" inputmode="decimal" data-estqp="${k}" value="${c.q.price || ""}" placeholder="0.00" aria-label="${esc(c.title)}: quoted price per bd ft"><span class="note">per bd ft</span></div>
+      ${qv ? `<p style="margin:8px 2px 0;font-weight:700">${esc(qv)}</p>` : !c.price && c.q.price ? `<p class="note" style="margin:8px 2px 0">Type the usual price above to judge a quote.</p>` : ""}
+      <p class="note" style="margin:6px 2px 0">It swaps a fifth of the usual load for that bundle and asks how much less board a year of tops needs. Treat it as within about ${Math.round(EST_BAND * 100)}% either way.</p>
+      <h3 style="margin:14px 2px 6px">What the shop makes most</h3>
+      <div class="list">${c.top.map(t => `<div class="r"><div class="grow"><b>${n0(t.L)}" tables · ${Math.round(t.share)}%</b>
+        <small>${t.best.length ? `Least waste from ${t.best.map((x, i) => `${i ? "then " : ""}${x.ft}' (${x.pieces} per board, ${Math.round(x.leftover * 10) / 10}" left)`).join(", ")}` : "Longer than any board"}</small></div></div>`).join("")}</div>
+      <p class="note" style="margin:10px 2px 0">On hand ${n0(oh.bf)} bd ft: ${months}. 13'+ on hand ${n0(oh.long_bf)} bd ft${Number(g.minimum) > 0 ? `, held at its minimum of ${n0(g.minimum)} bd ft` : "; no 13'+ minimum set (the lumber page's On hand tab)"}.</p></div>`;
   }
   /** the purchases logged in the last 60 days, newest first: a line each, with Change and It was a mistake */
   function loggedSection() {
@@ -1922,6 +2091,15 @@ if (typeof document !== "undefined") (function () {
     on("[data-tabgo]", (b) => go(b.dataset.tabgo));
     app.querySelectorAll("[data-year]").forEach(s => s.onchange = () => { S.year = Number(s.value); S.open = null; S.openItem = null; S.month = null; render(); });
     app.querySelectorAll("details[data-keep]").forEach(d => d.ontoggle = () => { d.open ? S.keep.add(d.dataset.keep) : S.keep.delete(d.dataset.keep); });
+    // the lumber estimate (13 Dec): this computer's own changes, kept in this browser only
+    const estSet = (key, patch) => { S.estEdit[key] = { ...(S.estEdit[key] || {}), ...patch }; store.set("est", S.estEdit); render(); };
+    app.querySelectorAll("[data-estmix]").forEach(el => el.onchange = () => { const ds = el.dataset.estmix, cut = ds.lastIndexOf("|"), key = ds.slice(0, cut), i = ds.slice(cut + 1);   // the key has a | in it
+      const g = ((S.est && S.est.groups) || []).find(x => estKey(x) === key); if (!g) return;
+      const mix = estCard(g, S.estEdit[key], S.est.rules, S.est.bought_days).mixPct.slice(); mix[Number(i)] = Math.max(0, Number(el.value) || 0); estSet(key, { mix }); });
+    app.querySelectorAll("[data-estprice]").forEach(el => el.onchange = () => estSet(el.dataset.estprice, { price: Number(el.value) > 0 ? Number(el.value) : null }));
+    app.querySelectorAll("[data-estqr]").forEach(el => el.onchange = () => estSet(el.dataset.estqr, { qrange: el.value }));
+    app.querySelectorAll("[data-estqp]").forEach(el => el.onchange = () => estSet(el.dataset.estqp, { qprice: Number(el.value) > 0 ? Number(el.value) : null }));
+    app.querySelectorAll("[data-estreset]").forEach(el => el.onclick = () => { const e = S.estEdit[el.dataset.estreset] || {}; S.estEdit[el.dataset.estreset] = { qrange: e.qrange, qprice: e.qprice }; store.set("est", S.estEdit); render(); });
     on("[data-sheet]", (b) => { S.sheet = b.dataset.sheet; S.matchNew = null; render(); });
     on("[data-sheetclose]", (el, e) => { if (el.classList.contains("scrim") && e.target !== el) return; S.sheet = null; S.matchNew = null; S.log = null; render(); });
     on("[data-received]", (b) => { if (confirm("Mark this received? It leaves the list.")) call("receive_supply", { p_request: b.dataset.received }, (d) => d.summary || "Marked received."); });

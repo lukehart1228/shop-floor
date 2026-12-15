@@ -152,7 +152,12 @@ insert into sql_file_catalog (file, run_order, fingerprint, check_fn, replaces) 
   ('which_database.sql',    64, 'which_database',          'check_which_database',     '{tv_coming.sql,direct_counts_off.sql,arrow_pos.sql}'),
   ('profile_first.sql',     65, 'has_profile',             'check_profile_first',      '{problems.sql,job_status.sql}'),
   ('test_notes.sql',        66, 'test_notes_load',         'check_test_notes',         '{}'),
-  ('inv_taper.sql',         67, 'inv_widest',              'check_inv_taper',          '{inventory.sql}')
+  ('inv_taper.sql',         67, 'inv_widest',              'check_inv_taper',          '{inventory.sql}'),
+  ('dragon_parts.sql',      68, 'zip_bendtech_kind',       'check_dragon_parts',       '{machine_files.sql,short_names.sql,two_day_rule.sql}'),
+  ('lumber.sql',            69, 'lumber_pull_save',        'check_lumber',             '{inventory.sql,checks_clean.sql}'),
+  ('qc_floor.sql',          70, 'qc_switch',               'check_qc_floor',           '{qc_checklist.sql,job_items.sql,which_database.sql,short_names.sql}'),
+  ('metal_nest.sql',        71, 'metal_run_save',          'check_metal_nest',         '{}'),
+  ('metal_cut.sql',         72, 'metal_cut_switch',        'check_metal_cut',          '{delivery_extras.sql,partial_sends.sql,pace.sql,qc_floor.sql,catch_up.sql,machine_files.sql,finish_by.sql}')
 on conflict (file) do update set run_order = excluded.run_order, fingerprint = excluded.fingerprint, check_fn = excluded.check_fn, replaces = excluded.replaces;
 
 -- does the database already have this file's fingerprint?
@@ -347,7 +352,8 @@ grant execute on function report_device(text, text, text, text) to authenticated
 -- select * from devices();   one row per device and page, as before. What each row's note means (12 Nov):
 --   Newest page                       its device's latest page, on the newest version anyone has of that page
 --   Older page — close the app…       a FLOOR device whose latest page is behind: the only rows the check fails on.
---                                     A floor device's latest page is the tablet app (index) or the machine page,
+--                                     A floor device's latest page is the tablet app (index), the machine page or
+--                                     (12 Dec) the lumber page,
 --                                     and its login isn't a manager's.
 --   Not opened in 14 days             listed, not counted (an old row can never update)
 --   An earlier page on this device    the device has opened another page since; its latest page is what counts
@@ -364,7 +370,7 @@ language sql security definer set search_path = public as $$
          case when d.last_seen < now() - interval '14 days' then 'Not opened in 14 days — not counted'
               when not d.latest then 'An earlier page on this device — not counted (its latest page is what counts)'
               when d.version >= n.v then 'Newest page'
-              when d.page in ('index', 'machine') and coalesce(p.role::text, '') not in ('manager', 'admin')
+              when d.page in ('index', 'machine', 'lumber') and coalesce(p.role::text, '') not in ('manager', 'admin')
                 then 'Older page — close the app fully and reopen it on Wi-Fi'
               else 'Office computer, older page when last opened — not counted (it gets the newest page the next time it''s opened)' end
   from d
@@ -442,10 +448,10 @@ begin
 
   n := n + 1; step := n; check_name := 'Every device on the newest page';     -- 12 Nov: each floor device once, by its latest page
   select count(*) filter (where d.note like 'Older page%'),
-         count(*) filter (where d.note like 'Older page%' or (d.note = 'Newest page' and d.page in ('index', 'machine'))),
+         count(*) filter (where d.note like 'Older page%' or (d.note = 'Newest page' and d.page in ('index', 'machine', 'lumber'))),
          string_agg(case when d.note like 'Older page%' then d.person || ' (' || d.version || ', opened ' || d.last_opened || ')' end, '; '),
          count(*) filter (where d.note like 'Not opened%'),
-         count(*) filter (where d.note like 'An earlier page%' or d.note like 'Office computer%' or (d.note = 'Newest page' and d.page not in ('index', 'machine')))
+         count(*) filter (where d.note like 'An earlier page%' or d.note like 'Office computer%' or (d.note = 'Newest page' and d.page not in ('index', 'machine', 'lumber')))
     into stale, seen, firstbad, total, office
   from devices() d;
   result := case when stale = 0 then 'PASS' else 'FAIL' end;

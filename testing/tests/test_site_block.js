@@ -8,7 +8,8 @@
 // 3. No page reaches its database, the browser's storage or its saved copies any other way: no Supabase address or
 //    publishable key outside the block, every createClient guarded, every localStorage / indexedDB / caches name
 //    through sfName(), no caches.match (it reads every site's copies), every PDF marked, every folder picker checked.
-// 4. Live's names don't change by a letter: the names the new pages use on live are exactly the live repo's.
+// 4. Live's names don't change by a letter: the names the new pages use on live are exactly the live repo's (a page new to live
+//    may add its own, 12 Dec).
 // 5. Every page, script and the offline helper that changed carries a new version.
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const OUT = process.env.OUT || "/tmp/allpages";
@@ -126,9 +127,15 @@ for (const f of files) {
   for (const m of s.matchAll(/const KEEP = "([^"]+)"/g)) namesNew.add(m[1]);
   for (const m of s.matchAll(/const cacheName = \(kind\) => kind === "page" \? "([^"]+)" : "([^"]+)"/g)) { namesNew.add(m[1]); namesNew.add(m[2]); }
 }
+// 12 Dec: a page that isn't on live yet (lumber.html) brings names of its own; only a new page may add one, and no live page uses it
+const newFiles = files.filter(f => !fs.existsSync(path.join(LIVE, f))), namesFromNew = new Set();
+for (const f of newFiles) for (const m of text[f].matchAll(/sfName\(\s*"([^"]+)"/g)) namesFromNew.add(m[1]);
 const missing = [...namesOld].filter(x => !namesNew.has(x)), added = [...namesNew].filter(x => !namesOld.has(x));
+const addedBad = added.filter(x => !namesFromNew.has(x)), addedOk = added.filter(x => namesFromNew.has(x));
 ok(`Live's names don't change by a letter (${namesOld.size} names: ${[...namesOld].sort().join(", ")})`,
-   namesOld.size >= 15 && missing.length === 0 && added.length === 0, `gone: ${missing.join(", ")}; new: ${added.join(", ")}`);
+   namesOld.size >= 15 && missing.length === 0 && addedBad.length === 0, `gone: ${missing.join(", ")}; new on a live page: ${addedBad.join(", ")}`);
+if (addedOk.length) ok(`A new page's own names (${addedOk.join(", ")}, in ${newFiles.join(", ")}) are new: no live page keeps anything under them`,
+   addedOk.every(x => ![...namesOld].some(o => o === x || o.startsWith(x) || x.startsWith(o + "_"))), addedOk.join(", "));
 
 // ---- 5. versions ----
 const verOf = (s) => (s.match(/(?:PAGE_VERSION|OFFICE_VERSION|TV_VERSION|SF_COMMON_VERSION) = "([^"]+)"|const VERSION = "([^"]+)"/) || []).slice(1).find(Boolean) || null;

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#181D2E">
+<title>Metal · Production</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --midnight:#181D2E; --orange:#ED5E0F; --bright:#F0A721; --teal:#00B4B2;
+    --teal-ink:#00807E; --teal-bg:#DDF2F1; --sawdust:#FFF4D5; --gray:#C2BAA0;
+    --paper:#EFEDE6; --line:#E4DFCF; --ink2:#6B7082; --warn:#8A4B00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--paper); color:var(--midnight);
+    font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:17px; line-height:1.45}
+  button,input,select{font:inherit; color:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--bright); outline-offset:2px}
+  [hidden]{display:none!important}
+  header{background:var(--midnight); color:var(--sawdust); padding:0 16px; position:sticky; top:0; z-index:10}
+  .hrow{display:flex; align-items:center; gap:14px; min-height:52px; flex-wrap:wrap}
+  .brand{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.14em; color:var(--orange); white-space:nowrap}
+  header h1{margin:0; font-size:19px; font-weight:600}
+  .me{margin-left:auto; color:var(--gray); font-size:15px; white-space:nowrap}
+  .me a,.me button{color:var(--sawdust); background:none; border:none; padding:0; text-decoration:underline; font-weight:500}
+  nav.tabs{display:flex; gap:2px; overflow-x:auto; scrollbar-width:none}
+  nav.tabs button{background:none; border:none; color:#9AA0B4; padding:0 12px; min-height:48px; font-weight:600; white-space:nowrap;
+                  border-bottom:4px solid transparent; border-radius:0}
+  nav.tabs button[aria-current="true"]{color:var(--sawdust); border-bottom-color:var(--orange)}
+  main{max-width:1060px; margin:0 auto; padding:16px 14px 90px}
+  h2{font-size:25px; margin:4px 2px 2px}
+  h3{font-size:19px; margin:0 0 6px}
+  .sub{color:var(--ink2); margin:0 2px 14px}
+  .card{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px}
+  .btn{background:var(--midnight); color:var(--sawdust); border:none; border-radius:10px; padding:10px 18px; font-weight:700; min-height:46px}
+  .btn.ghost{background:#fff; color:var(--midnight); border:1px solid var(--gray)}
+  .btn.or{background:var(--orange); color:#fff}
+  .btn:disabled{opacity:.4; cursor:default}
+  .link{background:none; border:none; color:var(--orange); font-weight:700; padding:6px 2px}
+  .muted{color:var(--ink2)} .small{font-size:14px}
+  .banner{border-radius:10px; padding:12px 16px; margin-bottom:14px; font-weight:600; background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright)}
+  .banner.ok{background:var(--teal-bg); color:var(--teal-ink); border-left-color:var(--teal)}
+  .banner small{display:block; font-weight:500}
+  .alarm{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:20px}
+  .alarm h2{color:var(--bright)}
+  .tw{overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:12px}
+  table{border-collapse:collapse; width:100%; min-width:640px}
+  th,td{padding:9px 12px; text-align:right; border-bottom:1px solid var(--line)}
+  th{font-size:14px; color:var(--ink2); font-weight:700; background:#fff; white-space:nowrap}
+  th:first-child,td:first-child,.l{text-align:left}
+  tr.job td{background:var(--paper); font-weight:700; text-align:left}
+  tr.fin td{color:var(--teal-ink)}
+  .tag{font-size:13px; font-weight:700; border-radius:7px; padding:2px 8px; white-space:nowrap}
+  .tag.ok{background:var(--teal-bg); color:var(--teal-ink)}
+  .tag.wait{border:1.5px dashed var(--gray); color:#4A5063}
+  .tag.warn{background:var(--sawdust); color:var(--warn); box-shadow:inset 4px 0 0 var(--bright)}
+  .form{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; align-items:end}
+  .form label{display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--ink2); font-weight:600}
+  .form input{min-height:46px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; background:#fff; font-size:17px}
+  .form small{font-weight:500}
+  td input{min-height:42px; width:110px; border:1px solid var(--gray); border-radius:8px; padding:4px 10px; text-align:right}
+  details.run{background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:10px}
+  details.run summary{padding:12px 16px; cursor:pointer; display:flex; gap:12px; align-items:baseline; flex-wrap:wrap}
+  details.run summary b{font-size:18px}
+  details.run .in{padding:0 16px 12px}
+  details.run li{margin:4px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow"><div class="brand">PURPOSEFUL</div><h1>Metal</h1><div class="me" id="me"></div></div>
+  <nav class="tabs" id="tabs" hidden></nav>
+</header>
+<div id="app"></div>
+
+<!-- the Supabase library, checked: the browser refuses it if even one byte differs from the published file -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+<script src="sf-common-2026-11-17.1.js"></script>
+<script>
+/* Metal (14 Dec; design: the Metal nesting tab): the office's side of the Dragon nests the Bend-Tech's Machine files page
+   writes (metal_nest.sql). Managers only. To cut: every part and its count, by tube and job. Nests: every nest written, stick
+   by stick, and the export. Setup: the nesting numbers and how long a full stick of each tube is. Nothing here plans or
+   writes a nest; that happens at the Dragon's computer, where the part files are. */
+var PAGE_VERSION = "2026-12-14.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+
+/* ---- core: no screen code in here, so it can be tested on its own ---- */
+function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
+function friendlyError(err) {
+  const m = String((err && (err.message || err.error_description || err.error)) || err || "");
+  if (isNetworkError(err)) return "Can't reach the database right now. Check the connection and reload.";
+  if (/invalid login credentials/i.test(m)) return "That email and password didn't match. Check them and try again.";
+  if (/jwt expired|refresh token/i.test(m)) return "The sign-in has expired. Sign out and back in.";
+  if (isMissing(err)) return "Nesting isn't set up in the database yet. Paste metal_nest.sql into the SQL Editor, wait a minute, then reload this page.";
+  if (/row-level security|permission denied/i.test(m)) return "This login can't do that. The Metal page is for managers.";
+  return m || "Something went wrong. Try again, and if it keeps happening, take a screenshot.";
+}
+/** One spreadsheet cell, as the office writes them: text starting with = + - @ (or a tab or return) gets a leading '
+ *  so Excel shows it as typed instead of running it (review finding R-12). Numbers are left alone. */
+function csvCell(v) {
+  let t = v === null || v === undefined ? "" : String(v);
+  if (typeof v !== "number" && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+const inches = (x) => (x === null || x === undefined || x === "" ? "" : `${Math.round(Number(x) * 1000) / 1000}"`);
+const feetOf = (x) => (Number(x) % 12 === 0 ? `${Number(x) / 12} ft` : inches(x));
+const round2 = (x) => Math.round(Number(x || 0) * 100) / 100;
+/** What a manager typed for a stick length: 240, 20', 20 ft, 24' 6. In inches, or null. */
+function parseStick(text) {
+  let t = String(text == null ? "" : text).trim().toLowerCase().replace(/"|inches|inch|in\b/g, "").trim(); if (!t) return null;
+  const fm = /^(\d+(?:\.\d+)?)\s*(?:'|ft|feet|foot)\s*(\d+(?:\.\d+)?)?$/.exec(t);
+  if (fm) return parseFloat(fm[1]) * 12 + (fm[2] ? parseFloat(fm[2]) : 0);
+  return /^\d+(?:\.\d+)?$/.test(t) ? parseFloat(t) : null;
+}
+const EXPORT_HEAD = ["Nest", "Tube", "Written", "By", "Finished", "Marked", "Jobs", "Sticks", "Sticks cut", "Cutoffs used", "Full sticks used", "Tube used (in)",
+  "Parts planned", "Parts cut on the Dragon", "Parts by saw", "Scrap planned (in)", "Back on the rack (in)", "Full sticks, one job at a time", "Dead zone (in)", "Trim (in)", "Keep (in)"];
+/** One row per nest, for bringing back to a chat. */
+function exportRows(runs, parts) {
+  const by = new Map((parts || []).map(p => [p.id, p]));
+  return (runs || []).map(r => {
+    const st = r.sticks || [], jobs = new Set(), sp = st.flatMap(s => s.parts || []);
+    for (const x of sp) { const p = by.get(x.part_id); if (p) jobs.add(p.project_id); }
+    const cutSt = st.filter(s => s.cut_at), stock = st.filter(s => s.cls === "stock");
+    const scrap = st.filter(s => s.cls !== "stock").reduce((t, s) => t + Number(s.tail) - (s.parts || []).reduce((u, x) => u + x.saw * Number((by.get(x.part_id) || {}).length || 0), 0), 0);
+    return [r.name, r.material, String(r.made_at || "").slice(0, 16).replace("T", " "), r.made_by || "", r.done_at ? String(r.done_at).slice(0, 16).replace("T", " ") : "", r.marks ? "yes" : "no",
+      [...jobs].sort().join(" "), st.length, cutSt.length, st.filter(s => s.kind === "cutoff").length, st.filter(s => s.kind === "full").length, round2(st.reduce((t, s) => t + Number(s.entered), 0)),
+      sp.reduce((t, x) => t + x.planned + x.saw, 0), sp.reduce((t, x) => t + (x.cut || 0), 0), sp.reduce((t, x) => t + (x.sawn || 0), 0), round2(scrap), round2(stock.reduce((t, s) => t + Number(s.tail), 0)),
+      r.one_job_sticks == null ? "" : r.one_job_sticks, (r.rules || {}).dead ?? "", (r.rules || {}).trim ?? "", (r.rules || {}).keep ?? ""];
+  });
+}
+const exportCsv = (rows) => "﻿" + [EXPORT_HEAD, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+/* ---- end core ---- */
+if (typeof module !== "undefined") module.exports = { isMissing, friendlyError, csvCell, inches, feetOf, parseStick, exportRows, exportCsv, EXPORT_HEAD };
+
+/* ---- the screen ---- */
+if (typeof document !== "undefined") (function () {
+  const app = document.getElementById("app"), tabsEl = document.getElementById("tabs"), meEl = document.getElementById("me");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(sfName("sfm_" + k)); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(sfName("sfm_" + k), JSON.stringify(v)); } catch (e) {} },
+  };
+  const problem = keyProblem(SUPABASE_URL, SUPABASE_KEY);
+  if (problem) {
+    app.innerHTML = `<main><div class="alarm"><h2>${problem.secret ? "Stop — wrong key in this file" : "This page isn't set up yet"}</h2><p>${esc(problem.text)}</p></div></main>`;
+    return;
+  }
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  sfGuardDatabase(db);                          // once someone signs in, the database must be the one this address means
+  sfTestBar();                                  // on test only: TEST, not the real floor
+  sfEmbed("header .hrow");                      // inside the office app: the office's header is above
+  if (!SF_EMBEDDED) sfFeedbackSetup({ db, page: "metal", version: PAGE_VERSION, mount: "header .hrow" });
+  sfReportDevice(db, "metal", PAGE_VERSION);
+  const TABS = [["cut", "To cut"], ["nests", "Nests"], ["setup", "Setup"]];
+  const S = { me: null, tab: store.get("tab", "cut"), loaded: false, missing: false, msg: null, data: null, busy: false };
+  const when = (t) => { const d = new Date(t); return `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
+  const day = (d) => (d ? new Date(String(d).slice(0, 10) + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" }) : "");
+
+  async function load() {
+    S.missing = false;
+    try { const r = await db.rpc("metal_office", {}); if (r.error) throw r.error; S.data = r.data; }
+    catch (e) { S.missing = isMissing(e); if (!S.missing) S.msg = { ok: false, text: friendlyError(e) }; }
+    S.loaded = true;
+  }
+  async function save(fn, args, done) {
+    if (S.busy) return; S.busy = true; S.msg = null;
+    try { const r = await db.rpc(fn, args); if (r.error) throw r.error; S.msg = { ok: true, text: done }; }
+    catch (e) { S.msg = { ok: false, text: friendlyError(e) }; }
+    S.busy = false; await load(); render();
+  }
+
+  function render() {
+    if (!S.me) return;
+    meEl.innerHTML = `<a href="office.html">← Office</a> · ${esc(S.me.name)} · <button id="so">Sign out</button>`;
+    document.getElementById("so").onclick = async () => { await db.auth.signOut(); location.reload(); };
+    if (S.me.role !== "manager" && S.me.role !== "admin") {
+      tabsEl.hidden = true;
+      app.innerHTML = `<main><div class="card"><h2>For managers</h2><p class="sub">The Metal page is for the office.</p></div></main>`;
+      return;
+    }
+    if (!S.loaded) { app.innerHTML = `<main><p class="sub">Loading…</p></main>`; return; }
+    if (S.missing) { tabsEl.hidden = true; app.innerHTML = `<main><div class="banner">Nesting isn't set up in the database yet. Paste metal_nest.sql into the Supabase SQL Editor, then reload this page.</div></main>`; return; }
+    if (!TABS.some(t => t[0] === S.tab)) S.tab = "cut";
+    tabsEl.hidden = false;
+    tabsEl.innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" aria-current="${S.tab === k}">${l}</button>`).join("");
+    tabsEl.querySelectorAll("button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; store.set("tab", S.tab); S.msg = null; render(); });
+    const D = S.data || { tubes: [], parts: [], runs: [], rules: {} };
+    let h = `<main>`;
+    if (S.msg) h += `<div class="banner${S.msg.ok ? " ok" : ""}">${esc(S.msg.text)}</div>`;
+    if (!D.on) h += `<div class="banner">Nesting is switched off on this database, so the Bend-Tech's Machine files page shows no Nest tab.<small>To turn it on, paste this into the Supabase SQL Editor: select metal_nest_switch(true);</small></div>`;
+    const unset = D.tubes.filter(t => t.stick == null && t.owed > 0);
+    if (unset.length && S.tab !== "setup") h += `<div class="banner">${unset.length === 1 ? "A tube has" : unset.length + " tubes have"} no stick length yet, so only cutoffs can be nested in ${unset.length === 1 ? "it" : "them"}: ${unset.map(t => esc(t.material)).join(" · ")}. <button class="link" data-go="setup">Set it in Setup</button></div>`;
+    h += S.tab === "cut" ? cutTab(D) : S.tab === "nests" ? nestsTab(D) : setupTab(D);
+    app.innerHTML = h + `<p class="sub small" style="margin-top:20px">Metal page ${PAGE_VERSION}.</p></main>`;
+    wire(D);
+  }
+
+  function cutTab(D) {
+    const live = D.parts.filter(p => !p.job_gone);
+    let h = `<h2>To cut</h2><p class="sub">Every Dragon part the Bend-Tech's computer has read, by tube and job. The count moves when a stick is marked cut at the Dragon.${D.waiting ? ` <b>${D.waiting} part file${D.waiting === 1 ? " is" : "s are"} waiting</b> to be got on the Bend-Tech's Machine files page, and ${D.waiting === 1 ? "isn't" : "aren't"} counted yet.` : ""}</p>`;
+    if (!live.length) return h + `<div class="card"><p class="sub" style="margin:0">Nothing yet. A job's parts show here once its Dragon part files (.btdp) are on the Bend-Tech's computer and its Nest tab has been opened.</p></div>`;
+    for (const t of D.tubes) {
+      const ps = live.filter(p => p.material === t.material); if (!ps.length) continue;
+      const owed = ps.reduce((s, p) => s + p.owed, 0), jobs = [...new Set(ps.map(p => p.project_id))];
+      h += `<h3 style="margin-top:22px">${esc(t.material)} <span class="muted small">· ${t.stick == null ? "no stick length yet" : "full stick " + feetOf(t.stick)} · ${owed} to cut</span></h3><div class="tw"><table><thead><tr><th>Part</th><th>Length</th><th>Needs</th><th>Cut on the Dragon</th><th>By hand</th><th>In a nest</th><th>To cut</th></tr></thead><tbody>`;
+      for (const j of jobs.sort((a, b) => { const x = ps.find(p => p.project_id === a), y = ps.find(p => p.project_id === b); return (x.due || "9999").localeCompare(y.due || "9999") || a.localeCompare(b); })) {
+        const jp = ps.filter(p => p.project_id === j), f = jp[0];
+        h += `<tr class="job"><td colspan="7">${esc(j)}${f.job ? " · " + esc(f.job) : ""}${f.due ? ` · due ${esc(day(f.due))}` : ""}${f.in_production ? "" : ` <span class="tag wait">not in production yet</span>`}${f.left_out ? ` <span class="tag warn">left out at the Dragon</span>` : ""}</td></tr>`;
+        for (const p of jp) h += `<tr class="${p.owed === 0 && !p.in_nest ? "fin" : ""}"><td>${esc(p.item_id)} · <b>${esc(p.part)}</b>${p.plain ? ` <span class="tag wait">plain</span>` : ""}${p.edited ? ` <span class="tag warn">changed on the Dragon's computer</span>` : ""}${p.stale ? ` <span class="tag warn">newer revision waiting</span>` : ""}${p.ask ? ` <span class="tag warn">asking at the Dragon</span>` : ""}<br><span class="muted small">${esc(p.file_name)}</span></td>
+          <td>${inches(p.length)}</td><td>${p.qty}</td><td>${p.cut_dragon}</td><td>${p.cut_hand}</td><td>${p.in_nest}</td><td><b>${p.owed}</b>${p.balance < 0 ? ` <span class="tag warn">${-p.balance} over</span>` : p.owed === 0 && !p.in_nest ? ` <span class="tag ok">done</span>` : ""}</td></tr>`;
+      }
+      h += `</tbody></table></div>`;
+    }
+    return h;
+  }
+  function nestsTab(D) {
+    const by = new Map(D.parts.map(p => [p.id, p]));
+    let h = `<h2>Nests</h2><p class="sub">Every nest written at the Dragon, newest first. <button class="btn ghost" id="exp" ${D.runs.length ? "" : "disabled"}>Export for Claude</button> <span class="small muted">One row per nest: tube used, parts, scrap, what one job at a time would have taken.</span></p>`;
+    if (!D.runs.length) return h + `<div class="card"><p class="sub" style="margin:0">No nest has been written yet.</p></div>`;
+    for (const r of D.runs) {
+      const cut = r.sticks.filter(s => s.cut_at).length;
+      h += `<details class="run"><summary><b>${esc(r.name)}</b><span class="muted">${esc(r.material)} · ${esc(when(r.made_at))}</span><span class="tag ${r.status === "open" ? "wait" : cut === r.sticks.length ? "ok" : "warn"}">${r.status === "open" ? "open: " : ""}${cut} of ${r.sticks.length} stick${r.sticks.length === 1 ? "" : "s"} cut</span></summary><div class="in">
+        <p class="small muted">${r.marks ? "Parts marked" : "Parts not marked"} · ${(r.files || []).length ? (r.files || []).map(f => esc(f.name)).join(", ") : "the file wasn't saved"}${r.one_job_sticks != null ? ` · one job at a time: ${r.one_job_sticks} full sticks` : ""}</p><ul>`;
+      for (const s of r.sticks) h += `<li><b>Stick ${s.no}</b> (${s.kind === "cutoff" ? inches(s.entered) + " cutoff" : "full " + feetOf(s.entered)}): ${(s.parts || []).map(x => { const p = by.get(x.part_id); return `${x.planned}${x.saw ? " + " + x.saw + " by saw" : ""} × ${p ? esc(p.part) + " (" + esc(p.project_id) + ")" : "a part"}`; }).join(", ")}
+        · left ${inches(Math.floor(Number(s.tail) * 8) / 8)} (${s.cls === "stock" ? "back on the rack" : s.cls === "hand" ? "for the saw" : "scrap"}) · ${s.cut_at ? `cut ${esc(when(s.cut_at))}${(s.parts || []).some(x => x.cut !== x.planned || x.sawn !== x.saw) ? ": " + (s.parts || []).map(x => `${x.cut} of ${x.planned}${x.saw ? ", " + x.sawn + " of " + x.saw + " by saw" : ""}`).join("; ") + " came off" : ""}` : s.released_at ? "not cut: its parts went back to cut" : "not cut yet"}</li>`;
+      h += `</ul></div></details>`;
+    }
+    return h;
+  }
+  function setupTab(D) {
+    const R = D.rules || {};
+    let h = `<h2>Setup</h2><p class="sub">What every nest goes by. Changing a number changes the next nest planned, not one already written.</p>
+      <div class="card"><h3>How long a full stick is</h3><p class="sub">One row per tube, named exactly as the Dragon Library has it. A row appears by itself when a part in that tube is first read at the Dragon. Until a tube has a length, only cutoffs can be nested in it.</p>
+      <div class="tw"><table><thead><tr><th>Tube</th><th>Parts</th><th>To cut</th><th>Full stick</th><th></th></tr></thead><tbody>`;
+    for (const t of D.tubes) h += `<tr><td><b>${esc(t.material)}</b>${t.set_by ? `<br><span class="muted small">set by ${esc(t.set_by)} ${esc(day(t.set_at))}</span>` : ""}</td><td>${t.parts}</td><td>${t.owed}</td>
+      <td><input type="text" inputmode="decimal" value="${t.stick == null ? "" : esc(feetOf(t.stick))}" placeholder="20 ft" data-tube="${esc(t.material)}" aria-label="Full stick of ${esc(t.material)}"></td><td><button class="btn ghost" data-savetube="${esc(t.material)}">Save</button></td></tr>`;
+    if (!D.tubes.length) h += `<tr><td colspan="5" class="l muted">No tube yet. The first appears when the Bend-Tech's Nest tab reads a part file.</td></tr>`;
+    h += `</tbody></table></div><p class="small muted">Type feet or inches: 20 ft, 24', 240.</p></div>
+      <div class="card"><h3>The numbers</h3><form id="rules"><div class="form">
+        <label>Dead zone at the chuck (inches)<input name="dead" type="number" step="0.001" min="10.035" max="30" value="${esc(R.dead)}"><small>The machine's is 10.035"; the extra is for safety. Nothing is cut in it.</small></label>
+        <label>Taken off every length entered (inches)<input name="trim" type="number" step="0.125" min="0" max="6" value="${esc(R.trim)}"><small>For damaged ends and short sticks. Full sticks and cutoffs alike.</small></label>
+        <label>Shortest piece worth keeping (inches)<input name="keep" type="number" step="0.5" min="6" max="120" value="${esc(R.keep)}"><small>A leftover under this is scrap.</small></label>
+        <label>The saw's kerf (inches)<input name="kerf" type="number" step="0.0625" min="0" max="1" value="${esc(R.kerf)}"><small>Lost after each piece sawn by hand from a leftover.</small></label>
+        <label>Largest nest file (MB)<input name="maxMb" type="number" step="1" min="1" max="40" value="${esc(R.maxMb)}"><small>A bigger nest is split into several files by stick.</small></label>
+      </div><p style="margin:14px 0 0"><button class="btn or" type="submit">Save the numbers</button> <span class="small muted">${R.set_by ? "Last set by " + esc(R.set_by) + (R.set_at ? " " + esc(day(R.set_at)) : "") + "." : ""} Fixed by Dragon: 0.155" trimmed off the front of every stick, 0.5" between parts.</span></p></form></div>`;
+    return h;
+  }
+  function wire(D) {
+    app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { S.tab = b.dataset.go; store.set("tab", S.tab); render(); });
+    app.querySelectorAll("[data-savetube]").forEach(b => b.onclick = () => {
+      const inp = [...app.querySelectorAll("[data-tube]")].find(i => i.dataset.tube === b.dataset.savetube), t = inp.value.trim(), v = parseStick(t);
+      if (t && v == null) { S.msg = { ok: false, text: "Type the stick's length in feet or inches: 20 ft, 24', 240." }; render(); return; }
+      save("metal_tube_save", { p_material: b.dataset.savetube, p_stick_length_in: t ? v : null }, t ? `A full stick of ${b.dataset.savetube} is ${feetOf(v)}.` : `${b.dataset.savetube} has no stick length now: cutoffs only.`);
+    });
+    const f = document.getElementById("rules");
+    if (f) f.onsubmit = (e) => { e.preventDefault(); const p = {}; for (const k of ["dead", "trim", "keep", "kerf", "maxMb"]) { const v = f.elements[k].value.trim(); if (v !== "") p[k] = Number(v); }
+      save("metal_settings_save", { p }, "The numbers are saved. The next nest planned goes by them."); };
+    const ex = document.getElementById("exp");
+    if (ex) ex.onclick = () => { const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([exportCsv(exportRows(D.runs, D.parts))], { type: "text/csv" }));
+      a.download = `${SF_SITE === "test" ? "TEST " : ""}Dragon nests ${String(D.today || "").slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove(); };
+  }
+
+  // ---------- start ----------
+  async function start(user) {
+    const { data } = await db.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    S.me = { id: user.id, email: user.email, name: (data && data.full_name) || user.email, role: data && data.role };
+    render();
+    if (S.me.role === "manager" || S.me.role === "admin") { await load(); render(); }
+  }
+  (async () => {
+    const { data } = await db.auth.getSession();
+    if (data && data.session) return start(data.session.user);
+    app.innerHTML = `<main><div class="card" style="max-width:460px;margin:30px auto"><h2>Sign in</h2><p class="sub">Use a manager's login.</p>
+      <form id="f"><div class="form" style="grid-template-columns:1fr"><label>Email<input id="e" type="email" autocomplete="username" required></label>
+        <label>Password<input id="p" type="password" autocomplete="current-password" required></label><button class="btn or" type="submit">Sign in</button></div></form>
+      <div id="err" class="banner" style="margin-top:14px" hidden></div></div></main>`;
+    document.getElementById("f").onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await db.auth.signInWithPassword({ email: document.getElementById("e").value.trim(), password: document.getElementById("p").value });
+      if (r.error) { const el = document.getElementById("err"); el.hidden = false; el.textContent = friendlyError(r.error); return; }
+      start(r.data.user);
+    };
+  })();
+})();
+</script>
+</body>
+</html>

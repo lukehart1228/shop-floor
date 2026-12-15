@@ -159,7 +159,7 @@ h1 .jn{font-size:20px; font-weight:600; margin-left:10px}
 <script src="sf-common-2026-11-17.1.js"></script>
 <script>
 /* Connection settings, the key check, the device report and the Feedback button are in sf-common-2026-11-17.1.js. */
-var PAGE_VERSION = "2026-11-17.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-14.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 (function () {
   const app = document.getElementById("app");
   const right = document.getElementById("right");
@@ -276,6 +276,8 @@ var PAGE_VERSION = "2026-11-17.1";          // this page's version: bump it with
   }
 
   // ---------- the screens ----------
+  /** QC (qc_floor.sql, 13 Dec): pieces passed QC at Assembly / QC, while QC is switched on; nothing otherwise */
+  function qcFact(q) { return `QC ${q.passed} of ${q.of}${q.back ? ` · ${q.back} sent back` : ""}`; }
   const S = { me: null, q: "", jobs: [], busy: false, msg: null, at: null, open: null, seq: 0,
                view: "search", cur: null, item: 0, big: false, img: {}, imgErr: {}, imgBusy: {}, designs: [], d3: null };
   const testTag = (j) => j.test ? `<span class="ttag">TEST</span>` : "";
@@ -348,12 +350,13 @@ var PAGE_VERSION = "2026-11-17.1";          // this page's version: bump it with
       <div class="say"><p>${esc(summary(j, L))}</p><small>Updated ${S.at ? esc(clock(S.at)) : ""}</small></div>
       <div class="facts"><div class="fact"><small>Phase</small><b>${esc(j.phase || "—")}</b></div>
         <div class="fact"><small>Delivery</small><b>${esc(delivery)}</b></div>
-        <div class="fact"><small>Trip</small><b>${esc(tripFact(j))}</b></div></div>
+        <div class="fact"><small>Trip</small><b>${esc(tripFact(j))}</b></div>${j.qc ? `
+        <div class="fact"><small>QC at Assembly / QC</small><b>${esc(qcFact(j.qc))}</b></div>` : ""}</div>
       ${L.length ? `<h2 class="lbl">Departments<span class="c">${L.length}</span></h2>${rows}` : ""}${items}</section>`;
   }
 
   // ---------- one item (one work order sheet): 4 Nov ----------
-  const SHORT = { full_custom: "FC", milling: "Mill", cnc: "CNC", sanding: "Sand", finishing: "Fin", metal_paint: "Paint", metal: "Metal", assembly_qc: "QC" };
+  const SHORT = { full_custom: "FC", milling: "Mill", cnc: "CNC", sanding: "Sand", finishing: "Fin", metal_paint: "Paint", metal_cut: "Cut", metal: "Metal", assembly_qc: "QC" };
   const WOOD = ["milling", "cnc", "sanding", "finishing"];
   const itemDepts = (j, s) => (j.departments || []).filter(D => (s.p || {})[D.key])
     .map(D => ({ key: D.key, name: D.name, finish_by: D.finish_by, done: s.p[D.key].done, total: s.p[D.key].of }));
@@ -464,7 +467,9 @@ var PAGE_VERSION = "2026-11-17.1";          // this page's version: bump it with
       <h1>${testTag(j)}Sheet ${s.n}${s.code ? " · " + esc(s.code) : ""}<span class="jn">${pieces(s.qty)}</span></h1>
       <div class="say"><p>${esc(itemSentence(j, s))}</p><small>${esc(j.proj || "")} · ${esc(j.name)} · Updated ${S.at ? esc(clock(S.at)) : ""}</small></div>
       <div class="facts"><div class="fact"><small>Job delivery</small><b>${esc(delivery)}</b></div>
-        <div class="fact"><small>This item's trip</small><b>${esc(itemTripFact(j, s))}</b></div></div>
+        <div class="fact"><small>This item's trip</small><b>${esc(itemTripFact(j, s))}</b></div>${(() => { const q = j.qc && (j.qc.sheets || []).find(x => x.n === s.n);
+          return q ? `
+        <div class="fact"><small>QC at Assembly / QC</small><b>${esc(qcFact(q))}</b></div>` : ""; })()}</div>
       <div class="page${S.big ? " big" : ""}">${pic}<div class="cap"><span>The work order page, as uploaded.${s.page ? ` Tap it to make it ${S.big ? "smaller" : "bigger"}.` : ""}</span>
         ${design ? `<button type="button" class="btn" data-d3="${esc(design.id)}">Open the 3D design</button>` : ""}</div></div>
       ${L.length ? `<h2 class="lbl">Departments<span class="c">${L.length}</span></h2>${rows}` : ""}${arrowLine(s)}

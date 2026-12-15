@@ -38,7 +38,7 @@ cp $NEXT/*.html $NEXT/*.js $NEXT/*.css $NEXT/*.png $NEXT/manifest.webmanifest /t
 # 11 Nov: pages taken off GitHub. Listed in OUT/testing/RETIRED_PAGES (one name a line) while the release is being built, so the
 # run sees the repo as it will be; once they're gone from the repo the list does nothing.
 for f in $(cat $OUT/testing/RETIRED_PAGES $REPO/testing/RETIRED_PAGES 2>/dev/null); do rm -f /tmp/allpages/$f; done
-for f in $OUT/testing/tests/*.js $OUT/testing/tests/*.sh $OUT/testing/tests/*.py; do [ -f "$f" ] && cp "$f" $T/ && cp "$f" $B/ 2>/dev/null; done
+for f in $OUT/testing/tests/*.js $OUT/testing/tests/*.sh $OUT/testing/tests/*.py $OUT/testing/tests/*.json; do [ -f "$f" ] && cp "$f" $T/ && cp "$f" $B/ 2>/dev/null; done
 for f in $OUT/testing/helpers/*; do [ -f "$f" ] && cp "$f" $B/; done
 [ -f $OUT/testing/helpers/pgsupa.js ] && cp $OUT/testing/helpers/pgsupa.js $T/
 chmod +x $B/*.sh 2>/dev/null
@@ -87,6 +87,11 @@ run test_direct_counts_off none  F=$NEWSQL/direct_counts_off.sql -- bash $B/test
 run test_checks_clean      none  SQL=$NEWSQL -- bash $B/test_checks_clean.sh
 run test_profile_first     none  F=$NEWSQL/profile_first.sql SQL=$NEWSQL -- bash $B/test_profile_first.sh   # 18 Nov (R-30): a login with no profile reads nothing; everyone with one reads what they did
 run test_testing_page      seed  OUT=$P -- node test_testing_page.js   # 19 Nov: What's new and notes (testing.html, test_notes.sql, the TEST bar link)
+run test_lumber_db         none  F=$NEWSQL/lumber.sql SQL=$NEWSQL -- bash $B/test_lumber_db.sh   # 12 Dec: lumber pulls build 1, the database through the login path
+run test_extra_tops_db     none  F=$NEWSQL/lumber.sql SQL=$NEWSQL -- bash $B/test_extra_tops_db.sh   # 13 Dec: build 3, extra tops through the login path; check_lumber() lines 17 to 21 broken 12 ways
+run test_qc_floor_db       none  F=$NEWSQL/qc_floor.sql SQL=$NEWSQL -- bash $B/test_qc_floor_db.sh   # 13 Dec: the QC floor screen's database through the login path; the old database; check_qc_floor()'s 13 lines broken 22 ways
+run test_metal_nest_db     none  F=$NEWSQL/metal_nest.sql SQL=$NEWSQL -- bash $B/test_metal_nest_db.sh   # 14 Dec: Dragon nests, the database through the login path; the old database; check_metal_nest()'s 11 lines broken 20 ways
+run test_metal_cut_db      none  F=$NEWSQL/metal_cut.sql SQL=$NEWSQL -- bash $B/test_metal_cut_db.sh   # 14 Dec: Metal-Cut, the database through the login path: go-live, counting, the Dragon's side; the old database; check_metal_cut()'s 13 lines each broken
 fi
 
 # 4. pages, no browser engine (two sections)
@@ -97,12 +102,15 @@ run test_style_same        none  OUT=$P -- node test_style_same.js
 run test_job_status_same   none  OUT=$P -- node test_job_status_same.js   # 11 Nov: office.html's copy of status.html's sentence logic is word for word
 run test_arrow_po_same     none  OUT=$P -- node test_arrow_po_same.js   # 11 Nov: purchasing.html's copy of the Arrow PO PDF and supply-list helpers equal office.html's
 run test_builder_catch     none  OUT=$P -- node test_builder_catch.js   # 2 Nov: real supabase-js requests have no .catch
+run test_lumber_planner    none  OUT=$P -- node test_lumber_planner.js   # 12 Dec: sf-lumber.js, the cut-list planner (nine cases, the benchmark against the best possible cut)
+run test_extra_fit         seed  OUT=$P -- node test_extra_fit.js   # 13 Dec: build 3, the extra-top fit rule: sf-lumber.js and lumber_extra_fit() give the same count
+run test_nest_port         none  OUT=$P -- node test_nest_port.js   # 14 Dec: sf-nest.js against the processor's reference and the files Dragon saved (byte for byte), and the planner
 want test_lab_reference && row test_lab_reference skipped "retired 11 Nov: lab.html left GitHub"
 run test_app_name          none  OUT=$P -- node test_app_name.js   # 4 Nov: the app is called Production
 run test_site_block        none  OUT=$P LIVEREPO=$REPO -- node test_site_block.js   # 17 Nov: the site block, every saved name through sfName(), live's names unchanged
 # 4 Nov: test_same sets the top bar and tab strip aside and skips Arrow: Arrow left Metal's, Assembly's and Delivery's tabs for its own department
 if ! cmp -s $P/index.html $REPO/index.html; then run test_same seed NEWPAGE=$P/index.html HEADER=ignore NAV=ignore SKIP_TABS=arrow -- node test_same.js; else want test_same && row test_same skipped "the tablet page is live's"; fi
-run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
+run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore METALCUT=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 14 Dec: Metal-Cut in the office's department lists; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
 run test_feedback          seed  OUT=$P -- node test_feedback.js
 run test_feedback_close    seed  OUT=$P -- node test_feedback_close.js
 run test_trip_types        seed  OUT=$P -- node test_trip_types.js
@@ -135,6 +143,11 @@ run test_site_split_chromium seed OUT=$P LIVEREPO=$REPO $PW -- node test_site_sp
 run test_drawing_pictures  seed  PAGE=$PAGE $PW -- node test_drawing_pictures.js
 run test_inv_export       seed  OUT=$P $PW -- node test_inv_export.js   # 4 Nov: Export counts on the Inventory page
 run test_inv_taper        seed  OUT=$P $PW -- node test_inv_taper.js    # 9 Dec: a tapered top counts as its wide end; a size Setup can't fix says the work order
+run test_lumber_page      seed  OUT=$P $PW -- node test_lumber_page.js   # 12 Dec: the lumber page (lumber.html), as the Lumber login, a manager and a supervisor
+run test_extra_tops_page  seed  OUT=$P $PW -- node test_extra_tops_page.js   # 13 Dec: build 3, extra tops: the managers' tab (log, count, record) and Use first on the lumber page
+run test_lumber_login     seed  OUT=$P $PW -- node test_lumber_login.js  # 12 Dec: index.html sends the Lumber login to lumber.html, and doesn't loop with no signal
+run test_lumber_tab       seed  OUT=$P $PW -- bash -c "node test_lumber_tab.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_lumber_tab.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; LIVEPAGE=$REPO/index.html node test_lumber_tab.js"   # 14 Dec: the Lumber tab: set_lumber_tab(), Lumber first on the tablet app with the lumber page inside it; then the new page on the old database, and the page from before on the new one
+run test_lumber_office    seed  OUT=$P $PW -- bash -c "node test_lumber_office.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_lumber_office.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; OLDPAGES=1 OUT=$REPO node test_lumber_office.js"   # 13 Dec: part D, the office side (Inventory, the drop page's tops, Purchasing's estimate, ☰ Lumber and Operations' flags), switches on and off; then the new pages on the old database, and today's pages on the new one
 fi
 if in_group browser2; then
 run test_pdf_chromium      seed  $PW -- node test_pdf_chromium.js
@@ -156,6 +169,10 @@ fi
 # 1 Nov: the 3D design viewer, on its own: real STEP files through the real engine take a few minutes
 if in_group browser3; then
 run test_design_viewer_chromium seed OUT=$P $PW -- node test_design_viewer_chromium.js
+run test_qc_floor_page    seed  OUT=$P $PW -- bash -c "node test_qc_floor_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_qc_floor_page.js"   # 13 Dec: the QC floor screen (tablet, signature, no signal), the office's QC record and its filing, Job status, the TV; then the new pages on the old database
+run test_qc_drop          seed  OUT=$P $PW -- node test_qc_drop.js   # 13 Dec: the drop page saves each sheet's QC sections from the upload file
+run test_metal_nest_page  seed  OUT=$P $PW -- bash -c "node test_metal_nest_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_metal_nest_page.js"   # 14 Dec: the Nest tab on the Bend-Tech's page with real part files and a real folder, the office's Metal page; then the new page on the old database
+run test_metal_cut_page   seed  OUT=$P $PW -- bash -c "node test_metal_cut_page.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; LIVEPAGE=$NEXT/index.html node test_metal_cut_page.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; LIVEPAGE=$REPO/index.html node test_metal_cut_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_metal_cut_page.js"   # 14 Dec: Metal-Cut on the tablet app: its tabs, the Dragon's counts, Files and Nest inside the app, Metal waiting on it, the manager's menu, switched off; then test's and live's pages on the new database, and the new page on the old one
 fi
 
 if in_group table; then

@@ -1,0 +1,975 @@
+﻿Bend-Tech Dragon Part: DocType:BTF
+Interface: Designer
+Version: 1.17.21.0
+Comma Format: False
+PartSettings; [48]
+ Name: T06 End Tabs 2x2.step Part 1
+ Date: 12/7/2026
+ Description: 
+ Revision: 
+ Notes: 
+ LastModified: 12/7/2026
+ DieName: 
+ MaterialName: 2.000" x 2.000" - 0.080" Square
+ MaterialWidth: {:;::::::::::::::03}
+ MaterialHeight: {:;::::::::::::::03}
+ MaterialHeight2: {3}
+ MaterialCorner: {;;::::::::::::15202}
+ MaterialWallThick: {42111111111111119102}
+ MaterialType: 1
+ Units: 0
+ InitialAngle: {3}
+ CutOffStart: {3}
+ CutOffEnd: {3}
+ SimBender: Rotary Draw - Clockwise
+ SimQuality: {8}
+ SimTravelPer: {5}
+ SimBendPer: {8}
+ SimRotationPer: {8}
+ SimSpeed: {74}
+ DisplayPoints: True
+ DisplayLines: True
+ DisplayArcs: True
+ DisplayHoles: True
+ DisplayText: True
+ DisplayDims: True
+ DisplayCutting: True
+ DisplayMarking: True
+ DisplayEtching: True
+ DisplayJaws: True
+ DisplayTangents: True
+ DisplayApexes: False
+ HideActions: False
+ PartID: T06 End Tabs 2x2.step Part 1
+ PIDFont: __Arial
+ PIDOffsetX: {712}
+ PIDOffsetY: {3}
+ PIDAngle: {3}
+ PIDSize: {7402}
+ PIDForce: False
+ PIDOffsetYAsRotation: False
+ PIDProcess: 0
+ ModelLength: {:31589811116352/43}
+ TotalLength: {:31589811116352/43}
+Machine: 211521 Reg
+Model; [1,0]
+ Line 0; 
+  Start; 
+   X: {;2.F295862158981184:/5/}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {;2184:411116352/43}
+   Y: {3}
+   Z: {3}
+  Direction; 
+   X: {;2.F295862158981184:/5/}
+   Y: {:6862158981184:4102}
+   Z: {3}
+  Length: {:31589811116352/43}
+Quantity: {4}
+UserOrdered: False
+Start Profile; [13]
+ Type: Skin
+ Direction; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ SkinPoint; 
+  X: {3}
+  Y: {421111111111:86809}
+  Z: {3}
+ SkinPoint; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+End Profile; [45]
+ Type: Skin
+ Direction; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ SkinPoint; 
+  X: {54}
+  Y: {421111111111:86809}
+  Z: {3}
+ SkinPoint; 
+  X: {54}
+  Y: {:;::::::::::392408}
+  Z: {3}
+ SkinPoint; 
+  X: {7452/43}
+  Y: {:;::::::::::392408}
+  Z: {3}
+ SkinPoint; 
+  X: {7452/43}
+  Y: {:;::::::::::392407}
+  Z: {3}
+ SkinPoint; 
+  X: {54}
+  Y: {:;::::::::::392407}
+  Z: {3}
+ SkinPoint; 
+  X: {54}
+  Y: {6;4504}
+  Z: {3}
+ SkinPoint; 
+  X: {7452/43}
+  Y: {6;4504}
+  Z: {3}
+ SkinPoint; 
+  X: {7452/43}
+  Y: {7;4503}
+  Z: {3}
+ SkinPoint; 
+  X: {54}
+  Y: {7;4503}
+  Z: {3}
+ SkinPoint; 
+  X: {54}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {872984848654334:58}
+ Point; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {;92984848654334:58}
+ Point; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {4}
+ Point; 
+  X: {:31589811116352/43}
+  Y: {3}
+  Z: {3}
+CAD Point; [5]
+ ID: {2:2984848654334:58}
+ Point; 
+  X: {3}
+  Y: {6291981393395:4:03}
+  Z: {3}
+CAD Point; [5]
+ ID: {4}
+ Point; 
+  X: {:31589811116352/43}
+  Y: {6291981393395:4:03}
+  Z: {3}
+CAD Point; [5]
+ ID: {3:2984848654334:58}
+ Point; 
+  X: {3}
+  Y: {:27276257657:98905}
+  Z: {3}
+CAD Point; [5]
+ ID: {4}
+ Point; 
+  X: {:31589811116352/43}
+  Y: {:27276257657:98905}
+  Z: {3}
+CAD Point; [5]
+ ID: {4:2984848654334:58}
+ Point; 
+  X: {3}
+  Y: {835354375975592907}
+  Z: {3}
+CAD Point; [5]
+ ID: {4}
+ Point; 
+  X: {:31589811116352/43}
+  Y: {835354375975592907}
+  Z: {3}
+CAD Point; [5]
+ ID: {5:2984848654334:58}
+ Point; 
+  X: {3}
+  Y: {7334324932:3:86809}
+  Z: {3}
+CAD Point; [5]
+ ID: {6:2984848654334:58}
+ Point; 
+  X: {:31589811116352/43}
+  Y: {7334324932:3:86809}
+  Z: {3}
+CAD Point; [5]
+ ID: {7:2984848654334:58}
+ Point; 
+  X: {:31589811116352/43}
+  Y: {3}
+  Z: {3}
+CAD Feature; [21]
+ ID: {;72984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {3}
+  Y: {421111111111:86809}
+  Z: {3}
+ End; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {292984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {54}
+  Y: {421111111111:86809}
+  Z: {3}
+ End; 
+  X: {54}
+  Y: {:;::::::::::392408}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {392984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {54}
+  Y: {:;::::::::::392408}
+  Z: {3}
+ End; 
+  X: {7452/43}
+  Y: {:;::::::::::392408}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {492984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {7452/43}
+  Y: {:;::::::::::392408}
+  Z: {3}
+ End; 
+  X: {7452/43}
+  Y: {:;::::::::::392407}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {592984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {7452/43}
+  Y: {:;::::::::::392407}
+  Z: {3}
+ End; 
+  X: {54}
+  Y: {:;::::::::::392407}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {692984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {54}
+  Y: {:;::::::::::392407}
+  Z: {3}
+ End; 
+  X: {54}
+  Y: {6;4504}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {792984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {54}
+  Y: {6;4504}
+  Z: {3}
+ End; 
+  X: {7452/43}
+  Y: {6;4504}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {892984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {7452/43}
+  Y: {6;4504}
+  Z: {3}
+ End; 
+  X: {7452/43}
+  Y: {7;4503}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {992984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {7452/43}
+  Y: {7;4503}
+  Z: {3}
+ End; 
+  X: {54}
+  Y: {7;4503}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+CAD Feature; [21]
+ ID: {:92984848654334:58}
+ Type: 1
+ Center; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Start; 
+  X: {54}
+  Y: {7;4503}
+  Z: {3}
+ End; 
+  X: {54}
+  Y: {3}
+  Z: {3}
+ Perp; 
+  X: {3}
+  Y: {3}
+  Z: {3}
+ Radius: {3}
+ Sweep: {3}
+ Hidden: True
+UserAction; [107]
+ ID: {:72984848654334:58}
+ GroupID: {3}
+ Description: Cut Start
+ ActionType: 1
+ ProcessType: 1
+ Kerf: {:;::::::::::::::6102}
+ Feedrate: {39}
+ CutOverlap: {3}
+ CutTravelDirectionRight: True
+ NRCCenter: {3}
+ DisablePMR: False
+ LeadIn; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {;;::::::::::::::302}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {772/2/}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {;;::::::::::::::31/2/}
+   Y: {3}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ LeadOut; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {3}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;::::::::::::::31/2/}
+   Y: {421111111111:86809}
+   Z: {3}
+  End; 
+   X: {772/2/}
+   Y: {421111111111:86809}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ PathItem; [20]
+  ID: {9;3469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;::::::::::::::31/2/}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {;;::::::::::::::31/2/}
+   Y: {421111111111:86809}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {972984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  End; 
+   X: {3}
+   Y: {421111111111:86809}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+UserAction; [443]
+ ID: {;82984848654334:58}
+ GroupID: {3}
+ Description: Cut End
+ ActionType: 2
+ ProcessType: 1
+ Kerf: {:;::::::::::::::6102}
+ Feedrate: {39}
+ CutOverlap: {3}
+ CutTravelDirectionRight: True
+ NRCCenter: {3}
+ DisablePMR: False
+ LeadIn; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {;;::::::::::::::302}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;::::::::::562/43}
+   Y: {421111111111:86809}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/43}
+   Y: {421111111111:86809}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ LeadOut; [26]
+  Type: 4
+  Angle: {3}
+  Dwell: {3}
+  Length: {74202}
+  Radius: {3}
+  Before; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/43}
+   Y: {3}
+   Z: {83.F915732866739173803}
+  End; 
+   X: {;;::::::::::562/43}
+   Y: {3}
+   Z: {83.F915732866739173803}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Edge: 0
+ PathItem; [20]
+  ID: {8;3469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/43}
+   Y: {421111111111:86809}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/43}
+   Y: {321111111111495408}
+   Z: {83.F343195472261373803}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {9;3469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/43}
+   Y: {321111111111495408}
+   Z: {3}
+  End; 
+   X: {;;:::::::::5382/43}
+   Y: {321111111111495408}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {:;3469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::5382/43}
+   Y: {321111111111495408}
+   Z: {3}
+  End; 
+   X: {;;:::::::::5382/43}
+   Y: {8;::::::::::399307}
+   Z: {83.F71382616483919:303}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {;;3469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::5382/43}
+   Y: {8;::::::::::399307}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/43}
+   Y: {8;::::::::::399307}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {224469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/43}
+   Y: {8;::::::::::399307}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/43}
+   Y: {:;::::::::::4:7504}
+   Z: {83.F2::9:9816935136505}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {324469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/43}
+   Y: {:;::::::::::4:7504}
+   Z: {3}
+  End; 
+   X: {;;:::::::::5382/43}
+   Y: {:;::::::::::4:7504}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {424469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::5382/43}
+   Y: {:;::::::::::4:7504}
+   Z: {3}
+  End; 
+   X: {;;:::::::::5382/43}
+   Y: {7;1503}
+   Z: {83.F584472558317:8:303}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {524469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::5382/43}
+   Y: {7;1503}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/43}
+   Y: {7;1503}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ PathItem; [20]
+  ID: {624469848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {;;:::::::::::31/43}
+   Y: {7;1503}
+   Z: {3}
+  End; 
+   X: {;;:::::::::::31/43}
+   Y: {3}
+   Z: {83.F915732866739173803}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {282984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {54}
+   Y: {421111111111:86809}
+   Z: {3}
+  End; 
+   X: {54}
+   Y: {:;::::::::::392408}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {382984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {54}
+   Y: {:;::::::::::392408}
+   Z: {3}
+  End; 
+   X: {7452/43}
+   Y: {:;::::::::::392408}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {482984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {7452/43}
+   Y: {:;::::::::::392408}
+   Z: {3}
+  End; 
+   X: {7452/43}
+   Y: {:;::::::::::392407}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {582984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {7452/43}
+   Y: {:;::::::::::392407}
+   Z: {3}
+  End; 
+   X: {54}
+   Y: {:;::::::::::392407}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {682984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {54}
+   Y: {:;::::::::::392407}
+   Z: {3}
+  End; 
+   X: {54}
+   Y: {6;4504}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {782984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {54}
+   Y: {6;4504}
+   Z: {3}
+  End; 
+   X: {7452/43}
+   Y: {6;4504}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {882984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {7452/43}
+   Y: {6;4504}
+   Z: {3}
+  End; 
+   X: {7452/43}
+   Y: {7;4503}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {982984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {7452/43}
+   Y: {7;4503}
+   Z: {3}
+  End; 
+   X: {54}
+   Y: {7;4503}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
+ BackupItem; [20]
+  ID: {:82984848654334:58}
+  Type: 1
+  Center; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Start; 
+   X: {54}
+   Y: {7;4503}
+   Z: {3}
+  End; 
+   X: {54}
+   Y: {3}
+   Z: {3}
+  Perp; 
+   X: {3}
+   Y: {3}
+   Z: {3}
+  Radius: {3}
+  Sweep: {3}
