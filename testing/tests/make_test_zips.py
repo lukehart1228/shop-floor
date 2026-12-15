@@ -71,9 +71,10 @@ variant3("bt-noitem3.zip", 4, "Bend-Tech/V-Arm.step")
 variant3("wrongfolder3.zip", 4, "Bend-Tech/X-2/V-Arm.step")
 variant3("toolong3.zip", 2, "Files/Metal/X-1/" + "A" * 32 + ".pdf")
 variant3("metaldrawings3.zip", 3, "Files/Metal drawings/Cut sheet.pdf")
-# format 4 (3 Dec): a part's Dragon part file (.btdp) beside its STEP, written as the Dragon writes it (Windows line ends,
-# bytes as they are; the e-acute is a byte above 127, as an encoded number may be)
-BTDP = b"Bend-Tech Dragon Part: DocType:BTF\r\nName: V-Arm\r\nVersion: 1.17.21\r\nQ1=Zk9vYmFy\r\nQ2=\xe9\xe9\r\n"
+# format 4 (3 Dec): a part's Dragon part file (.btdp) beside its STEP, written as the Dragon writes it (15 Dec: the UTF-8
+# byte-order mark every Dragon save starts with, Windows line ends, bytes as they are; the e-acute is a byte above 127, as an
+# encoded number may be)
+BTDP = b"\xef\xbb\xbf" b"Bend-Tech Dragon Part: DocType:BTF\r\nName: V-Arm\r\nVersion: 1.17.21\r\nQ1=Zk9vYmFy\r\nQ2=\xe9\xe9\r\n"
 base4 = [base[0], base[1],
   ("Bend-Tech/X-1/V-Arm.btdp", BTDP, {"what": "Dragon part file", "machine": "bendtech", "item": "X-1", "part": "V-Arm", "revision": 1}),
   ("Bend-Tech/X-1/V-Arm.step", base[5][1], base[5][2]),
@@ -83,7 +84,7 @@ def variant4(name, i, data=None, meta=None, path=None, fmt=4, extra=None):
     v = copy.deepcopy(base4); pth, d, m = v[i]
     v[i] = (path or pth, data if data is not None else d, meta(m) if meta else m); make(name, v + (extra or []), fmt=fmt)
 variant4("btdp-lf4.zip", 2, data=BTDP.replace(b"\r\n", b"\n"))
-variant4("btdp-bom4.zip", 2, data=b"\xef\xbb\xbf" + BTDP)
+variant4("btdp-nobom4.zip", 2, data=BTDP[3:])   # 15 Dec: without the mark, also taken
 variant4("btdp-notdragon4.zip", 2, data=b"Some other file\r\nx\r\nVersion: 1\r\n")
 variant4("btdp-two4.zip", 2, extra=[("Bend-Tech/X-1/V-Arm 2.btdp", BTDP, dict(base4[2][2]))])
 variant4("btdp-rev4.zip", 3, meta=lambda m: dict(m, revision=2))

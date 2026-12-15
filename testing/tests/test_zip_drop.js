@@ -6,8 +6,9 @@
 // OLDDB=1: a database without zip_drop.sql (the page says so plainly, and Machine files still works).
 // 3 Dec (dragon_parts.sql, drop.html 2026-12-03.1): format 4. A part's Dragon part file (.btdp) goes to the Bend-Tech and its
 // STEP is filed beside it as the backup, not sent; the .btdp's bytes are parked and sent exactly as they came; a .btdp whose
-// line ends were changed, with a byte-order mark, that isn't a Dragon part, two for one part, a different revision from its
-// STEP, or in an older format is refused before Send, with the reason.
+// line ends were changed, that isn't a Dragon part, two for one part, a different revision from its STEP, or in an older
+// format is refused before Send, with the reason. 15 Dec (drop.html 2026-12-15.1): the byte-order mark every Dragon save
+// starts with is taken (the good zip's .btdp has it, kept byte for byte), and so is a .btdp without it.
 //   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers TZ=America/Indiana/Indianapolis node test_zip_drop.js
 const fs = require("fs"), http = require("http"), path = require("path"), crypto = require("crypto");
 const { chromium } = require("/home/claude/.npm-global/lib/node_modules/playwright");
@@ -119,7 +120,6 @@ const OLDDB = process.env.OLDDB === "1", ZIPS = "/tmp/zips";
       ["badcrc.zip", /X-1 base\.pdf in this zip is damaged/, "a file that doesn't match its checksum"],
       ["format5.zip", /says format 5; this page reads formats 1 to 4/, "a newer format"],
       ["btdp-lf4.zip", /V-Arm\.btdp has a line that ends without the Windows line end \(CRLF\)/, "format 4: a .btdp whose line ends were changed"],
-      ["btdp-bom4.zip", /V-Arm\.btdp starts with a byte-order mark/, "format 4: a .btdp with a byte-order mark"],
       ["btdp-notdragon4.zip", /isn't a Dragon part file: its first line should be "Bend-Tech Dragon Part: DocType:BTF"/, "format 4: a .btdp that isn't a Dragon part file"],
       ["btdp-two4.zip", /two Dragon part files for item X-1 and part V-Arm/, "format 4: two Dragon part files for one part"],
       ["btdp-rev4.zip", /revision 2 here, but the other file for item X-1 and part V-Arm says revision 1/, "format 4: a part's .btdp and STEP at different revisions"],
@@ -139,6 +139,9 @@ const OLDDB = process.env.OLDDB === "1", ZIPS = "/tmp/zips";
     ok(`Refused before Send, with the reason: ${why}`, /wasn’t used/.test(t) && re.test(t) && !(await p.$("#send")), t.slice(0, 160));
   }
   ok("…and nothing reached the database", await n("select count(*) n from zip_drops") === 0);
+  { const t = await drop("btdp-nobom4.zip");    // 15 Dec: the good zips' .btdp starts with the mark, as Dragon saves; one without it is taken too
+    ok("Format 4: a .btdp without the byte-order mark is taken too (the plan shows, V-Arm.btdp to the Bend-Tech)", /Here’s what Send does/.test(t) && !/wasn’t used/.test(t)
+       && /To the machines.*V-Arm\.btdp/s.test(t) && !!(await p.$("#send")), t.slice(0, 300)); }
 
   // a good zip
   let t = await drop("PROJ-00502.zip");
@@ -228,10 +231,10 @@ const OLDDB = process.env.OLDDB === "1", ZIPS = "/tmp/zips";
   const mf4 = await q("select file_name, rev, replaced_by is not null rep, path from machine_files where project_id = 'PROJ-00502' and machine = 'bendtech' order by uploaded_at, file_name");
   ok("…sent: V-Arm.btdp goes as V-Arm r2 and replaces the STEP r1, Post goes as r1, and V-Arm.step isn't sent", /Done/.test(t) && /Kept as backups, not sent: V-Arm\.step/.test(t)
      && mf4.map(r => `${r.file_name}${r.rep ? " (replaced)" : ""}`).sort().join() === "PROJ-00502_X-1_Post_r1.step,PROJ-00502_X-1_V-Arm_r1.step (replaced),PROJ-00502_X-1_V-Arm_r2.btdp", JSON.stringify(mf4.map(r => r.file_name + " " + r.rep)));
-  const BTDP = Buffer.from("Bend-Tech Dragon Part: DocType:BTF\r\nName: V-Arm\r\nVersion: 1.17.21\r\nQ1=Zk9vYmFy\r\nQ2=\u00e9\u00e9\r\n", "latin1");
+  const BTDP = Buffer.from("\xef\xbb\xbfBend-Tech Dragon Part: DocType:BTF\r\nName: V-Arm\r\nVersion: 1.17.21\r\nQ1=Zk9vYmFy\r\nQ2=\u00e9\u00e9\r\n", "latin1");
   const pk4 = await q("select storage_path, sha256 from parked_files where zip_path = 'Bend-Tech/X-1/V-Arm.btdp' and stored_at is not null");
   const inPark = files.get("parked-files/" + pk4[0].storage_path), inMach = files.get("machine-files/" + mf4.find(r => /btdp$/.test(r.file_name)).path);
-  ok("…the .btdp is parked for the save and queued for the Dragon byte for byte, Windows line ends and all", !!inPark && !!inMach && Buffer.from(inPark).equals(BTDP) && Buffer.from(inMach).equals(BTDP)
+  ok("…the .btdp is parked for the save and queued for the Dragon byte for byte, its byte-order mark and Windows line ends and all", !!inPark && !!inMach && Buffer.from(inPark).equals(BTDP) && Buffer.from(inMach).equals(BTDP)
      && pk4[0].sha256 === crypto.createHash("sha256").update(BTDP).digest("hex"), `${inPark && inPark.length} / ${inMach && inMach.length} bytes`);
   ok("…the backup STEP is parked as a job file under Bend-Tech › X-1, beside its .btdp", await n("select count(*) n from parked_files where zip_path = 'Bend-Tech/X-1/V-Arm.step' and rel_path = 'Bend-Tech/X-1/V-Arm.step' and stored_at is not null") >= 1
      && await n("select count(*) n from zip_drops where format = 4") === 1);

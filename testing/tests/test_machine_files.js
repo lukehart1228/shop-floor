@@ -156,6 +156,7 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   ok("…and while r2 isn’t on the computer yet, r1 stays where it is", got[J + "PROJ-00451_TA-02_V-Arm_r1.step"] === legs["V-Arm.step"] && !Object.keys(got).some(k => /Old revisions/.test(k)));
   files.set("machine-files/" + p2, Buffer.from("ISO-10303-21; v arm r2"));
   await b.click("#getBtn"); await b.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 15000 });
+  await b.waitForFunction(() => /Old revisions/.test(document.querySelector("#results").textContent), null, { timeout: 10000 });   // 15 Dec: the move runs after the list says Nothing waiting
   got = await folderFiles(b, "dragon");
   ok("…sent right, it arrives; r1 is moved into TA-02 › Old revisions, byte for byte, and is gone from beside the parts", got[J + "PROJ-00451_TA-02_V-Arm_r2.step"] === "ISO-10303-21; v arm r2"
      && got[J + "Old revisions/PROJ-00451_TA-02_V-Arm_r1.step"] === legs["V-Arm.step"] && !(J + "PROJ-00451_TA-02_V-Arm_r1.step" in got), Object.keys(got).join(", "));
@@ -180,15 +181,16 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   ok("No plain PROJ-00451 folder was made beside the renamed one", !Object.keys(got).some(k => k.startsWith("400s/PROJ-00451/")));
 
   // ---- 3 Dec: a Dragon part file by hand; the STEP it replaces moves into Old revisions ----
-  const BTDP = "Bend-Tech Dragon Part: DocType:BTF\r\nName: V-Arm\r\nVersion: 1.17.21\r\nQ1=Zk9vYmFy\r\nQ2=\u00e9\u00e9\r\n";
+  // 15 Dec: as Dragon saves it, starting with the UTF-8 byte-order mark (drop.html 2026-12-15.1 takes it; 3 Dec refused it)
+  const BTDP = "\u00ef\u00bb\u00bfBend-Tech Dragon Part: DocType:BTF\r\nName: V-Arm\r\nVersion: 1.17.21\r\nQ1=Zk9vYmFy\r\nQ2=\u00e9\u00e9\r\n";
   await p.fill("#fJob", "PROJ-00451"); await p.fill("#fItem", "TA-02"); await p.selectOption("#fMachine", "bendtech"); await p.fill("#fPart", "V-Arm"); await p.fill("#fNote", "Cut and mark lines set");
-  await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", BTDP.replace(/\r\n/g, "\n"))); await p.click("#fSend");
+  await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", Buffer.from(BTDP.replace(/\r\n/g, "\n"), "latin1"))); await p.click("#fSend");
   await p.waitForFunction(() => /Not sent: V-Arm\.btdp/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
   ok("A .btdp whose Windows line ends were changed isn’t sent, and the card says why", /without the Windows line end \(CRLF\)/.test(await p.textContent("#fMsg"))
      && (await q("select count(*)::int n from machine_files where file_name like '%.btdp'"))[0].n === 0, await p.textContent("#fMsg"));
-  await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", "\ufeff" + BTDP)); await p.click("#fSend");
+  await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", "\ufeffNot a part\r\nx\r\nVersion: 1\r\n")); await p.click("#fSend");
   await p.waitForFunction(() => /Not sent: V-Arm\.btdp/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
-  ok("…nor one with a byte-order mark", /byte-order mark/.test(await p.textContent("#fMsg")), await p.textContent("#fMsg"));
+  ok("…nor one that starts with the byte-order mark but isn’t a Dragon part (the mark is stepped over, not taken as proof)", /first line should be "Bend-Tech Dragon Part: DocType:BTF", and it’s "Not a part"|first line should be "Bend-Tech Dragon Part: DocType:BTF", and it's "Not a part"/.test(await p.textContent("#fMsg")), await p.textContent("#fMsg"));
   await p.setInputFiles("#fFiles", tmp("V-Arm.btdp", "Not a part\r\nx\r\nVersion: 1\r\n")); await p.click("#fSend");
   await p.waitForFunction(() => /Not sent: V-Arm\.btdp/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
   ok("…nor one whose first line isn’t the Dragon’s", /first line should be "Bend-Tech Dragon Part: DocType:BTF"/.test(await p.textContent("#fMsg")), await p.textContent("#fMsg"));
@@ -204,7 +206,7 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   await b.waitForFunction(() => /Old revisions/.test(document.querySelector("#results").textContent), null, { timeout: 10000 });
   const raw = await b.evaluate(async (J) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("dragon"); for (const n of J.split("/").filter(Boolean)) d = await d.getDirectoryHandle(n);
     return [...new Uint8Array(await (await (await d.getFileHandle("PROJ-00451_TA-02_V-Arm_r3.btdp")).getFile()).arrayBuffer())]; }, J);
-  ok("The .btdp lands in TA-02 byte for byte, Windows line ends and all", Buffer.from(raw).equals(Buffer.from(BTDP, "latin1")), `${raw.length} bytes`);
+  ok("The .btdp lands in TA-02 byte for byte, its byte-order mark and Windows line ends and all", Buffer.from(raw).equals(Buffer.from(BTDP, "latin1")), `${raw.length} bytes`);
   got = await folderFiles(b, "dragon");
   ok("…the STEP r2 it replaced moves into Old revisions under a name of its own, leaving the other file there alone", got[J + "Old revisions/PROJ-00451_TA-02_V-Arm_r2 (2).step"] === "ISO-10303-21; v arm r2"
      && got[J + "Old revisions/PROJ-00451_TA-02_V-Arm_r2.step"] === "someone else's" && !(J + "PROJ-00451_TA-02_V-Arm_r2.step" in got)

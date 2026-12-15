@@ -153,7 +153,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script src="sf-common-2026-11-17.1.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-13.2";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-15.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ----
    The zip format is 11_SHOP_FLOOR_ZIP.md (format 1; format 2 with Design/; format 3, 3 Nov: Files/Metal, one folder per item
@@ -283,18 +283,20 @@ function placeOf(path, format) {
     throw new Error(`${path}: too long once filed (${pl.rel} is ${pl.rel.length} characters; ${REL_MAX[pl.place]} at most). The folders already say the job and the item, so the name needn't.`);
   return pl;
 }
-/** A Dragon part file (.btdp) as the Dragon writes it (3 Dec, from the Outputs project): text with Windows line ends (CRLF),
- *  first line "Bend-Tech Dragon Part: DocType:BTF", third line starting "Version: ". Every number in it is encoded, so a file
- *  whose line ends were changed, or that gained a byte-order mark, may be refused by the Dragon. Throws in words; never
- *  changes the bytes (they're sent and filed exactly as they came). */
+/** A Dragon part file (.btdp) as the Dragon writes it: text with Windows line ends (CRLF), first line
+ *  "Bend-Tech Dragon Part: DocType:BTF", third line starting "Version: ". 15 Dec: every file Dragon saves starts with a
+ *  UTF-8 byte-order mark (the Dragon's own saves in testing/dragon/, as sf-nest.js writes them), so the mark is fine and is
+ *  stepped over to read the first lines; the 3 Dec rule refusing it was wrong. Every number in it is encoded, so a file whose
+ *  line ends were changed may be refused by the Dragon. Throws in words; never changes the bytes (they're sent and filed
+ *  exactly as they came, mark and all). */
 const BTDP_FIRST = "Bend-Tech Dragon Part: DocType:BTF";
 function checkBtdp(name, data) {
   const u = data instanceof Uint8Array ? data : new Uint8Array(data);
   const fix = "Make it again in the Outputs project (write the file's bytes as they are, with no line-ending change).";
-  if (u.length >= 3 && u[0] === 0xef && u[1] === 0xbb && u[2] === 0xbf) throw new Error(`${name} starts with a byte-order mark the Dragon doesn't write. ${fix}`);
-  for (let i = 0; i < u.length; i++) if (u[i] === 10 && (i === 0 || u[i - 1] !== 13))
+  const start = (u.length >= 3 && u[0] === 0xef && u[1] === 0xbb && u[2] === 0xbf) ? 3 : 0;     // the mark Dragon writes
+  for (let i = start; i < u.length; i++) if (u[i] === 10 && (i === start || u[i - 1] !== 13))
     throw new Error(`${name} has a line that ends without the Windows line end (CRLF) the Dragon writes. ${fix}`);
-  const head = new TextDecoder("latin1").decode(u.subarray(0, Math.min(u.length, 4096))).split("\r\n");
+  const head = new TextDecoder("latin1").decode(u.subarray(start, Math.min(u.length, start + 4096))).split("\r\n");
   if (head[0] !== BTDP_FIRST) throw new Error(`${name} isn't a Dragon part file: its first line should be "${BTDP_FIRST}", and it's "${head[0].slice(0, 60)}".`);
   if (head.length < 3 || !head[2].startsWith("Version: ")) throw new Error(`${name} isn't a Dragon part file the page knows: its third line should start "Version: ".`);
 }
