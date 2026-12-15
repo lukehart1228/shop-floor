@@ -3,8 +3,9 @@
 # safeupdate):
 #   - the switch: off for live (on for a database marked test); metal_cut_switch() and set_metal_cut_login() refused
 #     through the API, even for a manager
-#   - go-live in the SQL Editor: the seed's jobs in production skip Metal-Cut; a job not yet in production gets a Metal-Cut
-#     count beside each Metal count; a job uploaded through the API (Luke) after it does too
+#   - go-live in the SQL Editor: the seed's jobs in production skip Metal-Cut (Monday's Metal Status unread, or Welding),
+#     but one at Ready for cut goes through it (15 Dec); a job not yet in production gets a Metal-Cut count beside each
+#     Metal count; a job uploaded through the API (Luke) after it does too
 #   - the Metal-Cut login made by set_metal_cut_login(): counts Metal-Cut (Willie can't), and Willie's Metal gets what it
 #     counted; it gets the Bend-Tech's machine files, picks one up, opens the nesting; metal_cut_status() and
 #     metal_cut_dragon() for it, Luke, Willie and a login with no profile
@@ -43,16 +44,18 @@ o=$(as $LUKE "select metal_cut_switch(true)"); o2=$(as $LUKE "select set_metal_c
   && pass "The switch starts off on a live database; metal_cut_switch() and set_metal_cut_login() are refused through the API, even for a manager" \
   || fail "switch: site $site, on $on; through the API: '$o' '$o2'"
 
-# ---- 2. go-live
-active=$($P -c "select count(*) from jobs j where j.is_active and exists (select 1 from work_orders w where w.job_id = j.id and w.is_current)")
+# ---- 2. go-live (15 Dec: a job in production not cut yet goes through Metal-Cut; past cutting, it stays in Metal)
+$P -c "update jobs set monday_stages = coalesce(monday_stages, '{}'::jsonb) || '{\"metal\": \"Ready for cut\"}' where project_id = 'PROJ-00501'; update jobs set monday_stages = coalesce(monday_stages, '{}'::jsonb) || '{\"metal\": \"Welding\"}' where project_id = 'PROJ-00502'" >/dev/null
+active=$($P -c "select count(*) - 1 from jobs j where j.is_active and exists (select 1 from work_orders w where w.job_id = j.id and w.is_current)")
 msg=$($P -c "select metal_cut_switch(true)")
 sk=$($P -c "select count(*) from metal_cut_skip k join jobs j on j.id = k.job_id where j.is_active")
-mcin=$($P -c "select count(*) from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current join jobs j on j.id = w.job_id where c.department = 'metal_cut' and j.project_id <> 'PROJ-08721'")
+mcin=$($P -c "select count(*) from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current join jobs j on j.id = w.job_id where c.department = 'metal_cut' and j.project_id not in ('PROJ-08721', 'PROJ-00501')")
+rfc=$($P -c "select count(*) || '/' || (select count(*) from sheet_progress m join sheets s on s.id = m.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current join jobs j on j.id = w.job_id where m.department = 'metal' and j.project_id = 'PROJ-00501') from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current join jobs j on j.id = w.job_id where c.department = 'metal_cut' and j.project_id = 'PROJ-00501'")
 mcb=$($P -c "select c.qty_required || '/' || c.qty_done from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current join jobs j on j.id = w.job_id where c.department = 'metal_cut' and j.project_id = 'PROJ-08721'")
 pre=$($P -c "select predecessor from departments where key = 'metal'"); again=$($P -c "select metal_cut_switch(true)")
-[ "$active" -gt 0 ] && [ "$sk" = "$active" ] && [ "$mcin" = 0 ] && [ "$mcb" = "4/0" ] && [ "$pre" = metal_cut ] && echo "$again" | grep -q "already on" \
-  && pass "Go-live: the seed's $active jobs in production skip Metal-Cut (no count added); the job not yet in production gets Metal-Cut 0 of 4; Metal waits on Metal-Cut; switching on again changes nothing" \
-  || fail "go-live: active $active skipped $sk, rows on others $mcin, waiting job '$mcb', Metal waits on '$pre', again '$again' ($msg)"
+[ "$active" -gt 0 ] && [ "$sk" = "$active" ] && [ "$mcin" = 0 ] && [ "$rfc" = "2/2" ] && [ "$mcb" = "4/0" ] && [ "$pre" = metal_cut ] && echo "$again" | grep -q "already on" \
+  && pass "Go-live: the seed's $active jobs in production past cutting (Welding, or Monday unread) skip Metal-Cut; the one at Ready for cut gets a Metal-Cut count on each of its 2 metal sheets; the job not yet in production gets Metal-Cut 0 of 4; Metal waits on Metal-Cut; switching on again changes nothing" \
+  || fail "go-live: in production past cutting $active, skipped $sk, rows on others $mcin, Ready for cut job '$rfc', waiting job '$mcb', Metal waits on '$pre', again '$again' ($msg)"
 u=$(as $LUKE "select upload_work_order(jsonb_build_object('project_id', 'PROJ-08722', 'project_name', 'Metal-Cut db new', 'sheets', jsonb_build_array('$SHEET'::jsonb))) ->> 'ok'")
 nu=$($P -c "select count(*) from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current join jobs j on j.id = w.job_id where c.department = 'metal_cut' and j.project_id = 'PROJ-08722'")
 [ "$u" = true ] && [ "$nu" = 1 ] && pass "A job Luke uploads through the API after go-live gets a Metal-Cut count beside its Metal count" || fail "upload: '$u', Metal-Cut rows $nu"
@@ -149,6 +152,8 @@ brk 1 "a table without the profile-first rule" "drop policy profile_first on met
 brk 2 "Metal waiting on Metal-Cut while it is off" "update departments set predecessor = 'metal_cut' where key = 'metal';"
 brk 3 "the switch run through the API" "grant execute on function metal_cut_switch(boolean) to authenticated;"
 brk 4 "go-live that skips no job" "$(fn metal_cut_go "     where exists (select 1 from work_orders w where w.job_id = j.id and w.is_current)|||     where false and exists (select 1 from work_orders w where w.job_id = j.id and w.is_current)")"
+brk 4 "go-live that sends every job in production through Metal-Cut" "create or replace function metal_cut_not_cut_yet(p_label text) returns boolean language sql immutable as \$\$ select true \$\$;"
+brk 4 "go-live that skips jobs not cut yet" "create or replace function metal_cut_not_cut_yet(p_label text) returns boolean language sql immutable as \$\$ select false \$\$;"
 brk 5 "uploads that ignore the skip list" "$(fn upload_work_order "if metal_cut_applies(v_job) and|||if metal_cut_on() and")"
 brk 6 "Metal-Cut not waiting for Ready for cut" "create or replace function metal_cut_waits_on_monday(p_label text) returns boolean language sql immutable as \$\$ select false \$\$;"
 brk 7 "a change order that forgets Metal-Cut's count" "$(fn upload_work_order "where sheet_id = v_prev_sheet and department = 'metal_cut';|||where sheet_id = v_prev_sheet and department = 'nope';")"

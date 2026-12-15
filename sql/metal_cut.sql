@@ -12,11 +12,15 @@
 -- Milling has done. Metal keeps its name and its sends.
 --   The switch    on for the test database, off for live until
 --                 select metal_cut_switch(true);  in the SQL Editor.
---                 Switching it on IS go-live: every job already In
---                 Production then skips Metal-Cut and stays where it is
---                 in Metal (metal_cut_skip); every job not yet in
---                 production gets a Metal-Cut count beside each sheet's
---                 Metal count, and so does every job uploaded after.
+--                 Switching it on IS go-live: a job already In
+--                 Production whose metal is past cutting (Monday's Metal
+--                 Status Welding, At Powdercoat, At Paint, Done, or not
+--                 read) or that Metal has counted on skips Metal-Cut and
+--                 stays where it is in Metal (metal_cut_skip). A job not
+--                 cut yet (Not ready, Work Order Received, Ready for cut;
+--                 Luke, 15 Dec) and every job not yet in production gets a
+--                 Metal-Cut count beside each sheet's Metal count, and so
+--                 does every job uploaded after.
 --                 Off again: Metal stops waiting on Metal-Cut; nothing
 --                 counted is lost.
 --   Waiting       Metal waits on Metal-Cut (Metal's predecessor while
@@ -141,6 +145,13 @@ language sql immutable set search_path = public as $$
   select p_label is not null and lower(btrim(p_label)) in ('', 'not ready', 'work order received');
 $$;
 
+-- Monday's Metal Status for metal not cut yet (Luke, 15 Dec): at go-live a job in production at one of these goes through
+-- Metal-Cut. Blank or unread is not counted as not cut: such a job stays where it is in Metal.
+create or replace function metal_cut_not_cut_yet(p_label text) returns boolean
+language sql immutable set search_path = public as $$
+  select p_label is not null and lower(btrim(p_label)) in ('not ready', 'work order received', 'ready for cut');
+$$;
+
 -- go-live, or back off. Called by metal_cut_switch() (the SQL Editor) and by this file on a test database.
 create or replace function metal_cut_go(p_on boolean, p_by text) returns text
 language plpgsql security definer set search_path = public as $$
@@ -148,20 +159,24 @@ declare n_skip int := 0; n_rows int := 0; n_jobs int := 0;
 begin
   if coalesce(p_on, false) then
     if metal_cut_on() then return 'Metal-Cut is already on. Nothing was changed.'; end if;
-    -- every job with no Metal-Cut count yet that isn't waiting to start skips it: In Production, left production,
-    -- or Metal already counted on it. They stay where they are in Metal.
+    -- every job with no Metal-Cut count yet skips it when Metal has already counted on it, when it has left production,
+    -- or when it is In Production with its metal past cutting (Monday's Metal Status not Not ready, Work Order Received
+    -- or Ready for cut). They stay where they are in Metal. A job in production not cut yet goes through Metal-Cut.
     insert into metal_cut_skip (job_id, project_id, why)
     select j.id, j.project_id,
-           case when j.is_active then 'In production when Metal-Cut was switched on'
-                when j.retired_at is not null or coalesce(j.phase, 'Pre-Production') <> 'Pre-Production'
-                     then 'Out of production when Metal-Cut was switched on'
-                else 'Metal had already counted on it when Metal-Cut was switched on' end
+           case when exists (select 1 from sheet_progress m join sheets s on s.id = m.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current
+                              where w.job_id = j.id and m.department = 'metal' and m.qty_done > 0)
+                     then 'Metal had already counted on it when Metal-Cut was switched on'
+                when j.is_active then format('In production when Metal-Cut was switched on, Monday''s Metal Status %s',
+                                             coalesce(nullif(btrim(j.monday_stages ->> 'metal'), ''), 'not set'))
+                else 'Out of production when Metal-Cut was switched on' end
       from jobs j
      where exists (select 1 from work_orders w where w.job_id = j.id and w.is_current)
        and not exists (select 1 from metal_cut_skip k where k.job_id = j.id)
        and not exists (select 1 from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current
                         where w.job_id = j.id and c.department = 'metal_cut')
-       and (j.is_active or j.retired_at is not null or coalesce(j.phase, 'Pre-Production') <> 'Pre-Production'
+       and ((j.is_active and not metal_cut_not_cut_yet(j.monday_stages ->> 'metal'))
+            or (not j.is_active and (j.retired_at is not null or coalesce(j.phase, 'Pre-Production') <> 'Pre-Production'))
             or exists (select 1 from sheet_progress m join sheets s on s.id = m.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current
                         where w.job_id = j.id and m.department = 'metal' and m.qty_done > 0));
     get diagnostics n_skip = row_count;
@@ -185,7 +200,7 @@ begin
       from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current
       join jobs j on j.id = w.job_id
      where c.department = 'metal_cut' and j.is_active;
-    return format('Metal-Cut is on. %s job(s) already in production or past it skip Metal-Cut and stay where they are in Metal. %s sheet(s) of jobs not yet in production now go through Metal-Cut first, and so does every job uploaded from now on. In production with Metal-Cut now: %s job(s).',
+    return format('Metal-Cut is on. %s job(s) past cutting, counted in Metal or out of production stay where they are in Metal. %s sheet(s) not cut yet now go through Metal-Cut first, and so does every job uploaded from now on. In production with Metal-Cut now: %s job(s); Jesse sees each once Monday''s Metal Status says Ready for cut.',
                   n_skip, n_rows, n_jobs);
   else
     if not metal_cut_on() then return 'Metal-Cut is already off. Nothing was changed.'; end if;
@@ -1100,6 +1115,7 @@ end $$;
 revoke all on function metal_cut_on() from public, anon;
 revoke all on function metal_cut_applies(uuid) from public, anon, authenticated;
 revoke all on function metal_cut_waits_on_monday(text) from public, anon;
+revoke all on function metal_cut_not_cut_yet(text) from public, anon, authenticated;
 revoke all on function metal_cut_go(boolean, text) from public, anon, authenticated;
 revoke all on function metal_cut_switch(boolean) from public, anon, authenticated;
 revoke all on function set_metal_cut_login(text, boolean, text) from public, anon, authenticated;
@@ -1325,8 +1341,8 @@ declare
   res jsonb := '[]'; tbl text; bad text := ''; ok boolean; msg text; v jsonb; n int; m int; t text; was_on boolean := metal_cut_on();
   mc uuid := gen_random_uuid(); ms uuid := gen_random_uuid(); mg uuid := gen_random_uuid(); nl uuid := gen_random_uuid(); mx uuid := gen_random_uuid();
   mb uuid := gen_random_uuid();
-  as_mc text; as_ms text; ja uuid; jb uuid; jc uuid; pc uuid; pm uuid; s_b uuid; f1 uuid;
-  base jsonb; sheet jsonb;
+  as_mc text; as_ms text; ja uuid; jb uuid; jc uuid; jd uuid; je uuid; pc uuid; pm uuid; s_b uuid; f1 uuid;
+  base jsonb; sheet jsonb; t_n int;
 begin
   -- 1: the two tables fenced like the rest
   foreach tbl in array array['metal_cut_state', 'metal_cut_skip'] loop
@@ -1384,6 +1400,15 @@ begin
     select id into ja from jobs where project_id = 'PROJ-99881';
     select id into jb from jobs where project_id = 'PROJ-99882';
     update jobs set is_active = true,  phase = 'In Production',  handed_off = true, monday_stages = '{"metal": "Welding"}' where id = ja;
+    -- D: in production, not cut yet (Ready for cut); E: in production at Work Order Received, but Metal has counted on it
+    perform upload_work_order(base || jsonb_build_object('project_id', 'PROJ-99884'));
+    perform upload_work_order(base || jsonb_build_object('project_id', 'PROJ-99885'));
+    select id into jd from jobs where project_id = 'PROJ-99884';
+    select id into je from jobs where project_id = 'PROJ-99885';
+    update jobs set is_active = true, phase = 'In Production', handed_off = true, monday_stages = '{"metal": "Ready for cut"}' where id = jd;
+    update jobs set is_active = true, phase = 'In Production', handed_off = true, monday_stages = '{"metal": "Work Order Received"}' where id = je;
+    update sheet_progress set qty_done = 1 where department = 'metal' and sheet_id in
+      (select s.id from sheets s join work_orders w on w.id = s.work_order_id and w.is_current where w.job_id = je);
 
     -- 4: go-live
     begin
@@ -1392,12 +1417,17 @@ begin
        where w.job_id = ja and c.department = 'metal_cut';
       select count(*) into m from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current
        where w.job_id = jb and c.department = 'metal_cut' and c.qty_required = 4 and c.qty_done = 0;
-      ok := n = 0 and m = 1 and exists (select 1 from metal_cut_skip where job_id = ja) and not exists (select 1 from metal_cut_skip where job_id = jb)
+      select count(*) into t_n from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current
+       where w.job_id = jd and c.department = 'metal_cut' and c.qty_required = 4 and c.qty_done = 0;
+      ok := n = 0 and m = 1 and t_n = 1 and exists (select 1 from metal_cut_skip where job_id = ja) and not exists (select 1 from metal_cut_skip where job_id = jb)
+            and not exists (select 1 from metal_cut_skip where job_id = jd) and exists (select 1 from metal_cut_skip where job_id = je)
+            and not exists (select 1 from sheet_progress c join sheets s on s.id = c.sheet_id join work_orders w on w.id = s.work_order_id and w.is_current
+                             where w.job_id = je and c.department = 'metal_cut')
             and (select predecessor from departments where key = 'metal') = 'metal_cut' and (select is_live from departments where key = 'metal_cut');
-      msg := format('in-production job: %s Metal-Cut row(s), skipped %s; waiting job: %s row(s) of 4 to do. %s', n,
-                    exists (select 1 from metal_cut_skip where job_id = ja), m, msg);
+      msg := format('at Welding: %s Metal-Cut row(s), skipped %s; at Ready for cut: %s row(s); at Work Order Received with Metal counted: skipped %s; not yet in production: %s row(s) of 4 to do. %s', n,
+                    exists (select 1 from metal_cut_skip where job_id = ja), t_n, exists (select 1 from metal_cut_skip where job_id = je), m, msg);
     exception when others then ok := false; msg := 'Error: ' || sqlerrm; end;
-    res := res || check_row(4, 'Switching on is go-live: a job in production skips Metal-Cut and stays in Metal; a job not yet in production gets a Metal-Cut count beside each Metal count', ok, msg);
+    res := res || check_row(4, 'Switching on is go-live: a job in production past cutting (Welding), or that Metal has counted, skips Metal-Cut and stays in Metal; a job in production not cut yet (Ready for cut) and a job not yet in production get a Metal-Cut count beside each Metal count', ok, msg);
 
     -- 5: uploads from now on
     begin
