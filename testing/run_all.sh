@@ -91,7 +91,7 @@ run test_lumber_db         none  F=$NEWSQL/lumber.sql SQL=$NEWSQL -- bash $B/tes
 run test_extra_tops_db     none  F=$NEWSQL/lumber.sql SQL=$NEWSQL -- bash $B/test_extra_tops_db.sh   # 13 Dec: build 3, extra tops through the login path; check_lumber() lines 17 to 21 broken 12 ways
 run test_qc_floor_db       none  F=$NEWSQL/qc_floor.sql SQL=$NEWSQL -- bash $B/test_qc_floor_db.sh   # 13 Dec: the QC floor screen's database through the login path; the old database; check_qc_floor()'s 13 lines broken 22 ways
 run test_metal_nest_db     none  F=$NEWSQL/metal_nest.sql SQL=$NEWSQL -- bash $B/test_metal_nest_db.sh   # 14 Dec: Dragon nests, the database through the login path; the old database; check_metal_nest()'s 11 lines broken 20 ways
-run test_metal_cut_db      none  F=$NEWSQL/metal_cut.sql SQL=$NEWSQL -- bash $B/test_metal_cut_db.sh   # 14 Dec: Metal-Cut, the database through the login path: go-live, counting, the Dragon's side; the old database; check_metal_cut()'s 13 lines each broken
+run test_metal_cut_db      none  F=$NEWSQL/metal_cut.sql SQL=$NEWSQL -- bash $B/test_metal_cut_db.sh   # 14 Dec: Metal-Cut, the database through the login path: go-live, counting, the Dragon's side; the Bend-Tech's login as Metal-Cut's; the old database; check_metal_cut()'s 13 lines each broken
 fi
 
 # 4. pages, no browser engine (two sections)

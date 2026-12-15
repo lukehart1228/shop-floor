@@ -1019,6 +1019,9 @@ grant execute on function my_machine() to authenticated;
 -- SQL Editor only:  select set_metal_cut_login('address');   (make the login first: Authentication, Add user)
 -- It becomes a supervisor login with the Metal-Cut department and nothing else.  To take it away:
 --   select set_metal_cut_login('address', false);
+-- 15 Dec (Luke): the Bend-Tech's own machine login may become the Metal-Cut login, so the Dragon's computer keeps the
+-- login it is signed in with. With a profile it is a person's login: my_machine() answers bendtech for it through
+-- Metal-Cut, not through machine_logins, whose row stays as history. The Homag's login is still refused.
 create or replace function set_metal_cut_login(p_email text, p_on boolean default true, p_name text default 'Metal-Cut') returns text
 language plpgsql security definer set search_path = public as $$
 declare v_user uuid; v profiles;
@@ -1033,8 +1036,8 @@ begin
     update profiles set departments = array_remove(departments, 'metal_cut'), updated_at = now() where id = v_user;
     return format('%s is no longer in Metal-Cut. It can''t get the Bend-Tech''s files any more.', v.full_name);
   end if;
-  if exists (select 1 from machine_logins where user_id = v_user) and v.id is null then
-    raise exception 'That is a machine''s own login (the Homag''s or the Bend-Tech''s). Make a new login for Metal-Cut.';
+  if exists (select 1 from machine_logins where user_id = v_user and machine <> 'bendtech') and v.id is null then
+    raise exception 'That is the Homag''s own login. Metal-Cut needs a login of its own, or the Bend-Tech''s.';
   end if;
   if to_regclass('public.lumber_logins') is not null
      and exists (select 1 from lumber_logins where user_id = v_user and active) then
@@ -1051,8 +1054,10 @@ begin
     end if;
     update profiles set departments = '{metal_cut}', active = true, updated_at = now() where id = v_user;
   end if;
-  return format('%s is the Metal-Cut login: on the Dragon''s computer it opens the tablet app with Work orders, Files and Nest, and gets the Bend-Tech''s files.',
-                coalesce(v.full_name, nullif(btrim(p_name), ''), 'Metal-Cut'));
+  return format('%s is the Metal-Cut login%s: on the Dragon''s computer it opens the tablet app with Work orders, Files and Nest, and gets the Bend-Tech''s files.',
+                coalesce(v.full_name, nullif(btrim(p_name), ''), 'Metal-Cut'),
+                case when v.id is null and exists (select 1 from machine_logins where user_id = v_user and machine = 'bendtech')
+                     then ' (it was the Bend-Tech''s machine login)' else '' end);
 end $$;
 
 
@@ -1319,6 +1324,7 @@ language plpgsql set search_path = public as $$   -- not security definer: it sw
 declare
   res jsonb := '[]'; tbl text; bad text := ''; ok boolean; msg text; v jsonb; n int; m int; t text; was_on boolean := metal_cut_on();
   mc uuid := gen_random_uuid(); ms uuid := gen_random_uuid(); mg uuid := gen_random_uuid(); nl uuid := gen_random_uuid(); mx uuid := gen_random_uuid();
+  mb uuid := gen_random_uuid();
   as_mc text; as_ms text; ja uuid; jb uuid; jc uuid; pc uuid; pm uuid; s_b uuid; f1 uuid;
   base jsonb; sheet jsonb;
 begin
@@ -1360,10 +1366,10 @@ begin
   begin    -- everything below is undone at the end, whatever happens
     insert into auth.users (id, email) values (mc, 'check-mc-' || mc || '@example.com'), (ms, 'check-ms-' || ms || '@example.com'),
                                               (mg, 'check-mg-' || mg || '@example.com'), (nl, 'check-nl-' || nl || '@example.com'),
-                                              (mx, 'check-mx-' || mx || '@example.com');
+                                              (mx, 'check-mx-' || mx || '@example.com'), (mb, 'check-mb-' || mb || '@example.com');
     insert into profiles (id, full_name, role, departments) values (ms, 'Zz check Metal', 'supervisor', '{metal}'),
                                                                    (mg, 'Zz check manager', 'manager', '{}');
-    insert into machine_logins (user_id, machine) values (mx, 'homag');
+    insert into machine_logins (user_id, machine) values (mx, 'homag'), (mb, 'bendtech');
     perform metal_cut_go(false, 'check');
     perform set_config('shopfloor.source', '', true);
     sheet := jsonb_build_object('sheet_number', 1, 'qty', 4, 'item_code', 'ZZ-01', 'species', 'Ash', 'shape', 'Rectangle',
@@ -1498,14 +1504,22 @@ begin
     exception when others then begin execute 'reset role'; exception when others then null; end; ok := false; msg := 'Error: ' || sqlerrm; end;
     res := res || check_row(10, 'Metal-Cut''s tablet gets the Dragon''s count beside each sheet (the parts its job needs, how many are cut); a floor login doesn''t', ok, msg);
 
-    -- 11: set_metal_cut_login() refuses a manager, a machine's login and a login in another department
+    -- 11: set_metal_cut_login() refuses a manager, the Homag's login and a login in another department; the Bend-Tech's
+    --     own login can become the Metal-Cut login and still gets the Bend-Tech's files
     ok := true; msg := '';
     begin perform set_metal_cut_login('check-mg-' || mg || '@example.com'); ok := false; msg := msg || 'A manager was made the Metal-Cut login. '; exception when others then null; end;
-    begin perform set_metal_cut_login('check-mx-' || mx || '@example.com'); ok := false; msg := msg || 'A machine''s login was made the Metal-Cut login. '; exception when others then null; end;
+    begin perform set_metal_cut_login('check-mx-' || mx || '@example.com'); ok := false; msg := msg || 'The Homag''s login was made the Metal-Cut login. '; exception when others then null; end;
+    begin
+      t := set_metal_cut_login('check-mb-' || mb || '@example.com');
+      perform set_config('request.jwt.claims', json_build_object('sub', mb, 'role', 'authenticated')::text, true); execute 'set local role authenticated';
+      t := coalesce(my_machine(), 'no machine') || ' / ' || t;
+      execute 'reset role';
+      if t not like 'bendtech / %' or not exists (select 1 from profiles where id = mb and departments = '{metal_cut}') then ok := false; msg := msg || 'The Bend-Tech''s login: ' || t || '. '; end if;
+    exception when others then begin execute 'reset role'; exception when others then null; end; ok := false; msg := msg || 'The Bend-Tech''s login was refused: ' || sqlerrm || '. '; end;
     begin perform set_metal_cut_login('check-ms-' || ms || '@example.com'); ok := false; msg := msg || 'Metal''s supervisor was made the Metal-Cut login. '; exception when others then null; end;
     ok := ok and (select departments = '{metal_cut}' and role = 'supervisor' from profiles where id = mc)
             and not exists (select 1 from profiles where id = mx) and (select departments from profiles where id = ms) = '{metal}';
-    res := res || check_row(11, 'set_metal_cut_login() makes a login of its own a Metal-Cut supervisor, and refuses a manager, a machine''s login and another department''s login', ok,
+    res := res || check_row(11, 'set_metal_cut_login() makes a login of its own, or the Bend-Tech''s machine login, a Metal-Cut supervisor that gets the Bend-Tech''s files; it refuses a manager, the Homag''s login and another department''s login', ok,
       coalesce(nullif(msg, ''), 'The login wasn''t made as it should be.'));
 
     -- 12: Pace and the TV count Metal-Cut in pieces

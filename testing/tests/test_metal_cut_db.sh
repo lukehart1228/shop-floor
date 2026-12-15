@@ -8,6 +8,8 @@
 #   - the Metal-Cut login made by set_metal_cut_login(): counts Metal-Cut (Willie can't), and Willie's Metal gets what it
 #     counted; it gets the Bend-Tech's machine files, picks one up, opens the nesting; metal_cut_status() and
 #     metal_cut_dragon() for it, Luke, Willie and a login with no profile
+#   - 15 Dec: the Bend-Tech's own machine login made the Metal-Cut login (the Dragon's computer keeps its sign-in): a
+#     profile in Metal-Cut, still the Bend-Tech's through the API, its machine_logins row kept
 #   - on the old database (live's files, then this build's) the file runs twice, whats_installed() all PASS, the check
 #     full, and the files it replaces stop
 #   - each line of check_metal_cut() fails when what it guards is broken, one break at a time
@@ -18,7 +20,7 @@ B=/home/claude/sf/base
 F=${F:-/home/claude/sf/out/sql/metal_cut.sql}; SQL=${SQL:-/home/claude/sf/out/sql}
 pass() { echo "PASS $1"; }; fail() { echo "FAIL $1"; }
 LUKE=22222222-2222-2222-2222-222222222222; WILLIE=55555555-5555-5555-5555-555555555555
-MC=1f1f1f1f-0000-4000-8000-000000000001; NOBODY=1f1f1f1f-0000-4000-8000-000000000002
+MC=1f1f1f1f-0000-4000-8000-000000000001; NOBODY=1f1f1f1f-0000-4000-8000-000000000002; BT=1f1f1f1f-0000-4000-8000-000000000003
 as() { # as <uuid> <sql>: the way the API does it; prints rows and ERROR lines
   printf "set role authenticated; select set_config('request.jwt.claims', '{\"sub\":\"%s\",\"role\":\"authenticated\"}', false) \\\\g /dev/null\n%s\n" "$1" "$2" > /tmp/mcdb_as.sql
   psql -h /tmp/pg -p 5433 -U authenticator -d sync -q -At -v ON_ERROR_STOP=0 -f /tmp/mcdb_as.sql 2>&1 | grep -v "^CONTEXT\|^LINE\|^ *\^\|^PL/pgSQL"; }
@@ -91,6 +93,16 @@ echo "$st" | grep -q '"on": true' && echo "$st" | grep -q '"files": true' && ech
   && pass "metal_cut_status(): the Metal-Cut login gets Files and the Dragon's counts, Luke the counts only, Willie neither; metal_cut_dragon() gives the sheet its 16 parts, refuses Willie and a login with no profile" \
   || fail "status: mc $st, luke $stl, willie $stw; dragon '$dg' luke '$dgl' willie '$dgw' nobody '$dgn'"
 
+# ---- 4b. the Bend-Tech's own login as the Metal-Cut login
+$P -c "insert into auth.users (id, email) values ('$BT', 'bendtech-db@example.com') on conflict do nothing; select machine_allow('bendtech-db@example.com', 'bendtech')" >/dev/null
+b0=$(as $BT "select coalesce(my_machine(), 'none')")
+bl=$($P -c "select set_metal_cut_login('bendtech-db@example.com')")
+b1=$(as $BT "select my_machine() || ' ' || (metal_cut_status() ->> 'files') || ' ' || (select count(*) from machine_files where id = '$FID')")
+bp=$($P -c "select role || ' ' || array_to_string(departments, ',') || ' ' || (select count(*) from machine_logins where user_id = '$BT') from profiles where id = '$BT'")
+[ "$b0" = bendtech ] && echo "$bl" | grep -q "was the Bend-Tech's machine login" && [ "$b1" = "bendtech true 1" ] && [ "$bp" = "supervisor metal_cut 1" ] \
+  && pass "The Bend-Tech's own login made the Metal-Cut login: a supervisor in Metal-Cut, still the Bend-Tech's through the API (Files on, the Dragon's file readable), its machine_logins row kept" \
+  || fail "Bend-Tech login: before '$b0', '$bl', after '$b1', profile '$bp'"
+
 # ---- 5. off again
 $P -c "update jobs set handed_off = true where project_id = 'PROJ-08722'" >/dev/null     # off, Metal is held for the handoff again, as before
 o=$($P -c "select metal_cut_switch(false)"); pre=$($P -c "select coalesce(predecessor, 'none') from departments where key = 'metal'")
@@ -144,5 +156,7 @@ brk 8 "the catch-up reading Welding as nothing" "$(fn suggest_stage_departments 
 brk 9 "the Metal-Cut login no longer the Bend-Tech's" "$(sed -n '/^create or replace function my_machine()/,/^\$\$;/p' /home/claude/sf/test/sql/machine_files.sql)"
 brk 10 "the Dragon's counts open to any login" "$(fn metal_cut_dragon "if metal_who() is null then|||if false then")"
 brk 11 "a manager made the Metal-Cut login" "$(fn set_metal_cut_login "if v.role in ('manager', 'admin') then raise|||if false then raise")"
+brk 11 "the Homag's login made the Metal-Cut login" "$(fn set_metal_cut_login "where user_id = v_user and machine <> 'bendtech') and v.id is null then|||where user_id = v_user and machine <> 'homag') and v.id is null then")"
+brk 11 "the Bend-Tech's login refused" "$(fn set_metal_cut_login "where user_id = v_user and machine <> 'bendtech') and v.id is null then|||where user_id = v_user) and v.id is null then")"
 brk 12 "Metal-Cut counted in square feet" "$(sed -n '/^create or replace view v_pace_units as/,/^) sz;/p' /home/claude/sf/test/sql/pace.sql)"
 brk 13 "switching off that leaves Metal waiting" "$(fn metal_cut_go "update departments set predecessor = null where key = 'metal' and predecessor = 'metal_cut';|||null;")"
