@@ -299,6 +299,12 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   await p.waitForSelector("#rules"); await p.fill("#rules [name=kerf]", "0.1875"); await p.fill("#rules [name=dead]", "10.5"); await p.click("#rules button[type=submit]");
   await until(async () => Number((await q("select saw_kerf_in from metal_settings"))[0].saw_kerf_in) === 0.1875);
   ok("The numbers: a 3/16\" kerf is saved", Number((await q("select saw_kerf_in from metal_settings"))[0].saw_kerf_in) === 0.1875);
+  await p.waitForSelector("#rules"); await p.fill("#rules [name=maxMb]", "100"); await p.click("#rules button[type=submit]");    // 16 Dec: up to 100 MB
+  await until(async () => Number((await q("select max_nest_mb from metal_settings"))[0].max_nest_mb) === 100);
+  const mb100 = Number((await q("select max_nest_mb from metal_settings"))[0].max_nest_mb) === 100;
+  await p.waitForSelector("#rules"); await p.fill("#rules [name=maxMb]", "101"); await p.click("#rules button[type=submit]"); await p.waitForTimeout(800);
+  ok("The numbers: the largest nest file takes 100 MB, says Up to 100, and 101 doesn't save", mb100 && Number((await q("select max_nest_mb from metal_settings"))[0].max_nest_mb) === 100
+     && /Up to 100\./.test(await text(p, "#rules")) && (await p.getAttribute("#rules [name=maxMb]", "max")) === "100");
   await p.click("nav.tabs [data-tab=nests]"); await p.waitForSelector("details.run");
   t = await text(p, "#app");
   const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 9000 }), p.click("#exp")]);

@@ -85,7 +85,7 @@
    writes (metal_nest.sql). Managers only. To cut: every part and its count, by tube and job. Nests: every nest written, stick
    by stick, and the export. Setup: the nesting numbers and how long a full stick of each tube is. Nothing here plans or
    writes a nest; that happens at the Dragon's computer, where the part files are. */
-var PAGE_VERSION = "2026-12-14.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-16.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -244,7 +244,7 @@ if (typeof document !== "undefined") (function () {
         <label>Taken off every length entered (inches)<input name="trim" type="number" step="0.125" min="0" max="6" value="${esc(R.trim)}"><small>For damaged ends and short sticks. Full sticks and cutoffs alike.</small></label>
         <label>Shortest piece worth keeping (inches)<input name="keep" type="number" step="0.5" min="6" max="120" value="${esc(R.keep)}"><small>A leftover under this is scrap.</small></label>
         <label>The saw's kerf (inches)<input name="kerf" type="number" step="0.0625" min="0" max="1" value="${esc(R.kerf)}"><small>Lost after each piece sawn by hand from a leftover.</small></label>
-        <label>Largest nest file (MB)<input name="maxMb" type="number" step="1" min="1" max="40" value="${esc(R.maxMb)}"><small>A bigger nest is split into several files by stick.</small></label>
+        <label>Largest nest file (MB)<input name="maxMb" type="number" step="1" min="1" max="100" value="${esc(R.maxMb)}"><small>Up to 100. A bigger nest is split into several files by stick.</small></label>
       </div><p style="margin:14px 0 0"><button class="btn or" type="submit">Save the numbers</button> <span class="small muted">${R.set_by ? "Last set by " + esc(R.set_by) + (R.set_at ? " " + esc(day(R.set_at)) : "") + "." : ""} Fixed by Dragon: 0.155" trimmed off the front of every stick, 0.5" between parts.</span></p></form></div>`;
     return h;
   }

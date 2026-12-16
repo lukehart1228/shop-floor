@@ -74,6 +74,14 @@ job=$(as $BT "select x ->> 'job' || '|' || (x ->> 'in_production') || '|' || (x 
   && pass "Two readings become two parts with their job's name and 80 owed; a STEP's reading is refused; only the office sets the stick length (240) and the numbers (kerf 3/16\"); a dead zone under 10.035\" is refused" \
   || fail "readings: read '$r' step '$r2' tube-as-machine '$ts' tube '$tl' kerf '$ns' kerf-as-machine '$nb2' low '$nlow' job '$job'"
 $P -c "update metal_settings set saw_kerf_in = 0.125 where id" >/dev/null
+# 16 Dec: the largest nest file goes up to 100 MB (it was 40), through the API and on the table itself
+m100=$(as $LUKE "select metal_settings_save('{\"maxMb\": 100}') ->> 'maxMb'"); m101=$(as $LUKE "select metal_settings_save('{\"maxMb\": 101}')")
+mbt=$(as $BT "select metal_settings_save('{\"maxMb\": 50}')"); mtb=$($P -c "update metal_settings set max_nest_mb = 101 where id" 2>&1)
+mnow=$($P -c "select max_nest_mb from metal_settings")
+[ "$m100" = "100" ] && echo "$m101" | grep -q "between 1 and 100 MB" && refused "$mbt" && echo "$mtb" | grep -q "metal_settings_max_nest_mb_check" && [ "$mnow" = "100" ] \
+  && pass "The largest nest file: a manager sets 100 MB; 101 is refused in words and by the table itself; the Bend-Tech's login can't change it" \
+  || fail "largest nest file: 100 '$m100' 101 '$m101' as machine '$mbt' table '$mtb' now '$mnow'"
+$P -c "update metal_settings set max_nest_mb = 8 where id" >/dev/null
 
 # ---- 4. a nest through the API
 R1=1f1f1f1f-0000-4000-8000-000000000001

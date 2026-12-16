@@ -123,11 +123,16 @@ create table if not exists metal_settings (
   trim_in       numeric not null default 1      check (trim_in between 0 and 6),
   keep_in       numeric not null default 28     check (keep_in between 6 and 120),
   saw_kerf_in   numeric not null default 0.125  check (saw_kerf_in between 0 and 1),
-  max_nest_mb   numeric not null default 8      check (max_nest_mb between 1 and 40),
+  max_nest_mb   numeric not null default 8      check (max_nest_mb between 1 and 100),
   set_by_name   text not null default 'Starting values (Luke, 14 Dec)',
   set_at        timestamptz not null default now()
 );
 insert into metal_settings (id) values (true) on conflict (id) do nothing;
+-- 16 Dec (Luke): the largest nest file goes up to 100 MB (it was 40). Measured with the app's own nest code: a 100 MB nest
+-- takes about 12 s and 1.8 GB of Chrome's memory to build and check; 200 MB took 3.5 GB, near where Chrome stops a tab.
+-- A database made before today has the 40 MB rule on the table, so it is put back with the new top; safe to run twice.
+alter table metal_settings drop constraint if exists metal_settings_max_nest_mb_check;
+alter table metal_settings add constraint metal_settings_max_nest_mb_check check (max_nest_mb between 1 and 100);
 
 -- what the planner and the database both go by, as one object
 create or replace function metal_rules() returns jsonb
@@ -147,7 +152,7 @@ begin
   if t is not null and t not between 0 and 6 then raise exception 'What comes off an entered length is between 0" and 6".'; end if;
   if k is not null and k not between 6 and 120 then raise exception 'The shortest piece worth keeping is between 6" and 120".'; end if;
   if s is not null and s not between 0 and 1 then raise exception 'The saw''s kerf is between 0" and 1".'; end if;
-  if m is not null and m not between 1 and 40 then raise exception 'The largest nest file is between 1 and 40 MB.'; end if;
+  if m is not null and m not between 1 and 100 then raise exception 'The largest nest file is between 1 and 100 MB.'; end if;
   update metal_settings set dead_zone_in = coalesce(d, dead_zone_in), trim_in = coalesce(t, trim_in), keep_in = coalesce(k, keep_in),
          saw_kerf_in = coalesce(s, saw_kerf_in), max_nest_mb = coalesce(m, max_nest_mb), set_by_name = my_name(), set_at = now()
    where id;
@@ -647,8 +652,10 @@ begin
 
   -- 2: the switch and the numbers
   select count(*) into n from metal_switch;
-  select count(*) into m from metal_settings where dead_zone_in >= 10.035 and trim_in >= 0 and keep_in >= 6;
-  res := res || check_row(2, 'The switch is there (on for test, off for live until select metal_nest_switch(true);), and the office''s numbers keep the dead zone at 10.035" or more',
+  select count(*) into m from metal_settings where dead_zone_in >= 10.035 and trim_in >= 0 and keep_in >= 6 and max_nest_mb between 1 and 100
+     and exists (select 1 from pg_constraint where conrelid = 'metal_settings'::regclass and conname = 'metal_settings_max_nest_mb_check'
+                   and pg_get_constraintdef(oid) like '%100%');
+  res := res || check_row(2, 'The switch is there (on for test, off for live until select metal_nest_switch(true);), and the office''s numbers keep the dead zone at 10.035" or more and the largest nest file at 100 MB or less',
     n = 1 and m = 1, format('Found %s switch row(s) and %s good row(s) of numbers. Run metal_nest.sql again.', n, m));
 
   select id into mgr from profiles where role in ('manager', 'admin') and active order by full_name limit 1;
@@ -726,10 +733,15 @@ begin
       v := metal_tube_save(tube, 240);
       begin v := metal_settings_save('{"dead": 9}'); ok := false; msg := 'The dead zone was set below the machine''s own.';
       exception when others then ok := ok and sqlerrm like '%10.035%'; end;
+      -- the largest nest file, in blocks of its own so a database still on the old top fails this line only
+      begin v := metal_settings_save('{"maxMb": 101}'); ok := false; msg := 'The largest nest file was set above 100 MB.';
+      exception when others then if sqlerrm not like '%100 MB%' then ok := false; msg := 'The largest nest file''s top isn''t 100 MB yet (' || sqlerrm || '). Run metal_nest.sql again.'; end if; end;
+      begin v := metal_settings_save('{"maxMb": 100}'); ok := ok and (v ->> 'maxMb')::numeric = 100;
+      exception when others then ok := false; msg := 'The largest nest file can''t be set to 100 MB (' || sqlerrm || '). Run metal_nest.sql again.'; end;
       execute 'reset role';
       ok := ok and (select stick_length_in = 240 from metal_tubes where material_name = tube) and not exists (select 1 from metal_runs where id = r1);
     exception when others then execute 'reset role'; ok := false; msg := 'Error: ' || sqlerrm; end;
-    res := res || check_row(5, 'A full stick is refused until the office has set that tube''s stick length; only a manager sets it; the dead zone can''t go below 10.035"', ok, msg);
+    res := res || check_row(5, 'A full stick is refused until the office has set that tube''s stick length; only a manager sets it; the dead zone can''t go below 10.035"; the largest nest file goes up to 100 MB and no higher', ok, msg);
 
     -- 6: the stick rule, checked again by the database; more than is owed; a part that isn't plain sawn by hand
     begin
