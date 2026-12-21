@@ -3,7 +3,7 @@
 // through the real functions and a real folder (Chromium's private one stands in for the Dragon computer's).
 //   - Get files, then the Nest tab: the parts read from the folder, by tube, with what's to cut
 //   - a plan from cutoffs alone, then with the office's stick length; a job left out stays out; "already have";
-//     full sticks limited; the Mark switch
+//     full sticks limited; the Mark switch; (16 Dec) every job in a tube left out: the tube keeps its card and Put a job back
 //   - Write the nest: the file in the folder's Nests folder passes the check and holds the plan; the database holds its parts
 //   - Cut, Not all of it came off, Not cut after all, Done with this nest
 //   - a new revision at a new length asks before the count is trusted
@@ -253,6 +253,34 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   ok("Save the file again writes the same nest over itself (ID numbers aside)", /Saved again/.test(await nestText(p)) && Object.keys(again).length === names.length + 1
     && Buffer.from(again[name2], "base64").toString().replace(/ID: \{.*\}/g, "") === txt2.replace(/ID: \{.*\}/g, ""));
   await p.click("[data-act=sure]"); await p.click("[data-act=done]"); await idle(p);
+
+  // ---- 7b. 16 Dec: every job left in a tube is left out; the tube keeps a way back ----
+  const T2 = `[data-tube='${TWO.replace(/'/g, "\\'")}']`;
+  await p.waitForSelector(`#nestArea [data-act=plan]${T2}`, { timeout: 9000 });
+  const cardOf = (tube) => p.$$eval("#nestArea section.tube", (es, tube) => (es.find(e => e.querySelector("h3")?.textContent === tube) || {}).innerText || "", tube);
+  t = await cardOf(TWO);
+  ok("On the Nest tab's tubes, a tube with a job left out says so beside what's to cut (2\" tube: PROJ-00502 is out; the 1\" tube has none)", /to cut · 1 job · .*1 job left out/.test(t) && /Plan a nest/.test(t) && !/left out/.test(await cardOf(ONE)), t);
+  await p.click(`#nestArea [data-act=plan]${T2}`); await p.waitForSelector("#nestArea [data-act=job][data-project='PROJ-00418']");
+  await p.click("#nestArea [data-act=job][data-project='PROJ-00418']"); await idle(p);
+  await until(async () => (await q("select left_out from metal_job_out where project_id = 'PROJ-00418'"))[0]?.left_out === true);
+  await p.click("#nestArea [data-act=home]"); await p.waitForSelector("#nestArea [data-act=plan]", { timeout: 9000 });
+  const owed418 = (await q("select coalesce(sum(owed), 0)::int n from v_metal_parts where project_id = 'PROJ-00418' and material_name = $1", [TWO]))[0].n;
+  t = await nestText(p);
+  const card2 = await cardOf(TWO);
+  ok(`Both jobs in the 2" tube left out: the tube still has its card, saying nothing to cut now and naming PROJ-00418 (${owed418} to cut) and PROJ-00502 (80), with Put a job back`,
+    owed418 > 0 && /Nothing to cut now\. Left out: PROJ-00418 \(\d+ to cut/.test(card2) && card2.includes(`PROJ-00418 (${owed418} to cut`) && /PROJ-00502 \(80 to cut/.test(card2) && /Put a job back/.test(card2)
+    && !new RegExp("Nothing to cut in:[^\\n]*" + TWO.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&")).test(t), card2 || t.slice(0, 500));
+  await shot(p, "4b both jobs left out");
+  await p.click(`#nestArea [data-act=plan]${T2}`); await p.waitForSelector("#nestArea [data-act=job][data-project='PROJ-00418']");
+  t = await nestText(p);
+  ok("Put a job back opens the tube: both chips say left out, and the plan says every job here is left out", (await p.$$("#nestArea .chip.out[data-act=job]")).length === 2 && /No parts to nest: every job here is left out/.test(t), t.slice(0, 400));
+  await p.click("#nestArea [data-act=job][data-project='PROJ-00418']"); await idle(p);
+  await until(async () => (await q("select left_out from metal_job_out where project_id = 'PROJ-00418'"))[0]?.left_out === false);
+  await p.click("#nestArea [data-act=home]"); await p.waitForSelector(`#nestArea [data-act=plan]${T2}.go`, { timeout: 9000 }).catch(() => {});
+  t = await cardOf(TWO);
+  ok(`Tapping PROJ-00418 puts it back: the database says so, and the tube has Plan a nest again with ${owed418} to cut and 1 job left out`, (await q("select left_out from metal_job_out where project_id = 'PROJ-00418'"))[0].left_out === false
+    && !!(await p.$(`#nestArea [data-act=plan]${T2}.go`)) && new RegExp(`${owed418} to cut · 1 job · .*1 job left out`).test(t) && s.errs.length === 0, t.slice(0, 400) + s.errs.join("; "));
+  await shot(p, "4c one put back");
 
   // ---- 8. a new revision at a new length asks ----
   await send("PROJ-00418", "TA-01", "Post Leg", tab);                 // revision 2: the 12.1425" part in the leg's place

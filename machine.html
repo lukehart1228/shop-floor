@@ -139,7 +139,7 @@
 <script src="sf-common-2026-11-17.1.js"></script>
 <script src="sf-nest.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-14.2";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-16.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* The Homag router's and the Bend-Tech's computers (Chrome). Files sent from the Prototype lab wait here; Get files saves
    them into the folder chosen on this computer, checks each against its fingerprint, records the pickup, and clears the
@@ -516,7 +516,9 @@ if (typeof document !== "undefined") (function () {
     const jobs = new Map();
     for (const p of all) { if (!jobs.has(p.project_id)) jobs.set(p.project_id, { project: p.project_id, name: p.job, due: p.due, inProd: p.in_production, out: p.left_out, parts: [], owed: 0 }); const j = jobs.get(p.project_id); j.parts.push(p); j.owed += p.owed; }
     const list = [...jobs.values()].sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999") || a.project.localeCompare(b.project));
-    return { tube, all, jobs: list, owed: live.reduce((t, p) => t + p.owed, 0), run: openRun(tube), row: tubeRow(tube) };
+    // 16 Dec: parts still owed in jobs left out, so a tube with only those keeps a way back to its chips
+    const outJobs = list.filter(j => j.out && j.owed > 0);
+    return { tube, all, jobs: list, owed: live.reduce((t, p) => t + p.owed, 0), outJobs, outOwed: outJobs.reduce((t, j) => t + j.owed, 0), run: openRun(tube), row: tubeRow(tube) };
   }
   /** The plan for a tube from what's entered: parts that can be nested now, cutoffs, full sticks. */
   function planOf(tube) {
@@ -572,7 +574,8 @@ if (typeof document !== "undefined") (function () {
   function homeScreen() {
     const B = nest.board, waiting = B.files.filter(f => !f.got), trouble = B.files.filter(f => f.got && nest.parsed.get(f.id) && nest.parsed.get(f.id).error);
     const tubes = [...new Set(B.parts.map(p => p.material).concat(B.runs.map(r => r.material)))].sort().map(tubeSummary);
-    const busyTubes = tubes.filter(t => t.owed > 0 || t.run), idle = tubes.filter(t => !(t.owed > 0 || t.run));
+    const busyTubes = tubes.filter(t => t.owed > 0 || t.run), outTubes = tubes.filter(t => !(t.owed > 0 || t.run) && t.outOwed > 0), idle = tubes.filter(t => !(t.owed > 0 || t.run) && !(t.outOwed > 0));
+    const outWords = (t) => t.outJobs.map(j => `${esc(j.project)} (${j.owed} to cut${j.due ? `, due ${esc(dueOf(j.due))}` : ""})`).join(", ");
     const asks = B.parts.filter(p => p.ask);
     let h = `<section class="card"><h2>Nest</h2><p class="sub">Every job’s parts, by tube. Pick a tube, say what tube you have, and the nest file is written for Dragon.</p>`;
     if (waiting.length) h += `<div class="bad">${plural(waiting.length, "part file is", "part files are")} waiting. <button class="link" data-act="files">Get ${waiting.length === 1 ? "it" : "them"} on the Files tab</button> so ${waiting.length === 1 ? "it’s" : "they’re"} counted here.</div>`;
@@ -581,14 +584,16 @@ if (typeof document !== "undefined") (function () {
       ${p.cut_dragon + p.cut_hand} already made. Do they still count?
       <div style="margin-top:8px"><button data-act="keep" data-id="${p.id}">They still count</button> <button data-act="restart" data-id="${p.id}">Start the count again</button></div></div>`;
     h += `</section>`;
-    if (!busyTubes.length) h += `<section class="card"><h3>Nothing to cut</h3><p class="sub">${B.parts.length ? "Every part on this computer is cut or in a job that’s left out." : "When a job’s Dragon part files are on this computer, its parts show here."}</p></section>`;
+    if (!busyTubes.length && !outTubes.length) h += `<section class="card"><h3>Nothing to cut</h3><p class="sub">${B.parts.length ? "Every part on this computer is cut." : "When a job’s Dragon part files are on this computer, its parts show here."}</p></section>`;
     for (const t of busyTubes) {
       const jobs = t.jobs.filter(j => !j.out && j.owed > 0), soon = jobs.find(j => j.due);
       h += `<section class="card tube"><div class="trow"><div><h3>${esc(t.tube)}</h3>`;
       if (t.run) { const cut = t.run.sticks.filter(s => s.cut_at).length; h += `<p class="sub">Nest written ${esc(when(t.run.made_at))}: ${cut} of ${plural(t.run.sticks.length, "stick")} cut.${t.owed ? ` ${t.owed} more to cut after it.` : ""}</p>`; }
-      else h += `<p class="sub"><b>${t.owed} to cut</b> · ${plural(jobs.length, "job")}${soon ? ` · soonest due ${esc(dueOf(soon.due))}` : ""}${t.row.stick ? "" : " · the office hasn’t set this tube’s stick length, so cutoffs only"}</p>`;
+      else h += `<p class="sub"><b>${t.owed} to cut</b> · ${plural(jobs.length, "job")}${soon ? ` · soonest due ${esc(dueOf(soon.due))}` : ""}${t.outJobs.length ? ` · ${plural(t.outJobs.length, "job")} left out` : ""}${t.row.stick ? "" : " · the office hasn’t set this tube’s stick length, so cutoffs only"}</p>`;
       h += `</div><button class="go big" data-act="${t.run ? "run" : "plan"}" data-tube="${esc(t.tube)}">${t.run ? "Open the nest" : "Plan a nest"}</button></div></section>`;
     }
+    for (const t of outTubes)
+      h += `<section class="card tube"><div class="trow"><div><h3>${esc(t.tube)}</h3><p class="sub">Nothing to cut now. Left out: ${outWords(t)}.</p></div><button data-act="plan" data-tube="${esc(t.tube)}">Put a job back</button></div></section>`;
     if (idle.length) h += `<p class="sub">Nothing to cut in: ${idle.map(t => esc(t.tube)).join(" · ")}</p>`;
     if ((B.lately || []).length) h += `<section class="card"><h3>Nests lately</h3><ul class="files">${B.lately.map(r => `<li><span class="fname">${esc(r.name)}<span class="meta">${esc(r.material)} · written ${esc(when(r.made_at))}</span></span><span class="tag ${r.cut === r.sticks ? "ok" : "wait"}">${r.cut} of ${plural(r.sticks, "stick")} cut</span></li>`).join("")}</ul></section>`;
     return h;
