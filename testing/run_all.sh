@@ -93,6 +93,7 @@ run test_qc_floor_db       none  F=$NEWSQL/qc_floor.sql SQL=$NEWSQL -- bash $B/t
 run test_metal_nest_db     none  F=$NEWSQL/metal_nest.sql SQL=$NEWSQL -- bash $B/test_metal_nest_db.sh   # 14 Dec: Dragon nests, the database through the login path; the old database; check_metal_nest()'s 11 lines broken 20 ways
 run test_metal_cut_db      none  F=$NEWSQL/metal_cut.sql SQL=$NEWSQL -- bash $B/test_metal_cut_db.sh   # 14 Dec: Metal-Cut, the database through the login path: go-live, counting, the Dragon's side; the Bend-Tech's login as Metal-Cut's; the old database; check_metal_cut()'s 13 lines each broken
 run test_stick_errors_db   none  F=$NEWSQL/metal_stick_errors.sql SQL=$NEWSQL -- bash $B/test_stick_errors_db.sh   # 21 Dec: Stick had errors and Re-nest the misses, the database through the login path; the old database (the file twice, metal_nest.sql after it); check_metal_stick_errors()'s 6 lines each broken
+run test_quoted_hours_db   none  F=$NEWSQL/quoted_hours.sql SQL=$NEWSQL -- bash $B/test_quoted_hours_db.sh   # 21 Dec: quoted hours, on live's database twice with nothing else changed, 73 after it, check_quoted_hours()'s 7 lines each broken
 fi
 
 # 4. pages, no browser engine (two sections)
@@ -159,6 +160,7 @@ run test_machine_files     seed  OUT=$P $PW -- node test_machine_files.js
 run test_machine_folder    seed  PAGE=$P/machine.html LIVEPAGE=$REPO/machine.html DIR=$P $PW -- node test_machine_folder.js   # 24 Nov (hotfix): the Machine files folder box always fills in
 want test_step_chromium && row test_step_chromium skipped "retired 11 Nov: step.html left GitHub (the 3D viewer is test_design_viewer_chromium)"
 run test_zip_drop          seed  OUT=$P $PW -- node test_zip_drop.js
+run test_quoted_hours_page seed  OUT=$P $PW -- bash -c "node test_quoted_hours_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_quoted_hours_page.js"   # 21 Dec: Project Handoff saves the quoted hours; then the new page on the old database
 run test_zip_filing_chromium seed OUT=$P $PW -- node test_zip_filing_chromium.js
 run test_arrow_po          seed  PAGE=$PAGE $PW -- node test_arrow_po.js
 run test_arrow_po_remake   seed  OUT=$P $PW -- node test_arrow_po_remake.js   # 4 Nov: Make it again; the office PDF as Luke's template
