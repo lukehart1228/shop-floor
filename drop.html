@@ -153,7 +153,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script src="sf-common-2026-11-17.1.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-15.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-21.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ----
    The zip format is 11_SHOP_FLOOR_ZIP.md (format 1; format 2 with Design/; format 3, 3 Nov: Files/Metal, one folder per item
@@ -502,6 +502,78 @@ function sheetQcSections(pkg) {
   }
   return out;
 }
+/* The job's quoted hours (quoted_hours.sql, 21 Dec; the file's format is QUOTED_HOURS.md v2): Files/Other/Quoted hours.json in a
+   job's zip, with an upload file or on its own. The page reads it so Luke sees what's in it before Send; the database reads it
+   again and keeps it. A file that can't be read never stops the zip: it's filed as before, not saved, and the page says why.
+   The same rules as quoted_hours_read() in quoted_hours.sql.
+   → { found: false } or { found: true, why } or { found: true, data, lines, total, noQty: [pcs_item], off: [pcs_item], unknown: [code], missing: [code] } */
+const HOURS_PATH = "Files/Other/Quoted hours.json", HOURS_DEPTS = ["wood", "caseworks", "metal", "finish", "assembly", "delivery"];
+function quotedHours(plan) {
+  const f = plan.files.find(x => x.path === HOURS_PATH);
+  if (!f || !plan.job) return { found: false };
+  const bad = (why) => ({ found: true, why });
+  let d; try { d = JSON.parse(new TextDecoder().decode(f.data)); } catch (e) { return bad("it isn't valid JSON"); }
+  if (!d || typeof d !== "object" || d.kind !== "shop-floor-quoted-hours") return bad("it isn't a quoted hours file (its kind isn't shop-floor-quoted-hours)");
+  if (d.format !== 1) return bad(`it says format ${d.format ?? "nothing"}, and this reads format 1`);
+  if (d.project_id !== plan.job) return bad(`it is for ${d.project_id || "no job"}, and the zip is for ${plan.job}`);
+  if (d.source != null && typeof d.source !== "string") return bad("its source should be the PCS's file name");
+  if (!Array.isArray(d.lines) || !d.lines.length) return bad("it has no lines");
+  if (d.lines.length > 300) return bad("it has more than 300 lines");
+  const num = (v, what) => { if (v === undefined || v === null) return null;
+    if (typeof v !== "number") throw new Error(`${what} should be a number`);
+    if (!(v >= 0 && v <= 100000)) throw new Error(`${what} should be 0 or more, and at most 100000`); return v; };
+  const word = (v) => typeof v === "string" && v.trim().length >= 1 && v.trim().length <= 80;
+  let total = 0; const noQty = [], off = [], codes = new Set();
+  try {
+    d.lines.forEach((l, i) => {
+      let at = `line ${i + 1}`;
+      if (!l || typeof l !== "object" || Array.isArray(l)) throw new Error(`${at} isn't an object`);
+      if (!word(l.pcs_item)) throw new Error(`${at} has no pcs_item`);
+      at += ` (${l.pcs_item.trim()})`;
+      if (l.item_codes != null && !Array.isArray(l.item_codes)) throw new Error(`${at}'s item_codes should be a list`);
+      const its = l.item_codes || [];
+      if (its.length > 200) throw new Error(`${at} has more than 200 item codes`);
+      if (!its.every(word)) throw new Error(`${at}'s item_codes should be words`);
+      for (const k of ["lane", "category"]) {
+        if (l[k] != null && typeof l[k] !== "string") throw new Error(`${at}'s ${k} should be words`);
+        if (l[k] && l[k].trim().length > 80) throw new Error(`${at}'s ${k} is over 80 letters`);
+      }
+      const h = l.hours_per_unit;
+      if (!h || typeof h !== "object" || Array.isArray(h)) throw new Error(`${at} has no hours_per_unit`);
+      const [wo, quoted, ordered, pcs] = ["qty_work_order", "qty_quoted", "qty_ordered", "total_per_unit"].map(k => num(l[k], `${at}'s ${k}`));
+      const per = {}; for (const k of HOURS_DEPTS) { if (!(k in h)) throw new Error(`${at} has no ${k} hours (0 when there are none)`); per[k] = num(h[k], `${at}'s ${k} hours`) || 0; }
+      const shop = per.wood + per.caseworks + per.metal + per.finish + per.assembly, all = shop + per.delivery;
+      const qty = wo !== null ? wo : (!its.length && shop === 0 ? (ordered !== null ? ordered : quoted) : null);     // quoted_hours_qty()
+      if (qty === null) noQty.push(l.pcs_item.trim()); else total += qty * all;
+      if (pcs !== null && Math.abs(pcs - all) > 0.01) off.push(l.pcs_item.trim());
+      its.forEach(c => codes.add(c.trim()));
+    });
+  } catch (e) { return bad(e.message); }
+  const onSheets = plan.pkg ? new Set(plan.pkg.payload.sheets.map(x => String(x.item_code || "").trim()).filter(Boolean)) : null;
+  return { found: true, data: d, lines: d.lines.length, total, noQty, off,
+           unknown: onSheets ? [...codes].filter(c => !onSheets.has(c)) : [], missing: onSheets ? [...onSheets].filter(c => !codes.has(c)) : [] };
+}
+const hoursText = (n) => `${(Math.round(Number(n) * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 })} hours`;
+/** What the plan says about the quoted hours; nothing for a library-only zip */
+function hoursWords(q, plan) {
+  if (!plan.job) return "";
+  if (!q.found) return plan.pkg ? "No quoted hours in this zip." : "";
+  if (q.why) return `The quoted hours can't be read (${q.why}), so the file is filed but its hours aren't saved. Tell the Outputs project.`;
+  const w = [`${hoursText(q.total)} quoted, on ${q.lines} line${q.lines === 1 ? "" : "s"} from the PCS. Send saves them for the office.`];
+  if (q.noQty.length) w.push(`Not counted, because how many isn't clear: ${q.noQty.join(", ")}.`);
+  if (q.off.length) w.push(`The departments don't add up to the PCS's own total on ${q.off.join(", ")}.`);
+  if (q.unknown.length) w.push(`No sheet has the item code ${q.unknown.join(", ")}.`);
+  if (q.missing.length) w.push(`No quoted hours for ${q.missing.join(", ")}.`);
+  return w.join(" ");
+}
+/** What quoted_hours_save() answered, in words */
+function hoursSaved(r) {
+  const was = Number(r.versions) > 1 && r.first_quote_hours != null && Number(r.first_quote_hours) !== Number(r.total_hours) ? ` The first quote was ${hoursText(r.first_quote_hours)}.` : "";
+  if (r.state === "first") return `Quoted hours saved: ${hoursText(r.total_hours)}.`;
+  if (r.state === "changed") return `Quoted hours changed, so the new ones are saved: ${hoursText(r.total_hours)}.${was}`;
+  if (r.state === "older") return `This zip is older than one already dropped. Its quoted hours are kept, and the newer ones still count: ${hoursText(r.total_hours)}.`;
+  return "The quoted hours were saved before.";
+}
 /** What the plan says about QC sections */
 function qcSectionsWords(q) {
   const sh = (n) => `${n} sheet${n === 1 ? "" : "s"}`, words = [];
@@ -639,6 +711,7 @@ if (typeof document !== "undefined") (function () {
       ${g.backups.length ? `<div class="grp"><h4>Backups, filed and not sent</h4><p class="small" style="margin:0 0 4px">Each part’s Dragon part file goes to the Dragon. Its STEP is filed beside it under Files › Bend-Tech. If the Dragon won’t open a part file, send the STEP from Machine files below (same item and part): it becomes the next revision.</p><ul class="plan">${g.backups.map(f => `<li><b>${esc(f.path.split("/").pop())}</b>
         <span class="small">· item ${esc(f.item)} · ${esc(f.part)} · backs up ${esc(f.backupFor.split("/").pop())}</span></li>`).join("")}</ul></div>` : ""}
       ${g.design.length ? `<div class="grp"><h4>3D models</h4><p class="small" style="margin:0">${g.design.map(f => esc(f.item)).join(", ")}: each made into a 3D view on this PC for Full Custom’s tablet and the office (Fine detail, Z up to start), and filed under Files › Design.</p></div>` : ""}
+      ${hoursWords(quotedHours(plan), plan) ? `<div class="grp"><h4>Quoted hours</h4><p class="small" style="margin:0">${esc(hoursWords(quotedHours(plan), plan))}</p></div>` : ""}
       ${g.filed.length ? `<div class="grp"><h4>Filed in ${esc(plan.job)} › Production › Files</h4><ul class="plan">${g.filed.map(f => li(f)).join("")}</ul></div>` : ""}
       ${g.library.length ? `<div class="grp"><h4>Filed in the library (Claudes Shop System Folder › Database)</h4><ul class="plan">${g.library.map(f => li(f, f.replaces ? " · replaces the one there" : "")).join("")}</ul></div>` : ""}
       <p class="small" style="margin-top:12px">Every file waits on Supabase until the office’s save, on your PC, has filed it in OneDrive and the backup folder; then it comes off Supabase.${plan.job && plan.job.startsWith("TEST-") ? " A TEST- job is never filed." : ""}</p>
@@ -746,6 +819,18 @@ if (typeof document !== "undefined") (function () {
         if (res) { await saveArrowLines(res.work_order_id); await saveTops(res.work_order_id); await saveQcSections(res.work_order_id); }
       }
     }
+    // the job's quoted hours (quoted_hours.sql, 21 Dec): with or without an upload file in the zip, and whether or not the floor
+    // loaded. A database without it files them as before and says so; the same zip dropped again later saves them
+    { const q = quotedHours(plan);
+      if (q.found && q.why) lines.push(`The quoted hours can't be read (${q.why}): filed, not saved.`);
+      else if (q.found) {
+        msg("Saving the quoted hours…");
+        const r = await Promise.resolve(db.rpc("quoted_hours_save", { p_drop: drop.id, p_file: q.data })).catch(e => ({ error: e }));
+        if (r.error && /quoted_hours_save|PGRST202|42883|schema cache/i.test(String(r.error.message) + " " + String(r.error.code)))
+          lines.push("The quoted hours are filed. The database can't save them yet: quoted_hours.sql hasn't run. Drop this zip again once it has.");
+        else if (r.error) sum.problems.push(`The quoted hours weren't saved (${friendly(r.error)}). Drop the zip again.`);
+        else if (r.data) { sum.quoted_hours = { state: r.data.state, total: r.data.total_hours }; lines.push(hoursSaved(r.data)); }
+      } }
     // 3. machine files, through Machine files (machine_files.sql)
     for (const f of plan.files.filter(x => x.machine && x.backupFor)) sum.machines.push({ path: f.path, backup: true });
     for (const f of toSend(plan)) {
