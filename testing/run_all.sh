@@ -92,6 +92,7 @@ run test_extra_tops_db     none  F=$NEWSQL/lumber.sql SQL=$NEWSQL -- bash $B/tes
 run test_qc_floor_db       none  F=$NEWSQL/qc_floor.sql SQL=$NEWSQL -- bash $B/test_qc_floor_db.sh   # 13 Dec: the QC floor screen's database through the login path; the old database; check_qc_floor()'s 13 lines broken 22 ways
 run test_metal_nest_db     none  F=$NEWSQL/metal_nest.sql SQL=$NEWSQL -- bash $B/test_metal_nest_db.sh   # 14 Dec: Dragon nests, the database through the login path; the old database; check_metal_nest()'s 11 lines broken 20 ways
 run test_metal_cut_db      none  F=$NEWSQL/metal_cut.sql SQL=$NEWSQL -- bash $B/test_metal_cut_db.sh   # 14 Dec: Metal-Cut, the database through the login path: go-live, counting, the Dragon's side; the Bend-Tech's login as Metal-Cut's; the old database; check_metal_cut()'s 13 lines each broken
+run test_stick_errors_db   none  F=$NEWSQL/metal_stick_errors.sql SQL=$NEWSQL -- bash $B/test_stick_errors_db.sh   # 21 Dec: Stick had errors and Re-nest the misses, the database through the login path; the old database (the file twice, metal_nest.sql after it); check_metal_stick_errors()'s 6 lines each broken
 fi
 
 # 4. pages, no browser engine (two sections)
@@ -173,6 +174,7 @@ run test_qc_floor_page    seed  OUT=$P $PW -- bash -c "node test_qc_floor_page.j
 run test_qc_drop          seed  OUT=$P $PW -- node test_qc_drop.js   # 13 Dec: the drop page saves each sheet's QC sections from the upload file
 run test_metal_nest_page  seed  OUT=$P $PW -- bash -c "node test_metal_nest_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_metal_nest_page.js"   # 14 Dec: the Nest tab on the Bend-Tech's page with real part files and a real folder, the office's Metal page; then the new page on the old database
 run test_metal_cut_page   seed  OUT=$P $PW -- bash -c "node test_metal_cut_page.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; LIVEPAGE=$NEXT/index.html node test_metal_cut_page.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; LIVEPAGE=$REPO/index.html node test_metal_cut_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_metal_cut_page.js"   # 14 Dec: Metal-Cut on the tablet app: its tabs, the Dragon's counts, Files and Nest inside the app, Metal waiting on it, the manager's menu, switched off; then test's and live's pages on the new database, and the new page on the old one
+run test_stick_errors_page seed  OUT=$P $PW -- bash -c "node test_stick_errors_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_stick_errors_page.js"   # 21 Dec: Stick had errors, Re-nest the misses (-2, -3), the old nest crossed off, the office's whys and export; then the new page on the old database
 fi
 
 if in_group table; then
