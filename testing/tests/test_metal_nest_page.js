@@ -5,7 +5,7 @@
 //   - a plan from cutoffs alone, then with the office's stick length; a job left out stays out; "already have";
 //     full sticks limited; the Mark switch; (16 Dec) every job in a tube left out: the tube keeps its card and Put a job back
 //   - Write the nest: the file in the folder's Nests folder passes the check and holds the plan; the database holds its parts
-//   - Cut, Not all of it came off, Not cut after all, Done with this nest
+//   - Cut, Not all of it came off (21 Dec: Stick had errors, where the database has metal_stick_errors.sql), Not cut after all, Done with this nest
 //   - a new revision at a new length asks before the count is trusted
 //   - the Homag's login, the switch off, and (OLDDB=1) a database without metal_nest.sql: no Nest tab, Files as before
 //   - the office's Metal page: To cut, Nests and the export, Setup (stick length, the numbers); ☰ Metal for managers
@@ -220,11 +220,15 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   let c = (await q("select cut_dragon, cut_hand - hand_n sawn from v_metal_parts where id = $1", [legId]))[0];
   const s1 = want.sticks[0], legs1 = s1.parts.filter(x => x === legId).length, saw1 = (s1.saw.find(x => x.id === legId) || { n: 0 }).n;
   ok(`Cut ✓ on stick 1: it turns to Cut with the time, and its ${legs1} legs${saw1 ? " and " + saw1 + " by saw" : ""} count`, c.cut_dragon === legs1 && c.sawn === saw1 && /Cut \w+ \d+/.test(await text(p, ".card.sk.done")), JSON.stringify(c));
-  await p.click("[data-act=fix][data-no='2']"); await p.waitForSelector("form.fix");
-  await p.fill(`form.fix [data-cut='${legId}']`, "5"); await p.click("form.fix button[type=submit]"); await idle(p);
+  // 21 Dec: on a database with metal_stick_errors.sql the link is Stick had errors (how many came off wrong, and why); without it, Not all of it came off
+  const errorsPage = /Stick had errors/.test(await text(p, "[data-act=fix][data-no='2']"));
+  await p.click("[data-act=fix][data-no='2']"); await p.waitForSelector(errorsPage ? "form.errs" : "form.fix");
+  if (errorsPage) { await p.fill(`form.errs [data-miss='${legId}']`, "2"); await p.click("form.errs [data-act=why][data-why=bad_cut]"); await p.click("form.errs button[type=submit]"); }
+  else { await p.fill(`form.fix [data-cut='${legId}']`, "5"); await p.click("form.fix button[type=submit]"); }
+  await idle(p);
   await until(async () => (await q("select cut from metal_stick_parts where run_id = $1 and stick_no = 2 and part_id = $2", [run.id, legId]))[0].cut === 5);
   c = (await q("select cut, sawn, planned, saw_planned from metal_stick_parts where run_id = $1 and stick_no = 2 and part_id = $2", [run.id, legId]))[0];
-  ok("Not all of it came off stick 2: 5 legs typed, 5 counted, and the screen says the rest are still to cut", c.cut === 5 && c.planned === 7 && /Came off: 5 of 7 Post Leg/.test(await nestText(p)), JSON.stringify(c) + (await nestText(p)).slice(0, 200));
+  ok(`${errorsPage ? "Stick had errors on stick 2: 2 legs bad, so 5" : "Not all of it came off stick 2: 5 legs typed, 5"} counted, and the screen says the rest are still to cut`, c.cut === 5 && c.planned === 7 && /Came off: 5 of 7 Post Leg/.test(await nestText(p)), JSON.stringify(c) + (await nestText(p)).slice(0, 200));
   await p.click("[data-act=uncutstick][data-no='2']"); await idle(p);
   await until(async () => (await q("select cut_at from metal_run_sticks where run_id = $1 and stick_no = 2", [run.id]))[0].cut_at === null);
   ok("Not cut after all: stick 2 is back to not cut and its parts are held again", (await q("select cut_at from metal_run_sticks where run_id = $1 and stick_no = 2", [run.id]))[0].cut_at === null && !!(await p.$("[data-act=cut][data-no='2']")));
