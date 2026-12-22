@@ -83,6 +83,8 @@
   .stick.cut .pc{background:var(--teal-bg); border-color:var(--teal-ink)}
   .card.done{border-left:6px solid var(--teal)}
   .card.sk p{margin:4px 0}
+  .seg.why{flex-wrap:wrap; margin:6px 0 10px} .seg.why button:not(:first-child){border-left:none}
+  .xoff{text-decoration:line-through; color:var(--ink2)}
   .open{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:16px 18px; margin:12px 0; display:flex; flex-direction:column; gap:6px}
   .open b{font-size:22px; word-break:break-word}
   .open .small{color:var(--gray)}
@@ -139,7 +141,7 @@
 <script src="sf-common-2026-11-17.1.js"></script>
 <script src="sf-nest.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-16.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-21.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* The Homag router's and the Bend-Tech's computers (Chrome). Files sent from the Prototype lab wait here; Get files saves
    them into the folder chosen on this computer, checks each against its fingerprint, records the pickup, and clears the
@@ -428,7 +430,7 @@ if (typeof document !== "undefined") (function () {
   // folder. A part file is only ever read. The database keeps the count and checks every nest again before keeping it.
   // =====================================================================================================================
   const NEST_DIR = "Nests";
-  const nest = { board: null, tab: "files", view: { kind: "home" }, parsed: new Map(), busy: false, error: "", note: "", drafts: new Map(), fix: null, sure: false, showParts: false };
+  const nest = { board: null, tab: "files", view: { kind: "home" }, parsed: new Map(), busy: false, error: "", note: "", drafts: new Map(), fix: null, sure: false, showParts: false, renests: new Map(), errWhy: null };
   const nestOn = () => !!(machine === "bendtech" && nest.board && nest.board.on && typeof SFNest !== "undefined");
   const quietRpc = async (fn, args) => { try { const r = await db.rpc(fn, args || {}); return r.error ? null : r.data; } catch (e) { return null; } };
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
@@ -459,10 +461,14 @@ if (typeof document !== "undefined") (function () {
   const whereOf = (p) => `${p.project_id} · ${p.item_id}`;
   const draftOf = (tube) => { if (!nest.drafts.has(tube)) nest.drafts.set(tube, { cutoffs: [], full: "", marks: null }); return nest.drafts.get(tube); };
   const folderReady = () => canFolder && dir && perm === "granted";
+  const errorsOn = () => !!(nest.board && nest.board.errors);   // 21 Dec: Stick had errors and Re-nest the misses (metal_stick_errors.sql)
+  const WHYS = [["bad_cut", "Bad cut"], ["didnt_cut", "Didn’t cut"], ["bad_material", "Bad material"], ["machine_stopped", "Machine stopped"]];
 
   async function loadBoard() {
     if (machine !== "bendtech" || typeof SFNest === "undefined") { nest.board = null; return; }
-    const b = await quietRpc("metal_board");                      // a database without metal_nest.sql, or with the switch off: no Nest tab
+    // 21 Dec: metal_board_errors() is metal_board() with each stick's why and the re-nests (metal_stick_errors.sql); without it, the board as before
+    let b = await quietRpc("metal_board_errors");
+    if (!b) b = await quietRpc("metal_board");                    // a database without metal_nest.sql, or with the switch off: no Nest tab
     nest.board = b && b.on ? b : null;
   }
   /** Read every Dragon part file this computer should hold, from the folder. A file read before and not changed since is
@@ -567,6 +573,8 @@ if (typeof document !== "undefined") (function () {
     const el = $("nestArea"), v = nest.view;
     const err = nest.error ? `<div class="bad">${esc(nest.error)}</div>` : "", note = nest.note ? `<div class="good">${nest.note}</div>` : "";
     if (!folderReady()) { el.innerHTML = `<section class="card"><h2>Nest</h2><p>${canFolder ? "Choose or allow the folder in the box above first. The part files are read from it, and the nest file is saved into it." : "Nesting needs Chrome, with this computer’s folder chosen."}</p></section>`; return; }
+    if (v.kind === "renest") { const r = (nest.board.runs || []).find(x => x.id === v.run); if (r && errorsOn()) { el.innerHTML = err + renestScreen(r); return; } nest.view = v.tube && openRun(v.tube) ? { kind: "run", run: openRun(v.tube).id, tube: v.tube } : { kind: "home" }; }
+    if (nest.view.kind !== v.kind) return renderNest();
     if (v.kind === "plan" && !openRun(v.tube)) el.innerHTML = err + planScreen(v.tube);
     else if (v.kind === "run" || (v.kind === "plan" && openRun(v.tube))) { const r = (nest.board.runs || []).find(x => x.id === v.run) || openRun(v.tube); if (r) el.innerHTML = err + note + runScreen(r); else { nest.view = { kind: "home" }; el.innerHTML = err + note + homeScreen(); } }
     else el.innerHTML = err + note + homeScreen();
@@ -631,16 +639,7 @@ if (typeof document !== "undefined") (function () {
       h += `<p class="sum"><b>${plural(t.sticks, "stick")}</b>${t.cutoffs && t.full ? ` (${plural(t.cutoffs, "cutoff")} and ${t.full} full)` : t.cutoffs ? ` (${t.cutoffs === 1 ? "a cutoff" : "all cutoffs"})` : ""} · <b>${t.parts}</b> on the Dragon${t.sawn ? `, <b>${t.sawn}</b> by saw` : ""} · scrap ${tape(t.scrap)}${t.back > 0 ? ` · ${tape(t.back)} back on the rack` : ""}</p>`;
       if (P.together != null && P.apart > P.together) h += `<p class="small">On full sticks alone, these jobs together take ${P.together}; one job at a time would take ${P.apart}.</p>`;
       if (pl.left.length) h += `<div class="bad"><b>${plural(t.unplaced, "part")} won’t fit</b> on the tube entered and ${t.unplaced === 1 ? "stays" : "stay"} to cut: ${pl.left.map(x => { const p = partById(x.id); return `${x.n} × ${esc(p.part)} (${esc(whereOf(p))})`; }).join(", ")}.</div>`;
-      // sticks that come out the same are shown once: Sticks 2 to 9, eight full sticks, each like this
-      const groups = [];
-      pl.sticks.forEach((st, i) => { const k = [st.kind, st.given, st.parts.join(","), JSON.stringify(st.saw)].join("|"), g = groups[groups.length - 1];
-        if (g && g.k === k && st.kind === "full") g.to = i + 1; else groups.push({ k, st, from: i + 1, to: i + 1 }); });
-      for (const g of groups) {
-        const st = g.st, n = g.to - g.from + 1;
-        const pieces = st.parts.map(id => { const p = partById(id); return { len: Number(p.length), label: `${p.part} ${dec3(Number(p.length))} · ${whereOf(p)}`, short: p.part, job: p.project_id }; });
-        h += `<div class="stk" data-sticks="${n}"><h3>${n > 1 ? `Sticks ${g.from} to ${g.to} · ${n} full ${feet(Number(st.entered))} sticks, each like this` : stickTitle(st.kind, st.entered, g.from)}</h3>${stickBar(st.given, pieces, st.tail, R.dead, false)}
-          <p>${groupParts(st.parts).map(x => partWords(x.id, x.n)).join(" · ")}</p><p class="left">${leftoverWords(st.tail, st.cls, st.saw, st.left, st.leftCls)}</p></div>`;
-      }
+      h += planSticks(pl, R);
       for (const c of pl.notUsed) h += `<p class="small">The ${tape(c.entered)} cutoff isn’t used: ${P.can.length && !pl.left.length && pl.sticks.length ? "everything is already on other sticks, or nothing fits it" : "nothing fits it"}.</p>`;
       const old = P.can.map(readOf).filter(r => r.version !== SFNest.DRAGON_VERSION);
       if (old.length) h += `<p class="small">Some part files were saved by Dragon ${esc([...new Set(old.map(r => r.version))].join(", "))}; this was learned on ${SFNest.DRAGON_VERSION}. Look the nest over in Dragon before cutting.</p>`;
@@ -648,26 +647,118 @@ if (typeof document !== "undefined") (function () {
     }
     return h + `</section>`;
   }
+  // sticks that come out the same are shown once: Sticks 2 to 9, eight full sticks, each like this
+  function planSticks(pl, R) {
+    let h = "";
+    const groups = [];
+    pl.sticks.forEach((st, i) => { const k = [st.kind, st.given, st.parts.join(","), JSON.stringify(st.saw)].join("|"), g = groups[groups.length - 1];
+      if (g && g.k === k && st.kind === "full") g.to = i + 1; else groups.push({ k, st, from: i + 1, to: i + 1 }); });
+    for (const g of groups) {
+      const st = g.st, n = g.to - g.from + 1;
+      const pieces = st.parts.map(id => { const p = partById(id); return { len: Number(p.length), label: `${p.part} ${dec3(Number(p.length))} · ${whereOf(p)}`, short: p.part, job: p.project_id }; });
+      h += `<div class="stk" data-sticks="${n}"><h3>${n > 1 ? `Sticks ${g.from} to ${g.to} · ${n} full ${feet(Number(st.entered))} sticks, each like this` : stickTitle(st.kind, st.entered, g.from)}</h3>${stickBar(st.given, pieces, st.tail, R.dead, false)}
+        <p>${groupParts(st.parts).map(x => partWords(x.id, x.n)).join(" · ")}</p><p class="left">${leftoverWords(st.tail, st.cls, st.saw, st.left, st.leftCls)}</p></div>`;
+    }
+    return h;
+  }
+  // ---------- 21 Dec: Stick had errors, and re-nesting the misses ----------
+  const missedOn = (st) => !st.cut_at ? 0 : (st.parts || []).reduce((t, x) => t + (x.planned - (x.cut == null ? x.planned : x.cut)) + (x.saw - (x.sawn == null ? x.saw : x.sawn)), 0);
+  const renestName = (r) => `${r.renest ? String(r.name).replace(/-\d+$/, "") : r.name}-${(r.renest ? r.renest.no : 1) + 1}`;
+  const renestDraft = (id) => { if (!nest.renests.has(id)) nest.renests.set(id, { cutoffs: [] }); return nest.renests.get(id); };
+  /** What a re-nest holds and plans: the misses and everything on the sticks not cut yet, on those sticks and the
+      leftovers he measured; a full stick is added only if they don't fit. */
+  function renestOf(r) {
+    const R = nest.board.rules, row = tubeRow(r.material), d = renestDraft(r.id);
+    const counts = new Map(), missed = new Map(), live = r.sticks.filter(s => !s.released_at), uncut = live.filter(s => !s.cut_at);
+    for (const s of live) for (const x of s.parts || []) {
+      const m = s.cut_at ? (x.planned - (x.cut == null ? x.planned : x.cut)) + (x.saw - (x.sawn == null ? x.saw : x.sawn)) : 0, n = s.cut_at ? m : x.planned + x.saw;
+      if (n > 0) counts.set(x.part_id, (counts.get(x.part_id) || 0) + n);
+      if (m > 0) missed.set(x.part_id, (missed.get(x.part_id) || 0) + m);
+    }
+    const parts = [], cant = [];
+    for (const [id, n0] of counts) {
+      const p = partById(id), rd = p && readOf(p);
+      const why = !p ? "no longer listed" : p.job_gone ? "its job has left production" : p.ask ? "waiting for an answer about its count (All tubes)" : p.stale ? "a newer revision is waiting: Get files" : !rd ? "its file couldn’t be read" : "";
+      if (why) { cant.push({ id, n: n0, why }); continue; }
+      const n = Math.min(n0, p.owed + p.in_nest);                   // never more than will be owed once the old nest is finished
+      if (n > 0) parts.push({ id, length: rd.length, owed: n, plain: rd.plain });
+    }
+    const fullUncut = row.stick ? uncut.filter(s => s.kind === "full" && Number(s.entered) === Number(row.stick)).length : 0;
+    const cutoffs = uncut.filter(s => !(s.kind === "full" && row.stick && Number(s.entered) === Number(row.stick))).map(s => Number(s.entered)).concat(d.cutoffs);
+    let plan = null, added = 0;
+    for (let k = 0; k <= 300; k++) {
+      plan = SFNest.plan({ parts, cutoffs, full: row.stick ? { length: Number(row.stick), count: fullUncut + k } : null, rules: R });
+      added = k; if (!plan.left.length || !row.stick) break;
+    }
+    const total = [...missed.values()].reduce((a, b) => a + b, 0);
+    return { plan, parts, cant, missed, counts, uncut, fullUncut, cutoffs, added, total, row, d, name: renestName(r) };
+  }
+  function renestScreen(r) {
+    const P = renestOf(r), pl = P.plan, R = nest.board.rules;
+    const stickWords = (s) => `Stick ${s.no} (${s.kind === "cutoff" ? `the ${tape(Number(s.entered))} cutoff` : `a full ${feet(Number(s.entered))} stick`})`;
+    let h = `<section class="card"><button class="link" data-act="run" data-tube="${esc(r.material)}">← Back to the nest</button><h2 style="margin-top:6px">Re-nest the misses · ${esc(r.material)}</h2>
+      <p class="sub">What came off wrong is planned again with every stick of this nest not cut yet. A stick is added only if they don’t fit. It becomes a new nest file, <b>${esc(P.name)}</b>.</p>`;
+    h += `<h3 class="step"><span>1</span> What goes in</h3><ul>`;
+    for (const [id, n] of P.counts) { const m = P.missed.get(id) || 0, rest = n - m;
+      h += `<li>${partWords(id, n)}: ${[m ? `${m} came off wrong` : "", rest ? `${rest} on sticks not cut yet` : ""].filter(Boolean).join(", ")}</li>`; }
+    h += `</ul>`;
+    if (P.cant.length) h += `<div class="bad"><b>Not in the re-nest</b>, so ${P.cant.length === 1 ? "it stays" : "they stay"} to cut: ${P.cant.map(x => { const p = partById(x.id); return `${x.n} × ${p ? esc(p.part) + " (" + esc(whereOf(p)) + ")" : "a part"}: ${esc(x.why)}`; }).join("; ")}.</div>`;
+    h += `<h3 class="step"><span>2</span> What tube is there</h3>`;
+    h += `<p>${P.uncut.length ? `Sticks of this nest not cut yet: ${P.uncut.map(stickWords).join(" · ")}.` : "Every stick of this nest is cut, so the misses go on the leftover and, if they don’t fit, on new sticks."}</p>`;
+    h += `<form id="rnForm" class="inl"><label for="rnIn">The bad stick’s leftover, measured end to end</label> <input id="rnIn" type="text" inputmode="decimal" autocomplete="off" placeholder='96 1/2' style="width:130px"> <button type="submit">Add</button> <span class="small" id="rnMsg">Leave it off if it’s scrap. ${R.trim}" comes off for bad ends.</span></form>`;
+    if (P.d.cutoffs.length) h += `<div class="chips">${P.d.cutoffs.map((c, i) => `<span class="chip still">${tape(c)} <button class="x" data-act="rnuncut" data-i="${i}" aria-label="Take the ${tape(c)} leftover off">×</button></span>`).join("")}</div>`;
+    if (!P.row.stick) h += `<p class="small">The office hasn’t set how long a full stick of this tube is, so no stick can be added.</p>`;
+    h += `<p class="small">Parts ${r.marks ? "marked" : "not marked"}, as in the old nest.</p></section>`;
+    h += `<section class="card"><h2>The plan</h2>`;
+    if (!pl.sticks.length) h += `<p class="sub">${P.parts.length ? "Nothing fits the tube there is. Add the leftover, or ask the office to set this tube’s stick length." : "Nothing to re-nest."}</p>`;
+    else {
+      const t = pl.totals;
+      h += `<p class="sum"><b>${plural(t.sticks, "stick")}</b>${t.cutoffs && t.full ? ` (${plural(t.cutoffs, "cutoff")} and ${t.full} full)` : ""} · <b>${t.parts}</b> on the Dragon${t.sawn ? `, <b>${t.sawn}</b> by saw` : ""} · scrap ${tape(t.scrap)}${t.back > 0 ? ` · ${tape(t.back)} back on the rack` : ""}</p>`;
+      if (P.added) h += `<p class="good" style="margin:6px 0">${P.added === 1 ? "One full stick is added" : `${P.added} full sticks are added`}: the misses don’t fit on what’s there.</p>`;
+      if (P.fullUncut > t.full) h += `<p class="small">${plural(P.fullUncut - t.full, "full stick")} not cut yet ${P.fullUncut - t.full === 1 ? "isn’t" : "aren’t"} needed: back on the rack.</p>`;
+      if (pl.left.length) h += `<div class="bad"><b>${plural(t.unplaced, "part")} won’t fit</b> and ${t.unplaced === 1 ? "stays" : "stay"} to cut: ${pl.left.map(x => { const p = partById(x.id); return `${x.n} × ${esc(p.part)} (${esc(whereOf(p))})`; }).join(", ")}.</div>`;
+      h += planSticks(pl, R);
+      for (const c of pl.notUsed) h += `<p class="small">The ${tape(c.entered)} ${P.d.cutoffs.includes(c.entered) ? "leftover" : "cutoff"} isn’t used: nothing fits it, or everything is already on other sticks.</p>`;
+      h += `<div style="margin-top:16px"><button class="go big" data-act="rnwrite" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Writing…" : "Write the new nest"}</button> <span class="small">Saved into ${esc(dir.name)} › ${NEST_DIR} as ${esc(P.name)}. Then close the old nest in Dragon and open the new one.</span></div>`;
+    }
+    return h + `</section>`;
+  }
+  function errorsForm(st) {
+    const why = nest.errWhy;
+    return `<form class="errs" data-no="${st.no}"><p><b>What came off wrong on this stick?</b> How many of each came off bad or didn’t cut. The rest count as cut.</p>${(st.parts || []).map(x => { const p = partById(x.part_id), nm = p ? esc(p.part) : "Part";
+        return `<div class="inl">${x.planned ? `<label>${nm} on the Dragon <input class="num" type="number" min="0" max="${x.planned}" step="1" value="${st.cut_at ? x.planned - (x.cut == null ? x.planned : x.cut) : 0}" data-miss="${x.part_id}"> of ${x.planned}</label>` : ""}
+          ${x.saw ? `<label>${nm} by saw <input class="num" type="number" min="0" max="${x.saw}" step="1" value="${st.cut_at ? x.saw - (x.sawn == null ? x.saw : x.sawn) : 0}" data-sawmiss="${x.part_id}"> of ${x.saw}</label>` : ""}</div>`; }).join("")}
+      <p style="margin-top:10px"><b>Why?</b></p><div class="seg why" role="group" aria-label="Why">${WHYS.map(([k, w]) => `<button type="button" data-act="why" data-why="${k}" class="${why === k ? "on" : ""}" aria-pressed="${why === k}">${w}</button>`).join("")}</div>
+      <p class="small" id="errMsg"></p>
+      <button type="submit" class="go">Save</button> <button type="button" class="link" data-act="nofix">Never mind</button></form>`;
+  }
   function runScreen(r) {
     const R = r.rules || nest.board.rules, cut = r.sticks.filter(s => s.cut_at).length, files = r.files || [];
     let h = `<section class="card"><button class="link" data-act="home">← All tubes</button><h2 style="margin-top:6px">${esc(r.material)}</h2>`;
     if (r.filed_at && files.length) h += `<div class="open"><span class="small">In Dragon, open</span>${files.map(f => `<b>${esc(dir.name)} › ${NEST_DIR} › ${esc(f.name)}</b>`).join("")}<span class="small">${files.length > 1 ? `${files.length} files: a nest this size is split by stick. ` : ""}Written ${esc(when(r.made_at))} · parts ${r.marks ? "marked" : "not marked"} · <button class="link" data-act="resave" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Save the file again</button></span></div>`;
     else h += `<div class="bad"><b>The nest file isn’t in the folder yet.</b> The plan is kept. <button data-act="resave" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Saving…" : "Save the file"}</button></div>`;
-    h += `<p class="sub">${cut} of ${plural(r.sticks.length, "stick")} cut. Mark each stick when it’s done; the count only moves then.</p></section>`;
+    if (r.renest) h += `<div class="bad"><b>This nest replaces ${esc(r.renest.old_name)}.</b> In Dragon, close ${(r.renest.old_files || []).length ? r.renest.old_files.map(f => `<b>${esc(f.name)}</b>`).join(", ") : "the old nest"} and open the file above.${(r.renest.old_sticks || []).length ? ` Crossed off the old nest, so nothing is cut from it there: ${r.renest.old_sticks.map(s => `<span class="xoff">Stick ${s.no} (${s.kind === "cutoff" ? `the ${tape(Number(s.entered))} cutoff` : `a full ${feet(Number(s.entered))} stick`})</span>`).join(" · ")}.` : ""}</div>`;
+    h += `<p class="sub">${cut} of ${plural(r.sticks.length, "stick")} cut. Mark each stick when it’s done; the count only moves then.</p>`;
+    const missed = errorsOn() ? r.sticks.reduce((t, s) => t + missedOn(s), 0) : 0;
+    if (missed) { const bad = r.sticks.filter(s => missedOn(s) > 0).length, left = r.sticks.filter(s => !s.cut_at && !s.released_at).length;
+      h += `<div class="bad"><p style="margin:0 0 10px"><b>${plural(missed, "part")} came off wrong</b> on ${plural(bad, "stick")}. ${left ? `They can be planned again with the ${plural(left, "stick")} not cut yet` : "They can be planned again"}, into a new nest file.</p>
+        <button class="go" data-act="renest" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Re-nest the misses</button> <span class="small">Or leave them: Done with this nest puts them back on the list to cut.</span></div>`; }
+    h += `</section>`;
     for (const st of r.sticks) {
       const pieces = (st.layout || []).map(id => { const p = partById(id); return p ? { len: Number(p.length), label: `${p.part} ${dec3(Number(p.length))} · ${whereOf(p)}`, short: p.part, job: p.project_id } : { len: 0, label: "", short: "", job: "" }; });
       const saw = st.parts.filter(x => x.saw > 0).map(x => ({ id: x.part_id, n: x.saw })), fixing = nest.fix === st.no;
       h += `<section class="card sk${st.cut_at ? " done" : ""}"><div class="trow"><div><h3>${stickTitle(st.kind, st.entered, st.no)}</h3><p class="small">In Dragon: ${esc(SFNest.stickName(st.given))}${files.length > 1 ? ` · file ${st.file_no} of ${files.length}` : ""}${r.sticks.filter(x => x.given === st.given).length > 1 ? ` (number ${r.sticks.filter(x => x.given === st.given && x.no <= st.no && x.file_no === st.file_no).length} of that length in the list)` : ""}</p></div>
-        ${st.cut_at ? `<span class="tag ok big">Cut ${esc(when(st.cut_at))}</span>` : `<button class="go big" data-act="cut" data-no="${st.no}" ${nest.busy ? "disabled" : ""}>Cut ✓</button>`}</div>
+        ${st.cut_at ? `<span class="tag ${errorsOn() && missedOn(st) ? "warn" : "ok"} big">${errorsOn() && missedOn(st) ? "Had errors" : "Cut"} ${esc(when(st.cut_at))}</span>` : `<button class="go big" data-act="cut" data-no="${st.no}" ${nest.busy ? "disabled" : ""}>Cut ✓</button>`}</div>
         ${stickBar(st.given, pieces, Number(st.tail), Number(R.dead), !!st.cut_at)}
         <p>${groupParts(st.layout || []).map(g => partWords(g.id, g.n)).join(" · ")}</p><p class="left">${leftoverWords(Number(st.tail), st.cls, saw, null, null)}</p>`;
       if (st.cut_at) { const short = st.parts.filter(x => x.cut !== x.planned || x.sawn !== x.saw);
-        if (short.length) h += `<p class="small">Came off: ${st.parts.map(x => { const p = partById(x.part_id); return `${x.cut} of ${x.planned} ${p ? esc(p.part) : "part"}${x.saw ? `, ${x.sawn} of ${x.saw} by saw` : ""}`; }).join(" · ")}. The rest are still to cut.</p>`; }
-      if (fixing) h += `<form class="fix" data-no="${st.no}"><p><b>How many came off this stick?</b></p>${st.parts.map(x => { const p = partById(x.part_id);
+        if (short.length) h += `<p class="small">${errorsOn() && st.why_words ? `<b>Had errors: ${esc(st.why_words)}.</b> ` : ""}Came off: ${st.parts.map(x => { const p = partById(x.part_id); return `${x.cut} of ${x.planned} ${p ? esc(p.part) : "part"}${x.saw ? `, ${x.sawn} of ${x.saw} by saw` : ""}`; }).join(" · ")}. The rest are still to cut.</p>`; }
+      if (fixing && errorsOn()) h += errorsForm(st);
+      else if (fixing) h += `<form class="fix" data-no="${st.no}"><p><b>How many came off this stick?</b></p>${st.parts.map(x => { const p = partById(x.part_id);
           return `<div class="inl">${x.planned ? `<label>${p ? esc(p.part) : "Part"} on the Dragon <input class="num" type="number" min="0" max="${x.planned}" step="1" value="${st.cut_at ? x.cut : x.planned}" data-cut="${x.part_id}"> of ${x.planned}</label>` : ""}
             ${x.saw ? `<label>${p ? esc(p.part) : "Part"} by saw <input class="num" type="number" min="0" max="${x.saw}" step="1" value="${st.cut_at ? x.sawn : x.saw}" data-sawn="${x.part_id}"> of ${x.saw}</label>` : ""}</div>`; }).join("")}
           <button type="submit" class="go">Save</button> <button type="button" class="link" data-act="nofix">Never mind</button></form>`;
-      else h += `<p><button class="link" data-act="fix" data-no="${st.no}">${st.cut_at ? "Change how many came off" : "Not all of it came off"}</button>${st.cut_at ? ` · <button class="link" data-act="uncutstick" data-no="${st.no}">Not cut after all</button>` : ""}</p>`;
+      else h += `<p><button class="link" data-act="fix" data-no="${st.no}">${errorsOn() ? (st.cut_at ? "Change what came off wrong" : "Stick had errors") : st.cut_at ? "Change how many came off" : "Not all of it came off"}</button>${st.cut_at ? ` · <button class="link" data-act="uncutstick" data-no="${st.no}">Not cut after all</button>` : ""}</p>`;
       h += `</section>`;
     }
     const open = r.sticks.length - cut;
@@ -717,6 +808,19 @@ if (typeof document !== "undefined") (function () {
     nest.drafts.delete(tube); nest.view = { kind: "run", run: id, tube };
     await saveFiles(id, made);
   }
+  async function writeRenest(runId) {
+    const r = (nest.board.runs || []).find(x => x.id === runId); if (!r) throw new Error("that nest is finished already. Go back to All tubes");
+    const P = renestOf(r), pl = P.plan; if (!pl.sticks.length) return;
+    const nd = await dir.getDirectoryHandle(NEST_DIR, { create: true }), name = await freeName(nd, P.name);
+    const made = filesFor(name, SFNest.dragonDate(new Date()), pl.sticks, r.marks);          // built and checked before anything is kept
+    const id = newId();
+    const res = await db.rpc("metal_run_renest", { p_old: r.id, p_id: id, p: { material: r.material, name, marks: r.marks, page: PAGE_VERSION, totals: pl.totals,
+      entered: { cutoffs: P.cutoffs, full_count: P.fullUncut + P.added, full_length: P.row.stick, how: pl.how, renest_of: r.id, leftovers: P.d.cutoffs, added: P.added },
+      sticks: pl.sticks.map((s, i) => ({ kind: s.kind, entered: s.entered, parts: s.parts, saw: s.saw, file_no: made.findIndex(m => m.sticks.includes(i)) + 1 })) } });
+    if (res.error) throw res.error;
+    nest.renests.delete(r.id); nest.view = { kind: "run", run: id, tube: r.material }; nest.fix = null; nest.sure = false;
+    await saveFiles(id, made);
+  }
   async function resave(runId) {
     const r = nest.board.runs.find(x => x.id === runId); if (!r) return;
     const made = filesFor(r.name, SFNest.dragonDate(new Date(r.made_at)), r.sticks.map(s => ({ given: s.given, parts: s.layout })), r.marks);
@@ -743,9 +847,13 @@ if (typeof document !== "undefined") (function () {
     else if (a === "marks") { draftOf(v.tube).marks = b.dataset.on === "1"; renderNest(); }
     else if (a === "write") act(() => writeNest(v.tube));
     else if (a === "resave") act(() => resave(b.dataset.run), () => { if (!nest.error) nest.note = "Saved again."; });
-    else if (a === "cut") act(() => call("metal_stick_cut", { p_run: v.run, p_stick: Number(b.dataset.no), p: null }));
+    else if (a === "cut") act(() => errorsOn() ? call("metal_stick_errors", { p_run: v.run, p_stick: Number(b.dataset.no), p_why: null, p: [] }) : call("metal_stick_cut", { p_run: v.run, p_stick: Number(b.dataset.no), p: null }));
     else if (a === "uncutstick") act(() => call("metal_stick_uncut", { p_run: v.run, p_stick: Number(b.dataset.no) }));
-    else if (a === "fix") { nest.fix = Number(b.dataset.no); renderNest(); }
+    else if (a === "fix") { nest.fix = Number(b.dataset.no); const r = (nest.board.runs || []).find(x => x.id === v.run), st = r && r.sticks.find(s => s.no === nest.fix); nest.errWhy = st && st.cut_at && missedOn(st) ? st.why || null : null; renderNest(); }
+    else if (a === "why") { nest.errWhy = b.dataset.why; b.parentNode.querySelectorAll("button").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); }); const m = $("errMsg"); if (m) m.textContent = ""; }
+    else if (a === "renest") { nest.view = { kind: "renest", run: b.dataset.run, tube: v.tube }; nest.error = ""; nest.note = ""; renderNest(); }
+    else if (a === "rnuncut") { renestDraft(v.run).cutoffs.splice(Number(b.dataset.i), 1); renderNest(); }
+    else if (a === "rnwrite") act(() => writeRenest(b.dataset.run), () => { if (!nest.error) nest.note = "The new nest is written. Close the old one in Dragon and open this one."; });
     else if (a === "nofix") { nest.fix = null; renderNest(); }
     else if (a === "sure") { nest.sure = true; renderNest(); }
     else if (a === "notsure") { nest.sure = false; renderNest(); }
@@ -754,7 +862,21 @@ if (typeof document !== "undefined") (function () {
   });
   $("nestArea").addEventListener("submit", (e) => {
     e.preventDefault(); const f = e.target, v = nest.view;
-    if (f.id === "cutForm") {
+    if (f.id === "rnForm") {                                       // 21 Dec: the bad stick's leftover, for the re-nest
+      const inp = $("rnIn"), x = parseLen(inp.value), msg = $("rnMsg");
+      if (x == null) { msg.textContent = "Type a length like 96, 96 1/2 or 8' 2."; inp.focus(); return; }
+      if (x < 12 || x > 720) { msg.textContent = "A leftover is between 12\" and 60 feet."; inp.focus(); return; }
+      renestDraft(v.run).cutoffs.push(Math.round(x * 16) / 16); renderNest(); const again = $("rnIn"); if (again) again.focus();
+    } else if (f.classList.contains("errs")) {                      // 21 Dec: Stick had errors
+      const no = Number(f.dataset.no), rows = new Map(); let tot = 0, bad = false;
+      const num = (i) => { const n = Number(i.value); if (!Number.isInteger(n) || n < 0 || n > Number(i.max)) bad = true; return n; };
+      f.querySelectorAll("[data-miss]").forEach(i => { const n = num(i); tot += n || 0; rows.set(i.dataset.miss, Object.assign(rows.get(i.dataset.miss) || { part_id: i.dataset.miss }, { missed: n })); });
+      f.querySelectorAll("[data-sawmiss]").forEach(i => { const n = num(i); tot += n || 0; rows.set(i.dataset.sawmiss, Object.assign(rows.get(i.dataset.sawmiss) || { part_id: i.dataset.sawmiss }, { saw_missed: n })); });
+      const m = $("errMsg");
+      if (bad) { m.textContent = "Each number is from 0 to how many were on the stick."; return; }
+      if (tot > 0 && !nest.errWhy) { m.textContent = "Tap why it went wrong."; return; }
+      act(() => call("metal_stick_errors", { p_run: v.run, p_stick: no, p_why: tot > 0 ? nest.errWhy : null, p: [...rows.values()] }), () => { if (!nest.error) { nest.fix = null; nest.errWhy = null; } });
+    } else if (f.id === "cutForm") {
       const inp = $("cutIn"), x = parseLen(inp.value), msg = $("cutMsg");
       if (x == null) { msg.textContent = "Type a length like 96, 96 1/2 or 8' 2."; inp.focus(); return; }
       if (x < 12 || x > 720) { msg.textContent = "A cutoff is between 12\" and 60 feet."; inp.focus(); return; }

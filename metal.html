@@ -85,7 +85,7 @@
    writes (metal_nest.sql). Managers only. To cut: every part and its count, by tube and job. Nests: every nest written, stick
    by stick, and the export. Setup: the nesting numbers and how long a full stick of each tube is. Nothing here plans or
    writes a nest; that happens at the Dragon's computer, where the part files are. */
-var PAGE_VERSION = "2026-12-16.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-21.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -116,7 +116,12 @@ function parseStick(text) {
   return /^\d+(?:\.\d+)?$/.test(t) ? parseFloat(t) : null;
 }
 const EXPORT_HEAD = ["Nest", "Tube", "Written", "By", "Finished", "Marked", "Jobs", "Sticks", "Sticks cut", "Cutoffs used", "Full sticks used", "Tube used (in)",
-  "Parts planned", "Parts cut on the Dragon", "Parts by saw", "Scrap planned (in)", "Back on the rack (in)", "Full sticks, one job at a time", "Dead zone (in)", "Trim (in)", "Keep (in)"];
+  "Parts planned", "Parts cut on the Dragon", "Parts by saw", "Scrap planned (in)", "Back on the rack (in)", "Full sticks, one job at a time", "Dead zone (in)", "Trim (in)", "Keep (in)",
+  // 21 Dec (metal_stick_errors.sql): what came off wrong, so a chat can work out an error rate per tube
+  "Sticks with errors", "Parts that came off wrong", "Bad cut", "Didn't cut", "Bad material", "Machine stopped", "Why, by stick", "Re-nest of", "Replaced by", "Sticks crossed off"];
+const WHY_WORDS = { bad_cut: "bad cut", didnt_cut: "didn't cut", bad_material: "bad material", machine_stopped: "machine stopped" };
+/** What came off wrong on a stick marked cut: the parts planned less those that came off. */
+const missedOn = (s) => !s.cut_at ? 0 : (s.parts || []).reduce((t, x) => t + (x.planned - (x.cut == null ? x.planned : x.cut)) + (x.saw - (x.sawn == null ? x.saw : x.sawn)), 0);
 /** One row per nest, for bringing back to a chat. */
 function exportRows(runs, parts) {
   const by = new Map((parts || []).map(p => [p.id, p]));
@@ -128,12 +133,19 @@ function exportRows(runs, parts) {
     return [r.name, r.material, String(r.made_at || "").slice(0, 16).replace("T", " "), r.made_by || "", r.done_at ? String(r.done_at).slice(0, 16).replace("T", " ") : "", r.marks ? "yes" : "no",
       [...jobs].sort().join(" "), st.length, cutSt.length, st.filter(s => s.kind === "cutoff").length, st.filter(s => s.kind === "full").length, round2(st.reduce((t, s) => t + Number(s.entered), 0)),
       sp.reduce((t, x) => t + x.planned + x.saw, 0), sp.reduce((t, x) => t + (x.cut || 0), 0), sp.reduce((t, x) => t + (x.sawn || 0), 0), round2(scrap), round2(stock.reduce((t, s) => t + Number(s.tail), 0)),
-      r.one_job_sticks == null ? "" : r.one_job_sticks, (r.rules || {}).dead ?? "", (r.rules || {}).trim ?? "", (r.rules || {}).keep ?? ""];
+      r.one_job_sticks == null ? "" : r.one_job_sticks, (r.rules || {}).dead ?? "", (r.rules || {}).trim ?? "", (r.rules || {}).keep ?? "",
+      ...errorCells(r)];
   });
+}
+function errorCells(r) {
+  const st = r.sticks || [], bad = st.filter(s => missedOn(s) > 0), by = (k) => bad.filter(s => s.why === k).reduce((t, s) => t + missedOn(s), 0);
+  return [bad.length, bad.reduce((t, s) => t + missedOn(s), 0), by("bad_cut"), by("didnt_cut"), by("bad_material"), by("machine_stopped"),
+    bad.map(s => `${s.no}: ${WHY_WORDS[s.why] || "not said"}`).join("; "), r.renest ? r.renest.old_name : "", r.replaced_by ? r.replaced_by.name : "",
+    r.renest ? (r.renest.crossed || []).join(" ") : ""];
 }
 const exportCsv = (rows) => "﻿" + [EXPORT_HEAD, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 /* ---- end core ---- */
-if (typeof module !== "undefined") module.exports = { isMissing, friendlyError, csvCell, inches, feetOf, parseStick, exportRows, exportCsv, EXPORT_HEAD };
+if (typeof module !== "undefined") module.exports = { isMissing, friendlyError, csvCell, inches, feetOf, parseStick, exportRows, exportCsv, EXPORT_HEAD, missedOn, errorCells };
 
 /* ---- the screen ---- */
 if (typeof document !== "undefined") (function () {
@@ -161,7 +173,12 @@ if (typeof document !== "undefined") (function () {
 
   async function load() {
     S.missing = false;
-    try { const r = await db.rpc("metal_office", {}); if (r.error) throw r.error; S.data = r.data; }
+    try {
+      // 21 Dec: metal_office_errors() is metal_office() with each stick's why and the re-nests (metal_stick_errors.sql)
+      let r = await Promise.resolve(db.rpc("metal_office_errors", {})).catch(e => ({ error: e }));
+      if (r.error && isMissing(r.error)) r = await db.rpc("metal_office", {});
+      if (r.error) throw r.error; S.data = r.data;
+    }
     catch (e) { S.missing = isMissing(e); if (!S.missing) S.msg = { ok: false, text: friendlyError(e) }; }
     S.loaded = true;
   }
@@ -218,14 +235,15 @@ if (typeof document !== "undefined") (function () {
   }
   function nestsTab(D) {
     const by = new Map(D.parts.map(p => [p.id, p]));
-    let h = `<h2>Nests</h2><p class="sub">Every nest written at the Dragon, newest first. <button class="btn ghost" id="exp" ${D.runs.length ? "" : "disabled"}>Export for Claude</button> <span class="small muted">One row per nest: tube used, parts, scrap, what one job at a time would have taken.</span></p>`;
+    let h = `<h2>Nests</h2><p class="sub">Every nest written at the Dragon, newest first. <button class="btn ghost" id="exp" ${D.runs.length ? "" : "disabled"}>Export for Claude</button> <span class="small muted">One row per nest: tube used, parts, scrap, what one job at a time would have taken${D.errors ? ", and what came off wrong and why" : ""}.</span></p>`;
     if (!D.runs.length) return h + `<div class="card"><p class="sub" style="margin:0">No nest has been written yet.</p></div>`;
     for (const r of D.runs) {
       const cut = r.sticks.filter(s => s.cut_at).length;
       h += `<details class="run"><summary><b>${esc(r.name)}</b><span class="muted">${esc(r.material)} · ${esc(when(r.made_at))}</span><span class="tag ${r.status === "open" ? "wait" : cut === r.sticks.length ? "ok" : "warn"}">${r.status === "open" ? "open: " : ""}${cut} of ${r.sticks.length} stick${r.sticks.length === 1 ? "" : "s"} cut</span></summary><div class="in">
+        ${r.renest ? `<p class="small">Re-nest of ${esc(r.renest.old_name)}: its sticks ${esc((r.renest.crossed || []).join(", "))} not cut were crossed off it and put on this one.</p>` : ""}${r.replaced_by ? `<p class="small">Replaced by ${esc(r.replaced_by.name)} (Re-nest the misses).</p>` : ""}
         <p class="small muted">${r.marks ? "Parts marked" : "Parts not marked"} · ${(r.files || []).length ? (r.files || []).map(f => esc(f.name)).join(", ") : "the file wasn't saved"}${r.one_job_sticks != null ? ` · one job at a time: ${r.one_job_sticks} full sticks` : ""}</p><ul>`;
       for (const s of r.sticks) h += `<li><b>Stick ${s.no}</b> (${s.kind === "cutoff" ? inches(s.entered) + " cutoff" : "full " + feetOf(s.entered)}): ${(s.parts || []).map(x => { const p = by.get(x.part_id); return `${x.planned}${x.saw ? " + " + x.saw + " by saw" : ""} × ${p ? esc(p.part) + " (" + esc(p.project_id) + ")" : "a part"}`; }).join(", ")}
-        · left ${inches(Math.floor(Number(s.tail) * 8) / 8)} (${s.cls === "stock" ? "back on the rack" : s.cls === "hand" ? "for the saw" : "scrap"}) · ${s.cut_at ? `cut ${esc(when(s.cut_at))}${(s.parts || []).some(x => x.cut !== x.planned || x.sawn !== x.saw) ? ": " + (s.parts || []).map(x => `${x.cut} of ${x.planned}${x.saw ? ", " + x.sawn + " of " + x.saw + " by saw" : ""}`).join("; ") + " came off" : ""}` : s.released_at ? "not cut: its parts went back to cut" : "not cut yet"}</li>`;
+        · left ${inches(Math.floor(Number(s.tail) * 8) / 8)} (${s.cls === "stock" ? "back on the rack" : s.cls === "hand" ? "for the saw" : "scrap"}) · ${s.cut_at ? `cut ${esc(when(s.cut_at))}${(s.parts || []).some(x => x.cut !== x.planned || x.sawn !== x.saw) ? ": " + (s.parts || []).map(x => `${x.cut} of ${x.planned}${x.saw ? ", " + x.sawn + " of " + x.saw + " by saw" : ""}`).join("; ") + " came off" + (s.why ? ` (${WHY_WORDS[s.why]})` : "") : ""}` : s.released_at ? (r.replaced_by ? "not cut: crossed off, on " + esc(r.replaced_by.name) : "not cut: its parts went back to cut") : "not cut yet"}</li>`;
       h += `</ul></div></details>`;
     }
     return h;
