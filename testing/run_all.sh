@@ -162,9 +162,11 @@ want test_step_chromium && row test_step_chromium skipped "retired 11 Nov: step.
 run test_zip_drop          seed  OUT=$P $PW -- node test_zip_drop.js
 run test_quoted_hours_page seed  OUT=$P $PW -- bash -c "node test_quoted_hours_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_quoted_hours_page.js"   # 21 Dec: Project Handoff saves the quoted hours; then the new page on the old database
 run test_zip_filing_chromium seed OUT=$P $PW -- node test_zip_filing_chromium.js
+run test_zip_edited_chromium seed OUT=$P $PW -- node test_zip_edited_chromium.js   # 22 Dec: a zip's file edited in OneDrive after it was filed is one quiet line, not a problem or "need you"
 run test_arrow_po          seed  PAGE=$PAGE $PW -- node test_arrow_po.js
 run test_arrow_po_remake   seed  OUT=$P $PW -- node test_arrow_po_remake.js   # 4 Nov: Make it again; the office PDF as Luke's template
 run test_purchasing        seed  OUT=$P $PW -- node test_purchasing.js   # 7 Nov: Purchasing; 10 Nov: the simpler page (Buy, Savings, Prices; a file that asks nothing)
+run test_purchasing_bought_before seed OUT=$P $PW -- node test_purchasing_bought_before.js   # 22 Dec: Log a purchase says what's missing inside the form; Bought before matches a request's words to the shop's items
 run test_jobs_tab         seed  OUT=$P $PW -- node test_jobs_tab.js   # 11 Nov: Jobs: the list, one job page, an item, OneDrive's look-up gone
 run test_office_tabs       seed  OUT=$P $PW -- node test_office_tabs.js   # 11 Nov: the office's tabs, Arrow on Operations, Arrow POs and supply lists in Purchasing, Data's Setup
 want test_lab && row test_lab skipped "retired: the Prototype lab left the office menu 4 Nov (lab.html stays on GitHub, unlinked)"
