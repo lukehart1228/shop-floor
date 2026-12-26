@@ -153,7 +153,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script src="sf-common-2026-11-17.1.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-21.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-22.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ----
    The zip format is 11_SHOP_FLOOR_ZIP.md (format 1; format 2 with Design/; format 3, 3 Nov: Files/Metal, one folder per item
@@ -1025,6 +1025,9 @@ if (typeof document !== "undefined") (function () {
     }
     dropReady = true;
     p.data = (p.data || []).filter(f => f.stored_at);              // a file whose upload didn't finish isn't waiting for anything
+    // 22 Dec: a file the save filed and someone then edited in OneDrive isn't waiting on anyone: it's kept apart, quietly
+    const edited = p.data.filter(f => /^Edited in OneDrive after it was filed/.test(f.held || ""));
+    p.data = p.data.filter(f => !edited.includes(f));
     const st = (f) => f.held ? [f.held, "st-flag"]
       : f.project_id && f.project_id.startsWith("TEST-") ? ["A test job: never filed", "st-stuck"]
       : f.onedrive_at && f.backup_at ? ["Filed in both; comes off Supabase at the next save", "st-made"]
@@ -1036,6 +1039,8 @@ if (typeof document !== "undefined") (function () {
         <span class="small">${esc(f.what)} · ${kb(f.size_bytes)}${f.filed_name && f.filed_name !== f.rel_path.split("/").pop() ? ` · filed as ${esc(f.filed_name)}` : ""}</span></span>
         <span class="tag ${c}">${esc(t)}</span>${f.place === "library" && f.held && !f.replace_ok_at ? `<button class="link" data-replace="${esc(f.id)}">Replace the library’s copy</button>` : ""}</li>`; }).join("")}</ul>`)
         : `<p class="small">Nothing waiting.</p>`}
+      ${edited.length ? `<details class="small" id="editedQuiet" style="margin:8px 0 0"><summary>${plural(edited.length, "file was", "files were")} edited in OneDrive after the save filed ${edited.length === 1 ? "it" : "them"} (cut sheets opened in Word, most often). Nothing to do: the edited ${edited.length === 1 ? "copy is" : "copies are"} kept, and the original${edited.length === 1 ? " is" : "s are"} in the backup folder.</summary>
+        <ul class="taught">${edited.map(f => `<li><span class="what"><b>${esc(f.project_id)}</b> · ${esc(f.filed_name || f.rel_path.split("/").pop())}<br><span class="small">${esc(f.what)} · ${kb(f.size_bytes)}</span></span></li>`).join("")}</ul></details>` : ""}
       ${(d.data || []).length ? `<h3 style="margin-top:16px">Zips dropped</h3>` + fold("zips", plural(d.data.length, "zip", "zips"), "newest first", (() => { const b = d.data.filter(z => !z.finished_at || ((z.summary || {}).problems || []).length).length; return b ? plural(b, "didn’t finish or had problems", "didn’t finish or had problems") : ""; })(), `<ul class="taught">${d.data.map(z => { const s = z.summary || {}; return `<li><span class="what"><b>${esc(z.zip_name)}</b><br>
         <span class="small">${esc(fwhen(z.dropped_at))} · format ${z.format}${s.parked !== undefined ? ` · ${s.parked} parked${s.unchanged ? `, ${s.unchanged} unchanged` : ""}` : ""}${s.floor ? (s.floor.ok ? (s.floor.skipped ? " · floor already had it" : ` · floor: version ${esc(s.floor.version)}`) : " · floor not loaded") : ""}${(s.machines || []).length ? ` · ${s.machines.length} machine file${s.machines.length === 1 ? "" : "s"}` : ""}</span></span>
         <span class="tag ${!z.finished_at ? "st-flag" : (s.problems || []).length ? "st-flag" : "st-made"}">${!z.finished_at ? "Didn’t finish" : (s.problems || []).length ? `${s.problems.length} problem${s.problems.length === 1 ? "" : "s"}` : "Done"}</span></li>`; }).join("")}</ul>`) : ""}`;

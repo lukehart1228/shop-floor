@@ -1167,7 +1167,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-14.2";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-22.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -3158,6 +3158,8 @@ if (typeof document !== "undefined") (function () {
       res.off += (m.data.photos || 0) + (m.data.files || 0);
     }
   }
+  /** the words a held zip file starts with when it was edited in OneDrive after it was filed; Project Handoff shows those quietly */
+  const EDITED_HELD = "Edited in OneDrive after it was filed";
   /** Is this file already there? "missing", "same" (its size and fingerprint) or "other" (a different file of that name) */
   async function fsMatch(dir, name, bytes, sha) {
     let f; try { f = await (await dir.getFileHandle(name)).getFile(); } catch (e) { if (fsMissing(e)) return "missing"; throw e; }
@@ -3218,6 +3220,15 @@ if (typeof document !== "undefined") (function () {
         let wrote = false;
         for (const [place, label, d] of dirs) {
           const m = await fsMatch(d, name, x.bytes, x.sha256);
+          // 22 Dec (settled 23 Nov): the app filed this file here at its own size, and the copy there now differs, so someone
+          // edited it in OneDrive (a cut sheet in Word, most often). The edited copy is left alone, the original stays in the
+          // backup folder and on Supabase, and it's one quiet line, not a problem on every save. A different file that was
+          // there before the app's copy arrived keeps the warning below.
+          if (m === "other" && !lib && place === "onedrive" && x.filed_name === name && Number(x.onedrive_bytes) === Number(x.bytes)) {
+            why = `${EDITED_HELD} (${name}): the edited copy is kept there, and the original is in the backup folder.`;
+            (res.edited = res.edited || []).push({ project_id: x.project_id, name });
+            continue;
+          }
           if (m === "other" && !(lib && x.replaces)) {
             why = lib ? `A different file is already in the library at ${x.rel_path}. If this one should replace it, press Replace the library's copy on Project Handoff.`
                       : `A different file called ${name} is already in ${label} (${x.project_id} › ${SAVE_DIR} › ${SAVE_SUB.files}); it was left alone.`;
@@ -3385,6 +3396,8 @@ if (typeof document !== "undefined") (function () {
             ? `two folders${x.paths && x.paths.length ? ` (${x.paths.map(esc).join(" and ")})` : ""}. Move or rename one.` : "no OneDrive folder yet. Make it and the next save fills it."}</li>`).join("")}</ul>
           ${skipped.length > 30 ? `<p class="meta2">…and ${skipped.length - 30} more.</p>` : ""}</div>` : ""}
       ${problems.length ? `<div class="banner warn"><ul style="margin:0 0 0 18px; padding:0">${problems.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+      ${r && (r.edited || []).length ? `<details class="meta2" id="saveEdited" style="margin-top:8px"><summary>${r.edited.length} file${r.edited.length === 1 ? "" : "s"} from dropped zips ${r.edited.length === 1 ? "was" : "were"} edited in OneDrive after ${r.edited.length === 1 ? "it was" : "they were"} filed. The edited ${r.edited.length === 1 ? "copy is" : "copies are"} kept; the original${r.edited.length === 1 ? " is" : "s are"} in the backup folder.</summary>
+          <ul style="margin:4px 0 0 18px; padding:0">${r.edited.slice(0, 60).map(x => `<li>${esc(x.project_id)} · ${esc(x.name)}</li>`).join("")}</ul></details>` : ""}
       <p class="meta2" style="margin-top:10px">Each job's photos, files, signed tickets and records go into a folder called “${SAVE_DIR}” inside its own OneDrive folder (${SAVE_SUB.delivery}, ${SAVE_SUB.photos} and ${SAVE_SUB.data}), and a copy into the backup folder first. A file already saved is never overwritten. A job's old “${SAVE_DIR_OLD}” folder is moved into “${SAVE_DIR}” once, then removed.
         Files from dropped zips go into ${SAVE_SUB.files}, or into the library (Claudes Shop System Folder › ${LIB_DIR}, with ${LIB_INDEX} kept up to date), and come off Supabase once the save has found them in both places on two different days.</p>
     </section>`;

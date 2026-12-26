@@ -174,6 +174,18 @@
   .lgnew[hidden], .lgnew [hidden]{display:none}
   .lgnew select{width:auto; flex:0 1 170px} .lgnew input{width:auto; flex:1 1 180px}
   .lgasked{font-size:13px; color:var(--ink2); margin:3px 2px 0}
+  /* 22 Dec: what's missing is said inside the form, above Log it, and its boxes marked (warning colours, never red) */
+  .logsheet .miss{border-color:var(--warn) !important; background:var(--warn-bg) !important; box-shadow:0 0 0 1px var(--warn)}
+  .lgmiss{margin:12px 0 0; padding:10px 14px; border-radius:10px; background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright); font-weight:600}
+  .lgmiss[hidden]{display:none}
+  .lgmiss ul{margin:4px 0 0; padding-left:20px; font-weight:500}
+  /* 22 Dec: bought before, for a request's words or a new name typed */
+  .lgbb{font-size:13px; color:var(--ink2); margin:4px 2px 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+  .lgbb:empty{display:none}
+  .bbchip{border:1px solid var(--teal); background:var(--teal-bg); color:var(--teal-ink); border-radius:16px; padding:4px 10px; font-weight:600; font-size:13px; min-height:32px}
+  .bb{display:block; margin-top:3px; font-size:13px; color:var(--ink2)}
+  .bb b{color:var(--midnight); font-weight:600}
+  .bb a{color:var(--teal-ink); font-weight:600}
   @media (max-width:600px){ .lgtop{grid-template-columns:1fr} .lgrow{grid-template-columns:1fr 1fr 30px} .lgrow .lgamt{display:none} .lgrow .lgi{grid-column:1 / -1} .lgrow .lgpp{grid-column:1 / 3} .lgrow .lab{white-space:nowrap} }
   .drop{display:block; cursor:pointer; border:2px dashed var(--gray); border-radius:12px; background:#fff; padding:22px; text-align:center; margin-bottom:6px}
   .drop.over{border-color:var(--orange); background:var(--sawdust)}
@@ -209,7 +221,7 @@
    the data comes in from now on). A Purchases file is for loading past buys: it asks nothing, its new item names become
    items as it's added, and the page says so afterwards. Managers only.
    What's entered is the truth: PO lines, and buys with no PO from the Purchases file. */
-var PAGE_VERSION = "2026-12-14.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-22.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 const SCRAP_ALLOWANCE = 1.7;                 // the workbook's allowance: 1.7 bd ft bought for each bd ft in a top
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -750,12 +762,105 @@ function lastLogged(data, itemId) {
   return last ? { ...last, link: last.url ? last : link } : null;
 }
 /** a request's words as a line to log: the item it plainly is (its own words, or a look-alike in any category), else a new one */
-function requestLine(data, r) {
+function requestLine(data, r, reqs) {
   // lumber isn't logged (it's bought on a lumber PO), so a lumber item is never offered here
+  // 22 Dec: else what it was surely bought as before (boughtBefore, one clear best at BB_SURE or over); a maybe is only offered on the line
+  const bb = boughtBefore(data, r.item, reqs, 2), sure = bb[0] && bb[0].score >= BB_SURE && (!bb[1] || bb[0].score - bb[1].score >= 0.1) ? bb[0].item : null;
   const it = [itemByName(data, r.item)].filter(i => i && i.category_key !== "lumber")[0]
-    || (data.items || []).filter(i => !i.retired && i.category_key !== "lumber" && looksLike(i.name, r.item)).sort((a, b) => a.name.length - b.name.length)[0] || null;
+    || (data.items || []).filter(i => !i.retired && i.category_key !== "lumber" && looksLike(i.name, r.item)).sort((a, b) => a.name.length - b.name.length)[0] || sure || null;
   const last = it ? lastLogged(data, it.id) : null;
-  return { name: it ? it.name : String(r.item || "").trim(), qty: String(r.qty || 1), price: "", pack: last ? String(last.pack) : "1", req: r.id, asked: r.department_name || "" };
+  return { name: it ? it.name : String(r.item || "").trim(), qty: String(r.qty || 1), price: "", pack: last ? String(last.pack) : "1", req: r.id, asked: r.department_name || "", words: String(r.item || "").trim() };
+}
+
+/* ---- Bought before (22 Dec): a request's words matched to what the shop has bought, never word for word ----
+ * A tablet says "blue tape 2in" or "titebond 3 gal"; the shop's item is "3M 2090 Painter's Tape 2 in" or "Titebond III gallon".
+ * Each side becomes words: lower case, units spelled one way (gal, gallon → gallon; " and inch → in), plurals dropped
+ * (discs → disc), packaging words set aside (box, pack, case). Two words match in full when equal, nearly when one starts
+ * the other, and partly when most of their letters run the same (a typo: "titebound"). The score is how well each side's
+ * words are found in the other's, 0 to 1. Sizes and grits matter: "120" against "220" halves the score. An item is
+ * scored against its name, its other names, every description it was bought under (POs, files, logged buys) and every
+ * request already bought as it, so the shop's own words teach it. Nothing here is saved: it's worked out on the page. */
+const BB_SAME = { gal: "gallon", gals: "gallon", gallons: "gallon", qt: "quart", qts: "quart", quarts: "quart", pt: "pint", pints: "pint",
+  inch: "in", inches: "in", '"': "in", ft: "ft", foot: "ft", feet: "ft", "'": "ft", lbs: "lb", pound: "lb", pounds: "lb", ounce: "oz", ounces: "oz",
+  iii: "3", ii: "2", large: "l", lg: "l", medium: "m", med: "m", small: "s", sm: "s", xlarge: "xl", mm: "mm", sheets: "sheet", sht: "sheet", rolls: "roll", tubes: "tube", grit: "grit", pcs: "", pc: "", ea: "", each: "" };
+const BB_SKIP = new Set(["a", "an", "the", "of", "for", "and", "with", "to", "in", "on", "new", "more", "need", "needs", "needed", "please", "some", "we", "out",
+  "box", "boxes", "pack", "pk", "case", "bag", "bags", "ct", "count", "set", "x", "qty", "brand", "size"]);
+const BB_MAYBE = 0.42, BB_SURE = 0.85;   // shown as Maybe from 0.42; Bought before (and filled in when logging) from 0.85
+function bbWords(text) {
+  const raw = String(text || "").toLowerCase().replace(/(\d)\s*"/g, "$1 in ").replace(/(\d)\s*'/g, "$1 ft ")
+    .replace(/(\d)([a-z])/g, "$1 $2").replace(/([a-z])(\d)/g, "$1 $2").replace(/[^a-z0-9/. ]+/g, " ").split(/\s+/);
+  const out = [];
+  for (let w of raw) {
+    w = w.replace(/^\.+|\.+$/g, ""); if (!w) continue;
+    if (Object.prototype.hasOwnProperty.call(BB_SAME, w)) w = BB_SAME[w];
+    else if (!/\d/.test(w) && w.length > 4 && /(ches|shes|sses|xes)$/.test(w)) w = w.slice(0, -2);
+    else if (!/\d/.test(w) && w.length > 3 && /[^s]s$/.test(w)) w = w.slice(0, -1);
+    if (!w || BB_SKIP.has(w)) continue;
+    out.push(w);
+  }
+  return out;
+}
+const bbNum = (w) => /^\d/.test(w);
+function bbGrams(w) { const t = ` ${w} `, g = []; for (let i = 0; i + 3 <= t.length; i++) g.push(t.slice(i, i + 3)); return g; }
+/** how alike two words are, 0 to 1 */
+function bbWordLike(a, b) {
+  if (a === b) return 1;
+  if (bbNum(a) || bbNum(b)) return 0;                       // numbers match only exactly: 120 isn't 220
+  if (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a))) return 0.85;
+  if (a.length < 4 || b.length < 4) return 0;
+  const A = bbGrams(a), B = bbGrams(b), left = [...B]; let same = 0;
+  for (const g of A) { const k = left.indexOf(g); if (k >= 0) { same++; left.splice(k, 1); } }
+  const d = 2 * same / (A.length + B.length);
+  return d >= 0.55 ? d * 0.9 : 0;
+}
+/** how alike a request's words are to one of an item's names, 0 to 1 */
+function bbScore(reqWords, candWords) {
+  if (!reqWords.length || !candWords.length) return 0;
+  // a short word can be the initials of a run of words: "cv" is Conversion Varnish
+  const cover = new Map(), initials = (w) => {
+    if (w.length < 2 || w.length > 4 || bbNum(w)) return false;
+    for (let i = 0; i + w.length <= candWords.length; i++)
+      if (candWords.slice(i, i + w.length).every((x, k) => !bbNum(x) && x[0] === w[k])) { for (let k = 0; k < w.length; k++) cover.set(i + k, 0.85); return true; }
+    return false;
+  };
+  const r = reqWords.map(w => Math.max(initials(w) ? 0.85 : 0, ...candWords.map(x => bbWordLike(w, x))));
+  const c = candWords.map((x, i) => Math.max(cover.get(i) || 0, ...reqWords.map(w => bbWordLike(x, w))));
+  const R = r.reduce((s, x) => s + x, 0) / r.length, C = c.reduce((s, x) => s + x, 0) / c.length;
+  if (R + C === 0) return 0;
+  let s = 2 * R * C / (R + C) * 0.65 + R * 0.35;            // weighted to finding what was asked for
+  const nr = reqWords.filter(bbNum), nc = candWords.filter(bbNum);
+  if (nr.length && nc.length && !nr.some(n => nc.includes(n))) s *= 0.5;   // a different size or grit
+  return Math.round(s * 1000) / 1000;
+}
+/** the items a request's words most likely mean, best first: [{item, score, why}]. why is the name or words that matched.
+ *  reqs: the requests the page has (waiting, ordered and closed), so a request already bought as an item teaches it. */
+function boughtBefore(data, words, reqs, max) {
+  const want = bbWords(words); if (!want.length) return [];
+  const items = (data.items || []).filter(i => !i.retired && i.category_key !== "lumber");
+  const names = new Map(items.map(i => [i.id, new Set([i.name, ...(i.aliases || [])].map(x => String(x || "").trim()).filter(Boolean))]));
+  const add = (id, t) => { const s = names.get(id); if (s && String(t || "").trim()) s.add(String(t).trim()); };
+  for (const e of entries(data)) if (e.item_id) add(e.item_id, e.description);
+  const reqItem = new Map();
+  for (const g of data.logs || []) if (!g.cancelled) for (const l of g.lines || []) if (l.supply_request_id && l.item_id) reqItem.set(l.supply_request_id, l.item_id);
+  for (const po of data.pos || []) if (!po.cancelled_at) for (const l of po.lines || []) if (l.supply_request_id && l.item_id) reqItem.set(l.supply_request_id, l.item_id);
+  for (const r of reqs || []) if (reqItem.has(r.id)) add(reqItem.get(r.id), r.item);
+  const out = [];
+  for (const it of items) {
+    let best = 0, why = it.name;
+    for (const t of names.get(it.id)) { const s = bbScore(want, bbWords(t)); if (s > best) { best = s; why = t; } }
+    if (best >= BB_MAYBE) out.push({ item: it, score: best, why });
+  }
+  return out.sort((a, b) => b.score - a.score || a.item.name.length - b.item.name.length).slice(0, max || 3);
+}
+/** the newest time an item was bought, from anything (a logged buy, a PO, a file), with the newest link it was ever bought from */
+function boughtLast(data, itemId) {
+  let last = null;
+  for (const e of entries(data)) if (e.item_id === itemId && e.qty > 0 && e.price !== null && (!last || e.date > last.date)) last = e;
+  const L = lastLogged(data, itemId);
+  if (!last && !L) return null;
+  const x = last && (!L || last.date > L.on) ? { price: last.price, pack: 1, unit: last.unit, supplier: last.supplier, on: last.date }
+    : { price: L.price, pack: L.pack, unit: "", supplier: L.supplier, on: L.on };
+  return { ...x, link: L && L.link ? L.link : null };
 }
 
 /* ---- the simpler page (10 Nov): Savings as pictures, Worth a look as sentences, a file that asks nothing ---- */
@@ -1296,12 +1401,21 @@ if (typeof document !== "undefined") (function () {
     for (const po of S.data.pos || []) if (!po.cancelled_at) for (const l of po.lines || []) if (l.supply_request_id === id) return po;
     return null;
   }
+  /** 22 Dec: under a waiting request, what it was most likely bought as before: the item, its last price, where, when and the link */
+  function bbLine(r) {
+    const bb = boughtBefore(S.data, r.item, allReqs(), 3); if (!bb.length) return "";
+    const one = (x) => { const L = boughtLast(S.data, x.item.id), link = L && L.link && safeUrl(L.link.url);
+      return `<b>${esc(x.item.name)}</b>${L ? `, ${price(L.price)}${L.pack !== 1 ? ` for ${n0(L.pack)}` : ""} at ${esc(L.supplier)}, ${esc(mdy(L.on))}` : ""}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">The link</a>` : ""}`; };
+    const sure = bb[0].score >= BB_SURE;
+    return `<span class="bb" data-bb="${esc(r.id)}">${sure ? "Bought before: " + one(bb[0]) : "Maybe: " + bb.slice(0, 2).map(one).join("; or ")}</span>`;
+  }
   function viewBuy() {
     const asked = S.reqs.filter(r => r.state === "requested"), ordered = S.reqs.filter(r => r.state === "ordered"), n = S.ticked.size;
     const line = (r) => { const po = r.state === "ordered" ? poForRequest(r.id) : null;
       return `<div class="r"><span class="rc">${r.state === "requested" ? `<input type="checkbox" class="chk" data-tick="${esc(r.id)}" ${S.ticked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.item)}">` : ""}</span>
         <div class="grow"><b>${r.is_test ? `<span class="tag">TEST</span> ` : ""}${esc(r.qty)} × ${esc(r.item)}</b>
           <small>${esc(r.department_name)}, ${esc(r.requested_by_name || "")}, ${esc(when(r.requested_at))}${r.note ? `. ${esc(r.note)}` : ""}</small>
+          ${r.state === "requested" ? bbLine(r) : ""}
           ${S.notOrdering === r.id ? `<span class="row" style="margin-top:6px"><input data-noreason class="in" placeholder="Why not? The department sees this." aria-label="Why not ordering">
             <button class="btn ghost" data-nosave="${esc(r.id)}">Save</button><button class="link" data-nocancel>Cancel</button></span>` : ""}</div>
         ${r.state === "ordered" ? `<span class="tag done">Ordered${po ? ` on ${esc(po.name)}` : ""}</span><button class="link" data-received="${esc(r.id)}">Received</button>`
@@ -1835,16 +1949,18 @@ if (typeof document !== "undefined") (function () {
   // ---------- Log a purchase ----------
   // a line: the item, how many, the price for one of what was bought, how many in one ("In each": 50 for a box of 50),
   // and the link it was bought from. Lumber isn't logged here: it's bought on a lumber PO.
-  const blankLogLine = () => ({ name: "", qty: "1", price: "", pack: "1", url: "", req: null, asked: "", cat: "", packSet: false });
+  const blankLogLine = () => ({ name: "", qty: "1", price: "", pack: "1", url: "", req: null, asked: "", cat: "", packSet: false, words: "" });
+  const allReqs = () => [...(S.reqs || []), ...(S.closedReqs || [])];
   const loggable = () => (S.data.items || []).filter(i => !i.retired && i.category_key !== "lumber");
   const logItem = (name) => { const it = itemByName(S.data, name); return it && it.category_key !== "lumber" ? it : null; };
   function openLog(g) {
     if (g) S.log = { id: g.id, client_id: newId(), supplier: g.supplier, on: String(g.on).slice(0, 10), doc: g.doc || "",
       lines: (g.lines || []).map(l => ({ ...blankLogLine(), name: l.item, qty: String(Number(l.qty)), price: String(Number(l.unit_price)), pack: String(Number(l.pack) || 1),
-        url: l.url || "", packSet: true, req: l.supply_request_id || null, asked: ((S.reqs.find(r => r.id === l.supply_request_id) || {}).department_name) || "" })) };
+        url: l.url || "", packSet: true, req: l.supply_request_id || null, asked: ((allReqs().find(r => r.id === l.supply_request_id) || {}).department_name) || "",
+        words: ((allReqs().find(r => r.id === l.supply_request_id) || {}).item) || "" })) };
     else { const ticked = S.reqs.filter(r => S.ticked.has(r.id));
       S.log = { id: null, client_id: newId(), supplier: "", on: String(S.data.today).slice(0, 10), doc: "",
-        lines: ticked.length ? ticked.map(r => ({ ...blankLogLine(), ...requestLine(S.data, r) })) : [blankLogLine()] }; }
+        lines: ticked.length ? ticked.map(r => ({ ...blankLogLine(), ...requestLine(S.data, r, allReqs()) })) : [blankLogLine()] }; }
     S.sheet = "log"; S.msg = null; render();
     const first = app.querySelector("[data-lgf=supplier]"); if (first) first.focus();
   }
@@ -1865,6 +1981,60 @@ if (typeof document !== "undefined") (function () {
     const lk = L.link ? `<a href="${esc(L.link.url)}" target="_blank" rel="noopener noreferrer">${L.link === L ? "The link" : `The link (${esc(mdy(L.link.on))})`}</a>` : "No link saved yet";
     return `Last time: ${price(L.price)}${L.pack !== 1 ? ` for ${n0(L.pack)} (${price(L.price / L.pack)} each)` : ""} at ${esc(L.supplier)}, ${esc(mdy(L.on))}. ${lk}`;
   }
+  /** 22 Dec: what's missing before a purchase can be logged, in the database's own words, and the boxes to mark.
+   *  Log it can always be pressed; nothing is sent until this list is empty. */
+  function logProblems(L) {
+    const out = [], bad = new Set(), today = String(S.data.today).slice(0, 10), say = (t, ...keys) => { out.push(t); keys.forEach(k => bad.add(k)); };
+    if (!String(L.supplier || "").trim()) say("Where it was bought (From).", "supplier");
+    else if (L.supplier.trim().length > 80) say("Keep the supplier's name under 80 letters.", "supplier");
+    const day = String(L.on || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(Date.parse(day + "T12:00:00"))) say("The date.", "on");
+    else { const d = (Date.parse(day + "T12:00:00") - Date.parse(today + "T12:00:00")) / 864e5;
+      if (d > 1) say("The date is in the future.", "on");
+      else if (d < -400) say("The date is more than a year ago. Load past purchases from a file instead.", "on"); }
+    if (String(L.doc || "").trim().length > 80) say("Keep the order or receipt number under 80 letters.", "doc");
+    const sent = L.lines.map((l, k) => ({ l, k })).filter(({ l }) => l.name.trim() || String(l.price).trim() !== "");
+    if (!sent.length) say("At least one item.", "0|name");
+    if (sent.length > 40) say("Keep it to 40 lines; log the rest as a second purchase.");
+    sent.forEach(({ l, k }, i) => {
+      const n = sent.length > 1 ? `Line ${i + 1}: ` : "", name = l.name.trim(), it = itemByName(S.data, name);
+      if (!name) say(`${n}the item.`, `${k}|name`);
+      else if (it && it.category_key === "lumber") say(`${n}lumber is bought on a lumber PO, not logged here.`, `${k}|name`);
+      else if (!it && !l.cat) say(`${n}a category for ${name} (it's a new item).`, `${k}|cat`);
+      const q = num(l.qty), p = num(l.price), k2 = num(l.pack);
+      if (q === null || !isFinite(q) || q <= 0) say(`${n}how many (Qty).`, `${k}|qty`);
+      if (p === null || !isFinite(p) || p < 0) say(`${n}the price each.`, `${k}|price`);
+      if (k2 !== null && (!isFinite(k2) || k2 <= 0)) say(`${n}how many in each (1 if it's one thing).`, `${k}|pack`);
+      if (String(l.url || "").trim() && !safeUrl(l.url)) say(`${n}the link must be a web address starting https://`, `${k}|url`);
+    });
+    return { list: out, bad };
+  }
+  const missHtml = (P, err) => P.list.length ? `<b>Before it can be logged:</b><ul>${P.list.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`
+    : err ? `<b>It wasn't logged.</b> ${esc(err)}` : "";
+  /** after Log it has been pressed: the list and the marks follow the typing, in place */
+  function logMarks() {
+    const L = S.log, box = app.querySelector("#logMiss"); if (!L || !box || !L.tried) return;
+    const P = logProblems(L);
+    app.querySelectorAll(".logsheet [data-lg], .logsheet [data-lgf]").forEach(e => e.classList.toggle("miss", P.bad.has(e.dataset.lg || e.dataset.lgf)));
+    if (P.list.length) L.err = "";
+    box.innerHTML = missHtml(P, L.err); box.hidden = !box.innerHTML;
+  }
+  /** 22 Dec: the items this line may be, from what's been bought before: a request's own words, or a new name being typed */
+  function bbChips(l, k) {
+    const cur = logItem(l.name), words = !l.name.trim() ? "" : cur ? (l.req ? l.words : "") : l.name;
+    if (!String(words || "").trim() || (cur && words.trim().toLowerCase() === cur.name.toLowerCase())) return "";
+    const bb = boughtBefore(S.data, words, allReqs(), 3).filter(x => !cur || x.item.id !== cur.id);
+    if (!bb.length) return "";
+    return `<span>${cur ? `Asked for “${esc(words)}”. Or one bought before:` : "Bought before?"}</span>${bb.map(x =>
+      `<button type="button" class="bbchip" data-lguse="${k}" data-item="${esc(x.item.name)}" title="${esc(x.why === x.item.name ? "" : "Bought as " + x.why)}">${esc(x.item.name)}</button>`).join("")}`;
+  }
+  /** a Bought before button: that item on the line, with its In each from last time */
+  function useChip(b) {
+    readLog(); const l = S.log && S.log.lines[Number(b.dataset.lguse)]; if (!l) return;
+    if (!l.words && !logItem(l.name)) l.words = l.name;
+    l.name = b.dataset.item; l.cat = ""; const it = logItem(l.name), last = it ? lastLogged(S.data, it.id) : null; if (last && !l.packSet) l.pack = String(last.pack);
+    render();
+  }
   /** the form follows the typing, in place: nothing is redrawn under the cursor */
   function logLive(e) {
     readLog(); if (!S.log) return;
@@ -1879,7 +2049,10 @@ if (typeof document !== "undefined") (function () {
       const pp = app.querySelector(`[data-lgper="${k}"]`), x = perPiece(l); if (pp) pp.value = x === null ? "" : price(x) + " each";
       const nw = app.querySelector(`[data-lgnew="${k}"]`); if (nw) nw.hidden = !(l.name.trim() && !logItem(l.name));
       const h = app.querySelector(`[data-lglast="${k}"]`); if (h && t === `${k}|name`) h.innerHTML = lastHint(l);
+      const bc = app.querySelector(`[data-lgbb="${k}"]`); if (bc && t === `${k}|name`) { const hh = bbChips(l, k);     // only when it changes: a button isn't swapped under a click (the box's change event fires first)
+        if (bc.dataset.h !== hh) { bc.dataset.h = hh; bc.innerHTML = hh; bc.querySelectorAll("[data-lguse]").forEach(b => b.onclick = () => useChip(b)); } }
     });
+    logMarks();
     const tot = app.querySelector("#logTotal"); if (tot) tot.textContent = usd(S.log.lines.reduce((a, l) => a + (lineAmount(l) || 0), 0), true);
     const sup = app.querySelector("#logSupNew"), sv = S.log.supplier.trim().toLowerCase();
     if (sup) sup.hidden = !sv || (S.data.suppliers || []).some(v => [v.name, ...(v.aliases || [])].some(x => String(x).toLowerCase() === sv));
@@ -1887,18 +2060,20 @@ if (typeof document !== "undefined") (function () {
   function logSheet() {
     const L = S.log, cats = (S.data.categories || []).filter(c => !c.retired && c.key !== "lumber");
     const sups = (S.data.suppliers || []).filter(v => !v.retired);
+    const P = L.tried ? logProblems(L) : { list: [], bad: new Set() }, m = (key) => P.bad.has(key) ? ` class="miss"` : "";
     const line = (l, k) => { const isNew = !!l.name.trim() && !logItem(l.name), amt = lineAmount(l), pp = perPiece(l);
       return `<div class="lgline">
-        <div class="lgrow"><label class="lgi"><span class="lab">${k ? "" : "Item"}</span><input data-lg="${k}|name" list="logItems" value="${esc(l.name)}" placeholder="Pick an item, or type a new one" autocomplete="off"></label>
-          <label class="lgq"><span class="lab">${k ? "" : "Qty"}</span><input data-lg="${k}|qty" value="${esc(l.qty)}" inputmode="decimal"></label>
-          <label class="lgp"><span class="lab">${k ? "" : "Price each"}</span><input data-lg="${k}|price" value="${esc(l.price)}" inputmode="decimal" placeholder="$"></label>
-          <label class="lgk"><span class="lab">${k ? "" : "In each"}</span><input data-lg="${k}|pack" value="${esc(l.pack)}" inputmode="decimal" title="How many in one: 50 for a box of 50"></label>
+        <div class="lgrow"><label class="lgi"><span class="lab">${k ? "" : "Item"}</span><input data-lg="${k}|name"${m(k + "|name")} list="logItems" value="${esc(l.name)}" placeholder="Pick an item, or type a new one" autocomplete="off"></label>
+          <label class="lgq"><span class="lab">${k ? "" : "Qty"}</span><input data-lg="${k}|qty"${m(k + "|qty")} value="${esc(l.qty)}" inputmode="decimal"></label>
+          <label class="lgp"><span class="lab">${k ? "" : "Price each"}</span><input data-lg="${k}|price"${m(k + "|price")} value="${esc(l.price)}" inputmode="decimal" placeholder="$"></label>
+          <label class="lgk"><span class="lab">${k ? "" : "In each"}</span><input data-lg="${k}|pack"${m(k + "|pack")} value="${esc(l.pack)}" inputmode="decimal" title="How many in one: 50 for a box of 50"></label>
           <label class="lgpp"><span class="lab">${k ? "" : "Per piece"}</span><input data-lgper="${k}" value="${pp === null ? "" : price(pp) + " each"}" readonly tabindex="-1" aria-label="Price per piece"></label>
           <span class="lgamt num" data-lgamt="${k}">${amt === null ? "" : usd(amt, true)}</span>
           <button class="lgx" data-logx="${k}" aria-label="Take line ${k + 1} off">×</button></div>
         <div class="lgnew" data-lgnew="${k}" ${isNew ? "" : "hidden"}><span class="note">A new item. Its category:</span>
-          <select data-lg="${k}|cat" aria-label="Its category"><option value="">Category…</option>${cats.map(c => `<option value="${esc(c.key)}" ${c.key === l.cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
-        <div class="lglink"><span class="lab">Link</span><input data-lg="${k}|url" value="${esc(l.url)}" placeholder="The page it was bought from (optional)" inputmode="url" autocomplete="off" aria-label="Link it was bought from, line ${k + 1}"></div>
+          <select data-lg="${k}|cat"${m(k + "|cat")} aria-label="Its category"><option value="">Category…</option>${cats.map(c => `<option value="${esc(c.key)}" ${c.key === l.cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
+        <div class="lglink"><span class="lab">Link</span><input data-lg="${k}|url"${m(k + "|url")} value="${esc(l.url)}" placeholder="The page it was bought from (optional)" inputmode="url" autocomplete="off" aria-label="Link it was bought from, line ${k + 1}"></div>
+        <p class="lgbb" data-lgbb="${k}" data-h="${esc(bbChips(l, k))}">${bbChips(l, k)}</p>
         <p class="lglast" data-lglast="${k}">${lastHint(l)}</p>
         ${l.req ? `<p class="lgasked">${esc(l.asked || "A department")} asked for it: logging it marks their request ordered.</p>` : ""}</div>`; };
     const tot = L.lines.reduce((a, l) => a + (lineAmount(l) || 0), 0), sv = L.supplier.trim().toLowerCase();
@@ -1906,15 +2081,16 @@ if (typeof document !== "undefined") (function () {
     return `<div class="scrim" data-sheetclose="1"><div class="sheet logsheet" role="dialog" aria-modal="true" aria-label="${L.id ? "Change a logged purchase" : "Log a purchase"}">
       <h3>${L.id ? "Change this purchase" : "Log a purchase"}</h3>
       <p class="sub" style="margin:0 0 12px">What was bought, where, and what it cost. It counts in Prices and Savings straight away. Lumber goes on a lumber PO.</p>
-      <div class="lgtop"><label><span class="lab">From</span><input data-lgf="supplier" list="logSups" value="${esc(L.supplier)}" placeholder="Amazon, Home Depot…" autocomplete="off"></label>
-        <label><span class="lab">Date</span><input data-lgf="on" type="date" value="${esc(L.on)}"></label>
-        <label><span class="lab">Order or receipt # (optional)</span><input data-lgf="doc" value="${esc(L.doc)}"></label></div>
+      <div class="lgtop"><label><span class="lab">From</span><input data-lgf="supplier"${m("supplier")} list="logSups" value="${esc(L.supplier)}" placeholder="Amazon, Home Depot…" autocomplete="off"></label>
+        <label><span class="lab">Date</span><input data-lgf="on"${m("on")} type="date" value="${esc(L.on)}"></label>
+        <label><span class="lab">Order or receipt # (optional)</span><input data-lgf="doc"${m("doc")} value="${esc(L.doc)}"></label></div>
       <p class="note" id="logSupNew" ${supNew ? "" : "hidden"} style="margin:-2px 0 6px">A supplier the shop hasn't used: it's added by this name.</p>
       <datalist id="logSups">${sups.map(v => `<option value="${esc(v.name)}">`).join("")}</datalist>
       <datalist id="logItems">${loggable().map(i => `<option value="${esc(i.name)}">`).join("")}</datalist>
       ${L.lines.map(line).join("")}
       <div class="row" style="margin-top:8px"><button class="link" data-logadd>Add a line</button><span style="flex:1"></span><b class="num" id="logTotal">${usd(tot, true)}</b></div>
       <p class="note" style="margin:6px 0 0">Price each is for one of what you bought; In each is how many are in it (50 for a box of 50 sheets), so prices compare per piece.</p>
+      <div class="lgmiss" id="logMiss" role="alert" ${missHtml(P, L.err) ? "" : "hidden"}>${missHtml(P, L.err)}</div>
       <div class="row end" style="margin-top:12px"><button class="link" data-sheetclose="1">Cancel</button>
         <button class="btn or" data-logsave ${S.busy ? "disabled" : ""}>${L.id ? "Save the change" : "Log it"}</button></div></div></div>`;
   }
@@ -1927,8 +2103,17 @@ if (typeof document !== "undefined") (function () {
                url: String(l.url || "").trim(), supply_request_id: l.req || null };
     });
     const p = { id: L.id, supplier: L.supplier.trim(), bought_on: L.on, doc: L.doc.trim(), lines };
-    const d = await call("purchase_log_save", { p_client_id: L.client_id, p }, (x) => x.summary);
-    if (d) { S.log = null; S.sheet = null; S.ticked = new Set(); render(); }
+    // 22 Dec: what's missing, or the database's no, is said inside the form, above Log it; the page behind it is covered
+    L.tried = true; L.err = "";
+    const showMiss = () => { render(); const b = app.querySelector("[data-logsave]"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest" }); };   // the list sits just above the button
+    if (logProblems(L).list.length) return showMiss();
+    S.busy = true; render();
+    const r = await Promise.resolve(db.rpc("purchase_log_save", { p_client_id: L.client_id, p })).catch(e => ({ error: e }));
+    S.busy = false;
+    if (r.error) { L.err = friendlyError(r.error); return showMiss(); }
+    S.msg = { ok: true, text: (r.data || {}).summary || "Logged." };
+    S.log = null; S.sheet = null; S.ticked = new Set();
+    await load(); render();
   }
 
   function sheetHtml() {
@@ -2127,6 +2312,7 @@ if (typeof document !== "undefined") (function () {
       if (why === null) return;
       call("purchase_log_cancel", { p_id: g.id, p_reason: why }, (d) => d.summary); });
     on("[data-logadd]", () => { readLog(); S.log.lines.push(blankLogLine()); render(); const e = app.querySelector(`[data-lg="${S.log.lines.length - 1}|name"]`); if (e) e.focus(); });
+    on("[data-lguse]", useChip);
     on("[data-logx]", (b) => { readLog(); S.log.lines.splice(Number(b.dataset.logx), 1); if (!S.log.lines.length) S.log.lines.push(blankLogLine()); render(); });
     on("[data-logsave]", () => saveLog());
     if (app.querySelector(".logsheet")) app.querySelectorAll(".logsheet input, .logsheet select").forEach(e => { e.oninput = logLive; e.onchange = logLive; });
