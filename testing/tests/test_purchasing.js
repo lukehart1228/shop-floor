@@ -20,7 +20,7 @@
 //   OUT=/tmp/allpages PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers TZ=America/Indiana/Indianapolis node test_purchasing.js
 const fs = require("fs"), http = require("http"), path = require("path"), cp = require("child_process");
 const { chromium } = require("/home/claude/.npm-global/lib/node_modules/playwright");
-const { makeClient, users, admin } = require("./pgsupa");
+const { makeClient, users, admin, answerBox } = require("./pgsupa");
 const OUT = process.env.OUT || "/home/claude/sf/out", REPO = "/home/claude/sf/repo", OLDDB = process.env.OLDDB === "1";
 const PDFLIB = "/tmp/pdflib/package/dist/pdf-lib.min.js";
 if (!fs.existsSync(PDFLIB)) cp.execSync("mkdir -p /tmp/pdflib && cd /tmp/pdflib && npm pack pdf-lib@1.17.1 >/dev/null 2>&1 && tar xzf pdf-lib-1.17.1.tgz");
@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : file.endsWith(".png") ? "image/png" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : "application/octet-stream" });
   res.end(body);
 });
 async function session(browser, user, w = 1366) {
@@ -158,11 +158,9 @@ wb.save(sys.argv[1])`;
   ok("The request is ordered in the database, naming the PO", (await q("select state from supply_requests where id = $1", [req]))[0].state === "ordered" && ev.some(e => e.what === "Ordered on PO 00001"), JSON.stringify(ev));
   await openFold(p, "ordered"); t = await txt(p);
   ok("Buy: it's under Ordered, not received, on PO 00001; Rags still waits", /Ordered, not received \(1\)/.test(t) && /Ordered on PO 00001/.test(t) && /1 × Rags/.test(t), t.slice(0, 500));
-  p.once("dialog", d => d.accept());
-  await p.click(`[data-received="${req}"]`); await sleep(1200);
+  await p.click(`[data-received="${req}"]`); await answerBox(p); await sleep(1200);
   await openFold(p, "closed"); t = await txt(p);
   ok("Received here closes it, as the tablet's tap does: it's under Closed in the last 60 days", (await q("select state from supply_requests where id = $1", [req]))[0].state === "received" && /Closed in the last 60 days \(1\)/.test(t) && /Received/.test(t), t.slice(0, 500));
-  p.once("dialog", () => {});
   await p.click(`[data-noorder="${rags}"]`); await sleep(200); await p.fill("[data-noreason]", "We have a case in the back"); await p.click(`[data-nosave="${rags}"]`); await sleep(1200);
   ok("Not ordering, with why: the request is closed with the reason", (await q("select not_ordering_reason r from v_supply_requests where id = $1", [rags]))[0].r === "We have a case in the back" && /Nothing waiting to be bought/.test(await txt(p)), await banner(p));
 
@@ -225,8 +223,7 @@ wb.save(sys.argv[1])`;
   await p.click('[data-logx="1"]'); await sleep(300); await p.fill('[data-lg="0|price"]', "30.99"); await p.click("[data-logsave]"); await sleep(1800);
   ok("Changed: the brushes came off, so Metal's request is to be ordered again; Titebond is now $30.99 ($80.99 in all)", /Changed: \$80\.99 from Corner Hardware/.test(await banner(p)) && /1 request is back to be ordered/.test(await banner(p))
      && (await q("select state from supply_requests where id = $1", [rqB]))[0].state === "requested" && /3 × Steel wire brushes/.test(await txt(p)), await banner(p));
-  p.once("dialog", d => d.accept("Logged it twice"));
-  await p.click(`[data-logmistake="${lg}"]`); await sleep(1800); t = await txt(p);
+  await p.click(`[data-logmistake="${lg}"]`); await answerBox(p, "Logged it twice"); await sleep(1800); t = await txt(p);
   ok("It was a mistake: kept under Logged lately, marked and not counted; its request is to be ordered again", /A mistake: Logged it twice, not counted/.test(t)
      && (await q("select state from supply_requests where id = $1", [rqT]))[0].state === "requested" && !(await p.$(`[data-logchange="${lg}"]`)), t.slice(0, 900));
   await tab(p, "prices");
@@ -316,7 +313,7 @@ wb.save(sys.argv[1])`;
      && (await q("select retired, name from purchase_items where id = $1", [birch.id]))[0].retired, await banner(p));
   if (await p.$(".sheet [data-sheetclose]")) { await p.click(".sheet [data-sheetclose]"); await sleep(200); }
   await tab(p, "setup"); await p.click(`[data-edititem="${split.id}"]`); await sleep(300);
-  await p.selectOption("#foldInto", ash7); p.once("dialog", d => d.accept()); await p.click(`[data-folditem="${split.id}"]`); await sleep(1500);
+  await p.selectOption("#foldInto", ash7); await p.click(`[data-folditem="${split.id}"]`); await answerBox(p); await sleep(1500);
   ok("Same as, from Setup: “7/4 Ash lumber” is folded back into 7/4 Ash, its line with it", (await q("select count(*)::int n from purchase_buys where doc_number = 'L-30' and item_id = $1", [ash7]))[0].n === 1
      && (await q("select retired from purchase_items where id = $1", [split.id]))[0].retired, await banner(p));
 
@@ -344,8 +341,7 @@ wb.save(sys.argv[1])`;
   await p.click('[data-m="2"]'); await sleep(200);
   ok("Tap a month: March's figures under the chart", /Mar: .* on \$1,039 of buying/.test(await p.innerText("#readout")), await p.innerText("#readout"));
   ok("Lumber scrap: a bar a month; September (4.19) swamps it", /Lumber scrap/.test(t) && /September/.test(t) && /4\.19/.test(t), t.slice(0, 900));
-  p.once("dialog", d => d.accept("The counts weren't done"));
-  await p.click(`[data-skipmonth="${year}-09-30"]`); await sleep(1500); t = await txt(p);
+  await p.click(`[data-skipmonth="${year}-09-30"]`); await answerBox(p, "The counts weren't done"); await sleep(1500); t = await txt(p);
   ok("Leave out: September shows as left out with Put back, the scrap saved is April's alone (846 bd ft), and the month is kept", /September\s+left out\s+Put back/.test(t) && !/4\.19/.test(t) && /846 bd ft/.test(t)
      && (await q("select left_out from lumber_scrap_skips where month_end = $1", [`${year}-09-30`]))[0].left_out
      && (await q("select count(*)::int n from lumber_scrap_history where month_end = $1", [`${year}-09-30`]))[0].n === 1, t.slice(0, 900));

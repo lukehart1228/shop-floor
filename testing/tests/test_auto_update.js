@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
   }
   const file = path.join(process.env.ROOT || "/home/claude/sf/repo", p);   // ROOT=a folder with every page: to test a changed sw.js (21 Oct)
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : "application/octet-stream" });
   res.end(fs.readFileSync(file));
 });
 const serve = (v) => { gh.check = gh.nav = v ? copy(v) : PAGE; gh.broken = false; };

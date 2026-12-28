@@ -61,7 +61,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith("index.html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));  // only supabase-js is a stand-in
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 

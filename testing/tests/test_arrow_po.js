@@ -32,11 +32,11 @@ const FAKE = (user) => `window.supabase = { createClient: () => {
 
 const server = http.createServer((req, res) => {
   let p = req.url.split("?")[0].replace(/^\/shop-floor/, ""); if (p === "/" || p === "") p = "/index.html";
-  const file = p === "/index.html" ? PAGE : path.join("/home/claude/sf/repo", p);
+  const file = p === "/index.html" ? PAGE : [path.join(path.dirname(PAGE), p), path.join("/home/claude/sf/repo", p)].find(f => fs.existsSync(f)) || "none";      // 26 Dec: the shared look (sf-look.css, sf-look.js) sits beside the page
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (p === "/index.html") body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 

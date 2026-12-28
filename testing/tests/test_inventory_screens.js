@@ -56,7 +56,7 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
     const p = await ctx.newPage(); const errs = [];
     p.on("pageerror", e => errs.push(e.message));
     p.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
-    p.on("dialog", d => d.accept());
+    p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
     return { ctx, p, errs };
   }
   const q = async (s, a) => (await admin.query(s, a)).rows;

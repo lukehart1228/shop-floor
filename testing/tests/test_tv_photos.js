@@ -47,7 +47,7 @@ function bootOffice(user) {
   const fidb = require("fake-indexeddb"); w.indexedDB = new fidb.IDBFactory(); w.IDBKeyRange = fidb.IDBKeyRange;
   w.supabase = { createClient: () => client };
   w.Blob = Blob; w.URL.createObjectURL = () => "blob:page"; w.URL.revokeObjectURL = () => {};
-  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.alert = () => {};
+  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.alert = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
   const shared = [...raw.matchAll(/<script src="([^"/:]+\.js)"><\/script>/g)].map(m => { const f = `${OUT}/${m[1]}`; return fs.readFileSync(fs.existsSync(f) ? f : `/home/claude/sf/repo/${m[1]}`, "utf8"); });
   w.eval(shared.concat([[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1]]).join("\n;\n"));
@@ -59,7 +59,7 @@ function boot(user) {
   const fidb = require("fake-indexeddb"); w.indexedDB = new fidb.IDBFactory(); w.IDBKeyRange = fidb.IDBKeyRange;
   w.supabase = { createClient: () => client };
   w.Blob = Blob; w.File = File; w.URL.createObjectURL = () => "blob:page"; w.URL.revokeObjectURL = () => {};
-  w.print = () => {}; w.open = () => null; w.scrollTo = () => {}; w.confirm = () => true; w.alert = () => {};
+  w.print = () => {}; w.open = () => null; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.alert = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
   w.__shrinks = [];                                        // what the camera stand-in was asked for
   w.sfShrinkPhoto = async (file, opts = {}) => { w.__shrinks.push(!!opts.tv);
@@ -143,9 +143,9 @@ async function snap(w) {                                   // the driver takes t
   const officeRaw = fs.readFileSync(`${OUT}/office.html`, "utf8");
   if (newPage && /tv_job_pictures/.test(officeRaw)) {
     const o = bootOffice(users.luke); const ow = o.w;
-    // 11 Nov: jobs are found on the Jobs tab; the box in the corner went (an older office page still has the corner box)
-    await until(() => $$(ow, 'header [data-tab="jobs"]').length || $$(ow, "[data-jobfind]").length, 8000); await wait(300);
-    if ($(ow, 'header [data-tab="jobs"]')) { await click(ow, 'header [data-tab="jobs"]', 900); await until(() => $$(ow, "[data-jobfind]").length, 6000); }
+    // 11 Nov: jobs are found on Jobs (since 26 Dec in the menu down the left)
+    await until(() => $$(ow, '.leftmenu [data-tab="jobs"]').length || $$(ow, "[data-jobfind]").length, 8000); await wait(300);
+    if ($(ow, '.leftmenu [data-tab="jobs"]')) { await click(ow, '.leftmenu [data-tab="jobs"]', 900); await until(() => $$(ow, "[data-jobfind]").length, 6000); }
     const fnd = $(ow, "[data-jobfind]"); fnd.focus(); await wait(800);
     fnd.value = "00418"; fnd.dispatchEvent(new ow.Event("input", { bubbles: true })); await wait(300);
     await until(() => $$(ow, "[data-openjob]").length, 6000);

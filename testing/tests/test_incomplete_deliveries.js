@@ -26,7 +26,7 @@ function boot(user) {
   w.supabase = { createClient: () => client };
   let n = 0; w.Blob = Blob; w.URL.createObjectURL = () => "blob:t" + (n++); w.URL.revokeObjectURL = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
-  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.open = () => null;
+  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.open = () => null;
   w.Request = Request; w.Response = Response; w.sfNet = () => "wifi";
   w.eval(SCRIPT);
   return { w, client };
@@ -42,7 +42,7 @@ function bootPage(page, user, pre = {}) {
   const fidb = require("fake-indexeddb"); w.indexedDB = new fidb.IDBFactory(); w.IDBKeyRange = fidb.IDBKeyRange;
   w.supabase = { createClient: () => client };
   w.Blob = Blob; w.URL.createObjectURL = () => "blob:page"; w.URL.revokeObjectURL = () => {};
-  w.print = () => {}; w.open = () => null; w.scrollTo = () => {}; w.confirm = () => true; w.alert = () => {};
+  w.print = () => {}; w.open = () => null; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.alert = () => {};
   for (const [k, v] of Object.entries(pre)) w.localStorage.setItem(k, v);
   w.eval(script);
   return { w, client };
@@ -214,8 +214,8 @@ const piece = (w, k) => $(w, `[data-partpiece="${k}"]`);
 
   // ---- the office: the job's trips (at the foot of its page since 11 Nov; OneDrive's Look up a job before), and its own record page ----
   const O = bootPage("office.html", users.luke, { sfo_pin: JSON.stringify({ none: true }) }).w;
-  await until(() => $(O, 'header [data-tab="jobs"]'), 8000);
-  await click(O, 'header [data-tab="jobs"]', 900); await until(() => $(O, "[data-jobfind]"), 6000);
+  await until(() => $(O, '.leftmenu [data-tab="jobs"]'), 8000);
+  await click(O, '.leftmenu [data-tab="jobs"]', 900); await until(() => $(O, "[data-jobfind]"), 6000);
   $(O, "[data-jobfind]").value = "PROJ-00418"; $(O, "[data-jobfind]").dispatchEvent(new O.Event("input", { bubbles: true }));
   await until(() => $(O, "#jobhits [data-openjob]"), 6000); await click(O, "#jobhits [data-openjob]", 300);
   await until(() => /Part delivered/.test(txt(O)), 8000);

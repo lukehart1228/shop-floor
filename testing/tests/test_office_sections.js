@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 async function session(browser, user) {
@@ -59,7 +59,7 @@ async function session(browser, user) {
   return { ctx, p, errs };
 }
 const frameOf = (p, file) => p.frames().find(f => f.url().includes(file + "?embed=1"));
-const menu = async (p) => { await p.click("[data-menu]"); await p.waitForSelector(".menu"); return p.$$eval(".menu .mitem, .menu a", els => els.map(e => e.childNodes[0].textContent.trim())); };
+const menu = async (p) => { await p.waitForSelector(".menu"); return p.$$eval(".menu .mitem, .menu a", els => els.map(e => (e.querySelector("span") || e).textContent.trim())); };
 const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHeight)).catch(() => false);
 
 (async () => {
@@ -78,12 +78,12 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
 
   // ---- Luke ----
   let s = await session(browser, users.luke), p = s.p;
-  await p.goto(base); await p.waitForSelector("header.top [data-tab]", { timeout: 15000 }).catch(async (e) => { console.log("APP:", (await p.evaluate(() => document.body.innerText)).slice(0, 400)); console.log("ERRS:", s.errs.join(" | ")); throw e; });
+  await p.goto(base); await p.waitForSelector(".menu [data-tab]", { timeout: 15000 }).catch(async (e) => { console.log("APP:", (await p.evaluate(() => document.body.innerText)).slice(0, 400)); console.log("ERRS:", s.errs.join(" | ")); throw e; });
   // 10 Nov (Luke): buying left Operations. One line stays while requests wait, and opens Purchasing; no list to tick here
   await p.waitForFunction(() => /supply request/.test(document.getElementById("app").innerText), null, { timeout: 15000 }).catch(() => {});
   const ops = await p.$eval("#app", e => e.innerText.replace(/\s+/g, " "));
-  ok("Operations: 1 supply request is waiting, from CNC, with Open Purchasing; no list to tick, no Ordered or Closed supply lists",
-     /1 supply request is waiting from CNC/.test(ops) && /Open Purchasing/.test(ops) && !(await p.$("[data-otick]")) && !(await p.$("[data-order]")) && !/Rubber pod pads/.test(ops)
+  ok("Operations, under Needs you: 1 supply request is waiting, from CNC, with Open Purchasing; no list to tick, no Ordered or Closed supply lists",
+     /1 supply request is waiting From CNC/.test(ops) && /Open Purchasing/.test(ops) && !(await p.$("[data-otick]")) && !(await p.$("[data-order]")) && !/Rubber pod pads/.test(ops)
      && !/Ordered, not received/.test(ops) && !/Supply requests closed/.test(ops), ops.slice(0, 500));
   await p.click('#app [data-section="purchasing"]');
   await p.waitForFunction(() => [...document.querySelectorAll("#secs iframe")].some(f => !f.hidden && /purchasing/.test(f.src) && f.contentDocument && f.contentDocument.getElementById("app") && /Needs buying/.test(f.contentDocument.getElementById("app").textContent)), null, { timeout: 15000 });
@@ -91,16 +91,16 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
   ok("Open Purchasing: it opens inside the office, on Buy, with the request there to act on",
      /Purchasing/.test(await p.$eval("header.top .place", e => e.textContent)) && p.url().endsWith("#purchasing")
      && /6 × Rubber pod pads/.test(await pf.evaluate(() => document.getElementById("app").innerText)) && !!(await pf.$("[data-tick]")));
-  ok("Purchasing inside the office: its title row hides, its tabs stay (Buy, Savings, Prices, Setup)", await pf.evaluate(() => getComputedStyle(document.querySelector("header .hrow")).display === "none"
+  ok("Purchasing inside the office: the way back and the login hide (the office has them), its name and tabs stay (Buy, Savings, Prices, Setup)", await pf.evaluate(() => [...document.querySelectorAll("header .alone")].every(e => getComputedStyle(e).display === "none") && document.querySelector("header h1").offsetHeight > 0
      && [...document.querySelectorAll("#tabs [data-tab]")].map(b => b.textContent.trim()).join("|") === "Buy|Savings|Prices|Setup"));
-  await p.click("[data-menu]"); await p.waitForSelector(".menu"); await p.click('.menu [data-section=""]'); await p.waitForTimeout(400);
+  await p.click('.menu [data-tab="tasks"]'); await p.waitForTimeout(400);
   const items = await menu(p);
   // 4 Nov: Upload and the Prototype lab left the menu; Pace is called Data, Drop a job's zip Project Handoff; Job status is a tab. 10 Nov: Purchasing
   // 11 Nov: Purchasing and Deliveries are tabs now, and OneDrive moved into the menu
-  ok("Luke's ☰ menu: Operations, Project Handoff (he's let in), Inventory, Data, OneDrive; Tablet app, Setup, Feedback",
-     JSON.stringify(items) === JSON.stringify(["Operations", "Project Handoff", "Inventory", "Data", "OneDrive", "Tablet app", "Setup", "Feedback", "Sign out"]), JSON.stringify(items));
+  ok("Luke's menu, down the left: Operations, Jobs, Deliveries, Purchasing, Inventory, Data, Project Handoff (he's let in); OneDrive, Feedback, Setup, Tablet app",
+     JSON.stringify(items) === JSON.stringify(["Operations", "Jobs", "Deliveries", "Purchasing", "Inventory", "Data", "Project Handoff", "OneDrive", "Feedback", "Setup", "Tablet app"]), JSON.stringify(items));
   ok("…each item just its name, with no description under it (Luke, 4 Nov)", (await p.$$(".menu small")).length === 0);
-  await p.click("[data-menuclose]"); await p.click('header.top [data-section="deliveries"]');
+  await p.click('.menu [data-section="deliveries"]');
   await p.waitForFunction(() => { const f = document.querySelector("#secs iframe"); return f && f.contentDocument && f.contentDocument.querySelector("#app") && f.contentDocument.querySelector("#app").textContent.length > 20; }, null, { timeout: 15000 });
   // 9 Dec: wait for the thing (README §8). The frame can have its app drawn a moment before Playwright lists it by address or the
   // page has marked itself embedded; about 1 run in 7 the next line was read too early (seen on live's pages, old and new database).
@@ -108,20 +108,20 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
     return d && d.documentElement.classList.contains("sf-embedded") && a && /Schedule|delivery/i.test(a.innerText); }, null, { timeout: 15000 }).catch(() => {});
   for (let i = 0; i < 100 && !frameOf(p, "delivery.html"); i++) await p.waitForTimeout(100);
   let fr = frameOf(p, "delivery.html");
-  ok("Deliveries opens inside the office: the header says Deliveries, and the address says #deliveries",
-     /Deliveries/.test(await p.$eval("header.top .place", e => e.textContent)) && p.url().endsWith("#deliveries") && await visible(p, "#secs"));
-  ok("…its own title row is hidden; its schedule shows", await fr.evaluate(() => document.documentElement.classList.contains("sf-embedded") && getComputedStyle(document.querySelector("header")).display === "none")
+  ok("Deliveries opens inside the office: the menu marks Deliveries, and the address says #deliveries",
+     (await p.$$eval('.menu .mitem[aria-current="true"]', es => es.map(e => e.querySelector("span").textContent).join())) === "Deliveries" && p.url().endsWith("#deliveries") && await visible(p, "#secs"));
+  ok("…its way back and login are hidden, its name and schedule show", await fr.evaluate(() => document.documentElement.classList.contains("sf-embedded") && [...document.querySelectorAll("header .alone")].every(e => getComputedStyle(e).display === "none") && document.querySelector("header h1").offsetHeight > 0)
      && /Schedule|delivery/i.test(await fr.evaluate(() => document.getElementById("app").innerText)));
-  const geo = await p.evaluate(() => ({ hdr: Math.round(document.querySelector("header.top").getBoundingClientRect().bottom), top: Math.round(document.getElementById("secs").getBoundingClientRect().top), h: document.getElementById("secs").getBoundingClientRect().height }));
-  ok("…and fills the screen right under the office's header", Math.abs(geo.hdr - geo.top) <= 1 && geo.h > 600, JSON.stringify(geo));
+  const geo = await p.evaluate(() => ({ hdr: Math.round(document.querySelector(".menu").getBoundingClientRect().right), top: Math.round(document.getElementById("secs").getBoundingClientRect().left), h: document.getElementById("secs").getBoundingClientRect().height, y: document.getElementById("secs").getBoundingClientRect().top }));
+  ok("…and fills the screen right beside the office's menu, from the top", Math.abs(geo.hdr - geo.top) <= 1 && geo.h > 600 && Math.abs(geo.y) <= 1, JSON.stringify(geo));
   await fr.evaluate(() => { window.__mark = "kept"; });
   await menu(p); await p.click('.menu [data-section="inventory"]');
   await p.waitForFunction(() => [...document.querySelectorAll("#secs iframe")].some(f => !f.hidden && /inventory/.test(f.src) && f.contentDocument && f.contentDocument.getElementById("app") && f.contentDocument.getElementById("app").textContent.length > 20), null, { timeout: 15000 });
   fr = frameOf(p, "inventory.html");
-  ok("Inventory: its tabs stay, its title row hides", await fr.evaluate(() => getComputedStyle(document.querySelector("header .hrow")).display === "none" && !document.getElementById("tabs").hidden && getComputedStyle(document.getElementById("tabs")).display !== "none"),
+  ok("Inventory: its name and tabs stay, its way back and login hide", await fr.evaluate(() => [...document.querySelectorAll("header .alone")].every(e => getComputedStyle(e).display === "none") && !document.getElementById("tabs").hidden && getComputedStyle(document.getElementById("tabs")).display !== "none"),
      await fr.evaluate(() => document.getElementById("tabs").outerHTML.slice(0, 120)));
   // Feedback from inside Inventory
-  await p.click("header.top [data-sffb]"); await p.waitForSelector("#sf-fb textarea");
+  await p.click(".menu [data-sffb]"); await p.waitForSelector("#sf-fb textarea");
   const where = await p.$eval("#sf-fb .sf-fb-sub b", e => e.textContent);
   await p.fill("#sf-fb textarea", "Inventory note from the office app"); await p.click("#sf-fb [data-sffbsend]");
   await p.waitForFunction(() => /Thanks/.test(document.getElementById("sf-fb") ? document.getElementById("sf-fb").innerText : ""), null, { timeout: 8000 });
@@ -129,10 +129,10 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
   ok("Feedback from inside Inventory is kept as Inventory, with its tab and its version", f && f.page === "inventory" && /^Inventory › /.test(f.screen) && f.page_version === pageV("inventory.html") && f.person_name === "Luke H",
      JSON.stringify({ where, page: f && f.page, screen: f && f.screen, v: f && f.page_version }));
   await p.waitForTimeout(2700);
-  await p.click('header.top [data-section="deliveries"]'); await p.waitForTimeout(300);
+  await p.click('.menu [data-section="deliveries"]'); await p.waitForTimeout(300);
   fr = frameOf(p, "delivery.html");
   ok("Back to Deliveries: the same page, not reloaded (nothing typed there is lost)", await fr.evaluate(() => window.__mark) === "kept");
-  await p.click('header.top [data-tab="tasks"]'); await p.waitForTimeout(800);
+  await p.click('.menu [data-tab="tasks"]'); await p.waitForTimeout(800);
   ok("A tab (Operations) leaves the section: the office screen shows, the section hides", /Operations/.test(await p.$eval("main h1", e => e.textContent)) && !(await visible(p, "#secs")) && !p.url().includes("#"));
   ok("…and the page scrolls normally again", await p.evaluate(() => !document.documentElement.classList.contains("in-section")));
   await p.goto(base + "#pace"); await p.waitForFunction(() => [...document.querySelectorAll("#secs iframe")].some(f => !f.hidden && /pace/.test(f.src)), null, { timeout: 15000 });
@@ -145,23 +145,23 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
   // 4 Nov: Project Handoff (was Drop a job's zip) is in the menu for logins let in; Upload and the lab are gone from it
   await menu(p);
   const menuItems = await p.$$eval(".menu [data-section]", bs => bs.map(b => b.dataset.section));
-  ok("The ☰ menu has Project Handoff, and no Upload or Prototype lab (Luke, 4 Nov)", menuItems.includes("drop") && !menuItems.includes("upload") && !menuItems.includes("lab"), menuItems.join(", "));
+  ok("The menu has Project Handoff, and no Upload or Prototype lab (Luke, 4 Nov)", menuItems.includes("drop") && !menuItems.includes("upload") && !menuItems.includes("lab"), menuItems.join(", "));
   await p.click('.menu [data-section="drop"]');
   await p.waitForFunction(() => [...document.querySelectorAll("#secs iframe")].some(f => !f.hidden && /drop/.test(f.src) && f.contentDocument && f.contentDocument.body && f.contentDocument.body.innerText.length > 20), null, { timeout: 15000 });
   fr = frameOf(p, "drop.html");
   ok("…it opens inside the office, signed in, with the drop zone and Machine files", await fr.waitForSelector("#dropArea:not([hidden]) #fSend", { timeout: 15000 }).then(() => true).catch(() => false));
   // 21 Oct: wait for the hiding, which the page does a moment after its text appears (this line was flaky since 6 Oct)
-  const hid = await fr.waitForFunction(() => getComputedStyle(document.querySelector("header")).display === "none", null, { timeout: 10000 }).then(() => true).catch(() => false);
-  ok("…its header hidden", hid);
+  const hid = await fr.waitForFunction(() => getComputedStyle(document.querySelector("header .alone")).display === "none", null, { timeout: 10000 }).then(() => true).catch(() => false);
+  ok("…its way back hidden (the office has the menu)", hid);
   ok("…and the page is called Project Handoff, in the office's header and its own", /^Project Handoff$/.test((await p.$eval("header.top .place", e => e.textContent)).trim()) && await fr.evaluate(() => document.querySelector("header h1").textContent === "Project Handoff" && /^Project Handoff/.test(document.title)));
   for (const k of ["upload", "lab"]) {          // a fresh tab, as a bookmark opens
-    const q = await s.ctx.newPage(); await q.goto(base + "#" + k); await q.waitForSelector("header.top [data-tab]", { timeout: 15000 }); await q.waitForTimeout(800);
+    const q = await s.ctx.newPage(); await q.goto(base + "#" + k); await q.waitForSelector(".menu [data-tab]", { timeout: 15000 }); await q.waitForTimeout(800);
     ok(`An old link to office.html#${k} opens the office's own tabs, not the retired page`, !(await q.$(`#secs iframe[src^='${k}.html']`)) && !(await q.evaluate(() => document.documentElement.classList.contains("in-section"))));
     await q.close();
   }
   ok("No errors on any page", s.errs.length === 0, s.errs.join(" | "));
   await menu(p); await p.click('.menu [data-signout]'); await p.waitForTimeout(500);
-  ok("Sign out closes every section and shows the sign-in", await p.evaluate(() => document.querySelectorAll("#secs iframe").length === 0 && !!document.querySelector("form.card")));
+  ok("Sign out closes every section and shows the sign-in", await p.evaluate(() => document.querySelectorAll("#secs iframe").length === 0 && !!document.querySelector("form.signin")));
   await s.ctx.close();
 
   // ---- Julia: Deliveries only ----
@@ -169,13 +169,12 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
   await p.goto(base);
   await p.waitForFunction(() => { const f = document.querySelector("#secs iframe"); return f && f.contentDocument && f.contentDocument.getElementById("app") && f.contentDocument.getElementById("app").textContent.length > 20; }, null, { timeout: 15000 });
   ok("Julia signs in to the office and lands in Deliveries", /Deliveries/.test(await p.$eval("header.top .place", e => e.textContent)));
-  ok("…with no office tabs and no Find a job", !(await p.$("header.top [data-tab]")) && !(await p.$("[data-jobfind]")));
+  ok("…with no office tabs and no Find a job", !(await p.$(".menu [data-tab]")) && !(await p.$("[data-jobfind]")));
   const jitems = await menu(p);
-  ok("…and her ☰ menu is just Deliveries and Sign out", JSON.stringify(jitems) === JSON.stringify(["Deliveries", "Sign out"]), JSON.stringify(jitems));
-  await p.click("[data-menuclose]");
+  ok("…and her menu is just Deliveries, with Sign out at its foot", JSON.stringify(jitems) === JSON.stringify(["Deliveries"]) && !!(await p.$(".menu [data-signout]")), JSON.stringify(jitems));
   fr = frameOf(p, "delivery.html");
   ok("Deliveries works for her as it did on its own page", /Schedule|delivery/i.test(await fr.evaluate(() => document.getElementById("app").innerText)) && !/isn't allowed|not allowed/i.test(await fr.evaluate(() => document.getElementById("app").innerText)));
-  await p.click("header.top [data-sffb]"); await p.waitForSelector("#sf-fb textarea");
+  await p.click(".menu [data-sffb]"); await p.waitForSelector("#sf-fb textarea");
   await p.fill("#sf-fb textarea", "Julia's note"); await p.click("#sf-fb [data-sffbsend]");
   await p.waitForFunction(() => /Thanks/.test(document.getElementById("sf-fb") ? document.getElementById("sf-fb").innerText : ""), null, { timeout: 8000 });
   f = (await admin.query("select * from feedback order by created_at desc limit 1")).rows[0];
@@ -187,8 +186,8 @@ const visible = (p, sel) => p.$eval(sel, el => !!(el.offsetWidth || el.offsetHei
 
   // ---- a supervisor ----
   s = await session(browser, users.mike); p = s.p;
-  await p.goto(base); await p.waitForSelector("form.card", { timeout: 15000 });
-  ok("A supervisor is turned away with a plain message", /Mike B is a supervisor login\. The office is for managers and whoever schedules deliveries/.test(await p.$eval("form.card", e => e.innerText)) && !(await p.$("#secs iframe")));
+  await p.goto(base); await p.waitForSelector("form.signin", { timeout: 15000 });
+  ok("A supervisor is turned away with a plain message", /Mike B is a supervisor login\. The office is for managers and whoever schedules deliveries/.test(await p.$eval("form.signin", e => e.innerText)) && !(await p.$("#secs iframe")));
   await s.ctx.close();
 
   // ---- each section opened on its own still works (as before) ----

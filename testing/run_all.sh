@@ -2,9 +2,9 @@
 # run_all.sh — every test in the kit, each in its right mode, one score table at the end (21 Oct 2026).
 #
 #   bash /home/claude/sf/repo/testing/run_all.sh all          after setup.sh; changed files in /home/claude/sf/out
-#   bash run_all.sh build | sql | pages1 | pages2 | browser1 | browser2 | browser3 | table
+#   bash run_all.sh build | sql | pages1 | pages2 | browser1 | browser2 | browser3 | browser4 | table
 #        the same in sections: in Claude's sandbox one command may run 5 minutes, and "all" takes about 15,
-#        so run build, sql, pages1, pages2, browser1, browser2, browser3 one per command, then table prints the whole score sheet
+#        so run build, sql, pages1, pages2, browser1, browser2, browser3, browser4 one per command, then table prints the whole score sheet
 #   OUT=/some/folder bash run_all.sh …                        another folder of changed files (laid out like the repo)
 #   ONLY="test_same test_feedback" bash run_all.sh pages1     a few tests by name (no .js/.sh)
 #
@@ -33,11 +33,12 @@ pg_isready -q -h /tmp/pg -p 5433 || su postgres -c "/usr/lib/postgresql/16/bin/p
 if [ "$G" != table ]; then
 rm -rf /tmp/allpages && mkdir -p /tmp/allpages
 [ "$NEXT" == "$REPO" ] && echo "!! no test repo at $SF/test: the new side is the live repo (run setup.sh once shop-floor-test exists)"
-cp $NEXT/*.html $NEXT/*.js $NEXT/*.css $NEXT/*.png $NEXT/manifest.webmanifest /tmp/allpages/ 2>/dev/null
-[ -d $OUT ] && cp $OUT/*.html $OUT/*.js $OUT/*.css $OUT/*.png $OUT/manifest.webmanifest /tmp/allpages/ 2>/dev/null
+cp $NEXT/*.html $NEXT/*.js $NEXT/*.css $NEXT/*.png $NEXT/*.woff2 $NEXT/manifest.webmanifest /tmp/allpages/ 2>/dev/null
+[ -d $OUT ] && cp $OUT/*.html $OUT/*.js $OUT/*.css $OUT/*.png $OUT/*.woff2 $OUT/manifest.webmanifest /tmp/allpages/ 2>/dev/null
 # 11 Nov: pages taken off GitHub. Listed in OUT/testing/RETIRED_PAGES (one name a line) while the release is being built, so the
 # run sees the repo as it will be; once they're gone from the repo the list does nothing.
 for f in $(cat $OUT/testing/RETIRED_PAGES $REPO/testing/RETIRED_PAGES 2>/dev/null); do rm -f /tmp/allpages/$f; done
+cp $REPO/testing/tests/*.json $T/ 2>/dev/null      # 26 Dec: a test's data file (lumber_bench.json), for a sandbox set up by an older setup.sh
 for f in $OUT/testing/tests/*.js $OUT/testing/tests/*.sh $OUT/testing/tests/*.py $OUT/testing/tests/*.json; do [ -f "$f" ] && cp "$f" $T/ && cp "$f" $B/ 2>/dev/null; done
 for f in $OUT/testing/helpers/*; do [ -f "$f" ] && cp "$f" $B/; done
 [ -f $OUT/testing/helpers/pgsupa.js ] && cp $OUT/testing/helpers/pgsupa.js $T/
@@ -52,7 +53,7 @@ if in_group build; then
   $PSQL -d postgres -c "drop database if exists sync_base_old with (force)" -c "create database sync_base_old template sync_base" >/dev/null 2>&1
   echo "== building sync_base_new ($NEXT/sql + $OUT/sql)"; LIVE=$NEWSQL bash $B/load.sh 2>&1 | grep -E "FAILED|LOADED [0-9]" || { echo "BUILD FAILED (new)"; exit 1; }
   $PSQL -d postgres -c "drop database if exists sync_base_new with (force)" -c "create database sync_base_new template sync_base" >/dev/null 2>&1
-  [ "$G" == build ] && { echo "built; now: sql, pages1, pages2, browser1, browser2, browser3, then table"; exit 0; }
+  [ "$G" == build ] && { echo "built; now: sql, pages1, pages2, browser1, browser2, browser3, browser4, then table"; exit 0; }
 fi
 fresh() { TEMPLATE=sync_base_new bash $B/fresh.sh "$@" >/dev/null 2>&1 || echo "  (fresh.sh failed)"; }
 scenario() { local f=$OUT/testing/tests/$1; [ -f "$f" ] || f=$REPO/testing/tests/$1; $PSQL -d sync -f "$f" >/dev/null 2>&1 || echo "  (scenario $1 failed to load)"; }
@@ -67,8 +68,14 @@ run() {
   [ -f $T/$name.js ] || [ -f $B/$name.sh ] || { row $name skipped "not in the kit"; return; }
   echo "== $name"
   case $needs in seed) fresh ;; scenario) fresh; scenario scenario_handoff_recent.sql ;; esac
-  (cd $T && env "${env[@]}" timeout 1200 "$@") > $LOG/$name.log 2>&1
-  local s; s=$(score_of $LOG/$name.log) && row $name "all PASS" "$s" || row $name "FAIL" "$s — see $LOG/$name.log"
+  (cd $T && env "${env[@]}" timeout 1200 "$@") > $LOG/$name.log 2>&1; local rc=$?
+  local s good; s=$(score_of $LOG/$name.log); good=$?
+  # 26 Dec: a test that stops partway prints no FAIL for what it never reached, so the lines it got through used to score "all PASS"
+  # (five did on the new look's pages, and test_lumber_planner since 15 Dec). A crash's own words, or a bad ending with no FAIL to
+  # explain it, is a FAIL on the row.
+  if grep -qE '^CRASH|^ +at .*/(t|base)/test_[a-z_0-9]+\.js:[0-9]+|^(node:|[A-Za-z]*Error:)' $LOG/$name.log; then good=1; s="$s, and it stopped partway"
+  elif [ $rc -ne 0 ] && [ $good == 0 ]; then good=1; s="$s, but it ended with code $rc"; fi
+  [ $good == 0 ] && row $name "all PASS" "$s" || row $name "FAIL" "$s — see $LOG/$name.log"
 }
 P=/tmp/allpages; PAGE=$P/index.html
 
@@ -94,13 +101,14 @@ run test_metal_nest_db     none  F=$NEWSQL/metal_nest.sql SQL=$NEWSQL -- bash $B
 run test_metal_cut_db      none  F=$NEWSQL/metal_cut.sql SQL=$NEWSQL -- bash $B/test_metal_cut_db.sh   # 14 Dec: Metal-Cut, the database through the login path: go-live, counting, the Dragon's side; the Bend-Tech's login as Metal-Cut's; the old database; check_metal_cut()'s 13 lines each broken
 run test_stick_errors_db   none  F=$NEWSQL/metal_stick_errors.sql SQL=$NEWSQL -- bash $B/test_stick_errors_db.sh   # 21 Dec: Stick had errors and Re-nest the misses, the database through the login path; the old database (the file twice, metal_nest.sql after it); check_metal_stick_errors()'s 6 lines each broken
 run test_quoted_hours_db   none  F=$NEWSQL/quoted_hours.sql SQL=$NEWSQL -- bash $B/test_quoted_hours_db.sh   # 21 Dec: quoted hours, on live's database twice with nothing else changed, 73 after it, check_quoted_hours()'s 7 lines each broken
+run test_monday_status_db  none  F=$NEWSQL/monday_status.sql -- bash $B/test_monday_status_db.sh   # 21 Dec: the floor's statuses sent to Monday once approved, against a stand-in Orders board: exactly the approved writes, the re-read, Monday down or refusing, the test database never calling it; check_monday_status()'s 9 lines each broken; the old database
 fi
 
 # 4. pages, no browser engine (two sections)
 if in_group pages1; then
 run test_csv_cell          none  OUT=$P -- node test_csv_cell.js
 run test_arrow_dept        none  PAGE=$PAGE -- node test_arrow_dept.js   # 4 Nov: Arrow as its own department
-run test_style_same        none  OUT=$P -- node test_style_same.js
+run test_one_look          none  OUT=$P -- node test_one_look.js   # 26 Dec: every page draws from sf-look.css: no colours, sizes or corners of its own, no part drawn twice, no dead rules (took over from test_style_same)
 run test_job_status_same   none  OUT=$P -- node test_job_status_same.js   # 11 Nov: office.html's copy of status.html's sentence logic is word for word
 run test_arrow_po_same     none  OUT=$P -- node test_arrow_po_same.js   # 11 Nov: purchasing.html's copy of the Arrow PO PDF and supply-list helpers equal office.html's
 run test_builder_catch     none  OUT=$P -- node test_builder_catch.js   # 2 Nov: real supabase-js requests have no .catch
@@ -112,7 +120,8 @@ run test_app_name          none  OUT=$P -- node test_app_name.js   # 4 Nov: the 
 run test_site_block        none  OUT=$P LIVEREPO=$REPO -- node test_site_block.js   # 17 Nov: the site block, every saved name through sfName(), live's names unchanged
 # 4 Nov: test_same sets the top bar and tab strip aside and skips Arrow: Arrow left Metal's, Assembly's and Delivery's tabs for its own department
 if ! cmp -s $P/index.html $REPO/index.html; then run test_same seed NEWPAGE=$P/index.html HEADER=ignore NAV=ignore SKIP_TABS=arrow -- node test_same.js; else want test_same && row test_same skipped "the tablet page is live's"; fi
-run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore METALCUT=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 14 Dec: Metal-Cut in the office's department lists; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
+run test_nothing_lost      seed  OUT=$P LIVE=$REPO -- node test_nothing_lost.js   # 26 Dec: every control, database call, tab and screen of the pages before is on the new ones
+run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore METALCUT=ignore HOLIDAYS=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 14 Dec: Metal-Cut in the office's department lists; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
 run test_feedback          seed  OUT=$P -- node test_feedback.js
 run test_feedback_close    seed  OUT=$P -- node test_feedback_close.js
 run test_trip_types        seed  OUT=$P -- node test_trip_types.js
@@ -168,6 +177,7 @@ run test_arrow_po_remake   seed  OUT=$P $PW -- node test_arrow_po_remake.js   # 
 run test_purchasing        seed  OUT=$P $PW -- node test_purchasing.js   # 7 Nov: Purchasing; 10 Nov: the simpler page (Buy, Savings, Prices; a file that asks nothing)
 run test_purchasing_bought_before seed OUT=$P $PW -- node test_purchasing_bought_before.js   # 22 Dec: Log a purchase says what's missing inside the form; Bought before matches a request's words to the shop's items
 run test_jobs_tab         seed  OUT=$P $PW -- node test_jobs_tab.js   # 11 Nov: Jobs: the list, one job page, an item, OneDrive's look-up gone
+run test_new_look          seed  OUT=$P $PW -- node test_new_look.js   # 26 Dec: the number pad, All N ready, Undo, a count that jumped back, routine Done, notes from every page
 run test_office_tabs       seed  OUT=$P $PW -- node test_office_tabs.js   # 11 Nov: the office's tabs, Arrow on Operations, Arrow POs and supply lists in Purchasing, Data's Setup
 want test_lab && row test_lab skipped "retired: the Prototype lab left the office menu 4 Nov (lab.html stays on GitHub, unlinked)"
 fi
@@ -179,6 +189,16 @@ run test_qc_drop          seed  OUT=$P $PW -- node test_qc_drop.js   # 13 Dec: t
 run test_metal_nest_page  seed  OUT=$P $PW -- bash -c "node test_metal_nest_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_metal_nest_page.js"   # 14 Dec: the Nest tab on the Bend-Tech's page with real part files and a real folder, the office's Metal page; then the new page on the old database
 run test_metal_cut_page   seed  OUT=$P $PW -- bash -c "node test_metal_cut_page.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; LIVEPAGE=$NEXT/index.html node test_metal_cut_page.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; LIVEPAGE=$REPO/index.html node test_metal_cut_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_metal_cut_page.js"   # 14 Dec: Metal-Cut on the tablet app: its tabs, the Dragon's counts, Files and Nest inside the app, Metal waiting on it, the manager's menu, switched off; then test's and live's pages on the new database, and the new page on the old one
 run test_stick_errors_page seed  OUT=$P $PW -- bash -c "node test_stick_errors_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_stick_errors_page.js"   # 21 Dec: Stick had errors, Re-nest the misses (-2, -3), the old nest crossed off, the office's whys and export; then the new page on the old database
+fi
+# 26 Dec: a section of its own (with browser3 it took over nine minutes, near the most one command may run): statuses for Monday, the holidays and the animations
+if in_group browser4; then
+run test_monday_status_page seed OUT=$P $PW -- bash -c "node test_monday_status_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_monday_status_page.js; TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null 2>&1; OLDPAGES=1 node test_monday_status_page.js"   # 21 Dec: Statuses for Monday on Operations; the new page on the old database; the page now live on the new one
+run test_office_holidays  seed  OUT=$P SQL=$NEWSQL $PW -- node test_office_holidays.js   # 25 Dec: Setup › Holidays in the office: a switch each and one for all, See it; without holidays.sql and without the shared art
+run test_tv_more_pictures seed  OUT=$P SQL=$NEWSQL $PW -- node test_tv_more_pictures.js   # 25 Dec: pickups and dock to docks on the floor TV: the phone's small copy, never at the photo's cost, and the TV's words
+run test_tv_motion        none  OUT=$P $PW -- node test_tv_motion.js   # 23 Dec: the floor TV's animations
+run test_tv_holidays      none  OUT=$P $PW -- node test_tv_holidays.js   # 25 Dec: the floor TV on a holiday, the truck and the finished table
+run test_holidays_page    seed  OUT=$P SQL=$NEWSQL $PW -- node test_holidays_page.js   # 25 Dec: the holidays on the tablets
+run test_animations       seed  OUT=$P $PW -- node test_animations.js   # 23 Dec: the animations and celebrations on the tablets
 fi
 
 if in_group table; then

@@ -26,7 +26,7 @@ function boot(file, user) {
   const fidb = require("fake-indexeddb"); w.indexedDB = new fidb.IDBFactory(); w.IDBKeyRange = fidb.IDBKeyRange;
   w.supabase = { createClient: () => client };
   w.Blob = Blob; w.URL.createObjectURL = () => "blob:page"; w.URL.revokeObjectURL = () => {};
-  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.alert = () => {};
+  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.alert = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
   const copied = []; Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async (t) => { copied.push(t); } }, configurable: true });
   w.eval(pageScript(raw, html, OUT));
@@ -96,7 +96,7 @@ async function send(user, page, screen, body) {
   ok("…Closed (1) is folded at the bottom", /Closed \(1\)/.test(txt(w, "main details summary")) && !$(w, "main details").open);
   let cl = closedLines(w)[0] || "";
   ok("…inside: the note as sent, Solved, who closed it and when, and Put it back",
-     /Eric B/.test(cl) && /I can't see delivery dates after I complete them/.test(cl) && /Solved · closed by Luke H · [A-Z][a-z]{2} \d+, \d+:\d\d [AP]M/.test(cl) && /Put it back/.test(cl), cl);
+     /Eric B/.test(cl) && /I can't see delivery dates after I complete them/.test(cl) && /Solved · closed by Luke H · [A-Z][a-z]{2} \d+, \d+:\d\d [ap]m/.test(cl) && /Put it back/.test(cl), cl);
   // ---- 3. Not relevant ----
   await click(w, lineFor(w, "Could Needs you show").querySelector('[data-fbkstate="not_relevant"]'), 900);
   await until(() => /Closed \(2\)/.test(txt(w)));

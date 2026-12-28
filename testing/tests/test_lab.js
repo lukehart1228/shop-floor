@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" }); res.end(body);
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" }); res.end(body);
 });
 async function session(browser, user) {
   const client = makeClient(user);
@@ -46,7 +46,7 @@ async function session(browser, user) {
   p.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   return { ctx, p, errs };
 }
-const menu = async (p) => { await p.click("[data-menu]"); await p.waitForSelector(".menu"); const it = await p.$$eval(".menu .mitem, .menu a", els => els.map(e => e.childNodes[0].textContent.trim())); await p.keyboard.press("Escape").catch(() => {}); return it; };
+const menu = async (p) => { await p.waitForSelector(".menu"); const it = await p.$$eval(".menu .mitem, .menu a", els => els.map(e => (e.querySelector("span") || e).textContent.trim())); await p.keyboard.press("Escape").catch(() => {}); return it; };
 const q1 = async (sql, a = []) => (await admin.query(sql, a)).rows;
 
 (async () => {

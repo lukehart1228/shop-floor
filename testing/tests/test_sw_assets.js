@@ -133,12 +133,12 @@ const savedList = (page) => page.evaluate(async () => {
     files = makeFiles(NEWSW);
     files["/lumber.html"] = [pageOf("the lumber page"), "text/html"];
     files["/sf-lumber.js"] = ["window.SF_LUMBER_MARK = 1;", "application/javascript"];
-    files["/sf-common-2026-11-17.1.js"] = ["window.SF_MARK = 'shared';", "application/javascript"];
+    files["/sf-common.js"] = ["window.SF_MARK = 'shared';", "application/javascript"];
     ctx = await browser.newContext({ serviceWorkers: "allow" }); page = await ctx.newPage();
     await page.goto(base); await controlled(page);
     let list = [];
     for (let i = 0; i < 40; i++) { list = await savedList(page); if (list.some(l => /lumber\.html 200/.test(l))) break; await page.waitForTimeout(250); }
-    ok("on install the worker saves the lumber page and its two scripts", ["/shop-floor/lumber.html 200", "/shop-floor/sf-lumber.js 200", "/shop-floor/sf-common-2026-11-17.1.js 200"].every(w => list.some(l => l.endsWith(w))), list.join("; "));
+    ok("on install the worker saves the lumber page and its two scripts", ["/shop-floor/lumber.html 200", "/shop-floor/sf-lumber.js 200", "/shop-floor/sf-common.js 200"].every(w => list.some(l => l.endsWith(w))), list.join("; "));
     online = false;
     const lum = await page.goto(base + "lumber.html").then(() => words(page), () => "didn't open");
     ok("…so with no signal the lumber page opens though this device never opened it", lum === "the lumber page", lum);

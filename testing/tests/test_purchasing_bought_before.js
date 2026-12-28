@@ -1,4 +1,4 @@
-// 22 Dec: Purchasing (purchasing.html 2026-12-22.1), two changes, page only (no SQL). In real Chromium through the real
+// 22 Dec, on the new look's page 26 Dec: Purchasing (purchasing.html 2026-12-26.5), two changes, page only (no SQL). In real Chromium through the real
 // database as Luke.
 // 1. Log a purchase says what's missing inside the form, above Log it, and marks those boxes; before, the reason went to
 //    the page's banner behind the form, where it couldn't be seen. Log it with nothing filled: the list names the supplier,
@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : file.endsWith(".png") ? "image/png" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : "application/octet-stream" });
   res.end(body);
 });
 async function session(browser, user, w = 1366) {
@@ -95,7 +95,7 @@ const pdfText = (bytes) => { fs.writeFileSync("/tmp/tp.pdf", Buffer.from(bytes))
   await p.goto(base + "purchasing.html"); await p.waitForSelector("[data-tab]"); await sleep(900);
   const bb = (id) => p.evaluate((id) => { const e = document.querySelector(`[data-bb="${id}"]`); return e ? e.innerText.replace(/\s+/g, " ") : ""; }, id);
   let t = await bb(rTite);
-  ok("Buy: “titebond 3 gal” says Bought before: Titebond III gallon, $31.49 at Corner Hardware, with its date", /^Bought before: Titebond III gallon, \$31\.49 at Corner Hardware, \d+\/\d+\/\d{4} · The link$/.test(t), t);
+  ok("Buy: “titebond 3 gal” says Bought before: Titebond III gallon, $31.49 at Corner Hardware, with its date", /^Bought before: Titebond III gallon, \$31\.49 at Corner Hardware, [A-Z][a-z]{2} \d+(, \d{4})? · The link$/.test(t), t);
   ok("…and The link is the page it was bought from, opening in a new tab", (await p.$$eval(`[data-bb="${rTite}"] a`, a => a.map(x => x.getAttribute("href") + "|" + x.target + "|" + x.rel))).join() === "https://www.example.com/titebond-iii-gallon|_blank|noopener noreferrer");
   t = await bb(r220);
   ok("“220 grit discs” offers Sanding discs 220 ($52.00 for 50), never the 120s", /Sanding discs 220, \$52\.00 for 50 at Corner Hardware/.test(t) && !/120/.test(t), t);

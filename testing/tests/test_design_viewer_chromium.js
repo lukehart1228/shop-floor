@@ -158,7 +158,7 @@ async function tapAt(p, pt, dx = 0, dy = 0) { const s = await p.evaluate((pt) =>
   const waitBtn = (p) => p.waitForSelector("[data-d3]", { timeout: 15000 }).then(() => true).catch(() => false);
   const openD3 = async (p) => { await p.click("[data-d3]"); await p.waitForFunction(() => ((document.getElementById("d3from") || {}).innerText || "").length > 3
       || !!document.querySelector("#d3host [data-d3err]"), null, { timeout: 120000 }); await sleep(400); };
-  const actions = (p) => p.evaluate(() => document.querySelector(".actions").innerText.replace(/\s+/g, " ").trim());
+  const actions = (p) => p.evaluate(() => document.querySelector(".tools, .actions").innerText.replace(/\s+/g, " ").trim());
 
   if (!has) {
     const E = await session(browser, users.eric, { touch: true });
@@ -169,7 +169,7 @@ async function tapAt(p, pt, dx = 0, dy = 0) { const s = await p.evaluate((pt) =>
     ok("…no page errors", !E.errs.length, E.errs.join(" | "));
     const L = await session(browser, users.luke);
     await L.p.goto(base + "office.html");
-    await L.p.waitForSelector('header.top [data-tab="jobs"]', { timeout: 20000 }); await L.p.click('header.top [data-tab="jobs"]');   // 11 Nov: Jobs
+    await L.p.waitForSelector('.leftmenu [data-tab="jobs"]', { timeout: 20000 }); await L.p.click('.leftmenu [data-tab="jobs"]');   // 11 Nov: Jobs
     await L.p.waitForSelector("[data-jobfind]", { timeout: 20000 }); await L.p.fill("[data-jobfind]", "PROJ-00418"); await sleep(500); await L.p.press("[data-jobfind]", "Enter");
     await L.p.waitForFunction(() => /Progress by sheet|Items, by department/i.test(document.body.innerText), null, { timeout: 20000 }); await sleep(500);
     ok("Older database: the office's job page has no 3D buttons, and no errors", !(await L.p.$("[data-d3]")) && /Sheet 1/.test(await appText(L.p)) && !L.errs.length, L.errs.join(" | "));
@@ -249,7 +249,7 @@ async function tapAt(p, pt, dx = 0, dy = 0) { const s = await p.evaluate((pt) =>
   const E = await session(browser, users.eric, { touch: true, viewport: { width: 1280, height: 800 } }), ep = E.p;
   await ep.goto(base + "index.html"); await ericTo(E, 1);
   ok("Eric (Full Custom + Assembly / QC), on Assembly / QC: sheet 1 (TB-03) has a 3D design button beside Print and Open the PDF", await waitBtn(ep)
-     && /Print this sheet Open the PDF 3D design/.test(await actions(ep)));
+     && /Print (Open the )?PDF 3D design/.test(await actions(ep)));
   await openD3(ep);
   vs = await viewerState(ep);
   t = await appText(ep);
@@ -603,7 +603,7 @@ async function tapAt(p, pt, dx = 0, dy = 0) { const s = await p.evaluate((pt) =>
   // ---------- 7. the office's job page ----------
   const O = await session(browser, users.luke), op = O.p;
   await op.goto(base + "office.html");
-  await op.waitForSelector('header.top [data-tab="jobs"]', { timeout: 20000 }); await op.click('header.top [data-tab="jobs"]');   // 11 Nov: Jobs
+  await op.waitForSelector('.leftmenu [data-tab="jobs"]', { timeout: 20000 }); await op.click('.leftmenu [data-tab="jobs"]');   // 11 Nov: Jobs
   await op.waitForSelector("[data-jobfind]", { timeout: 20000 }); await op.fill("[data-jobfind]", "PROJ-00418"); await sleep(600); await op.press("[data-jobfind]", "Enter");
   await op.waitForFunction(() => /Progress by sheet|Items, by department/i.test(document.body.innerText) && document.querySelectorAll("[data-d3]").length, null, { timeout: 20000 });
   const btns = await op.evaluate(() => [...document.querySelectorAll(".grid .gs")].map(g => [g.querySelector("b") && g.querySelector("b").innerText, !!g.querySelector("[data-d3]")]).filter(x => x[0]));

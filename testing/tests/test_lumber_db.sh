@@ -126,6 +126,10 @@ o=$(as $LUKE "select lumber_buying() ? 'on';")
 o=$(as $LUKE "select count(*) > 0 from v_lumber_export; select count(*) from v_lumber_flags where kind = 'reorder'; select jsonb_array_length(lumber_data()->'queue') > 0;")
 [ "$(echo $o)" = "t 0 t" ] && pass "A manager reads the export and the flags, and can open the lumber page" || fail "manager reads: $o"
 
+# 26 Dec: 4, 4b and 5 start from a database without lumber.sql. It's live since 15 Dec, so sync_base_old has it: they skip themselves.
+if $PG -d sync_base_old -c "select to_regprocedure('public.lumber_on(text)') is not null" | grep -q t; then
+  echo "SKIP The switches on a database marked test and on live's, the allowance moving from 15% to 13%, and the file on the old database: lumber.sql is live, so the old database has it (last shown 14 Dec)"
+else
 # ---- 4. the switches, on each kind of database, and Luke's setting kept
 $PG -d postgres -c "drop database if exists ldb_t with (force)" -c "create database ldb_t template sync_base_old" >/dev/null 2>&1
 $PG -d ldb_t -c "select this_is_the_test_database()" >/dev/null 2>&1
@@ -157,6 +161,7 @@ w=$($PG -d ldb_o -c "select count(*) filter (where result <> 'PASS') from whats_
 g=$($PG -d ldb_o -1 -f ${LIVESQL:-/home/claude/sf/repo/sql}/checks_clean.sql 2>&1 | grep -c "Stop — nothing was changed")
 [ $okf = 1 ] && [ "$w" = "0" ] && [ "$c" = "0" ] && [ "$g" -ge 1 ] && pass "On the old database: install_log, dragon_parts and lumber.sql (twice) run; whats_installed() all PASS, check_lumber() full; checks_clean.sql now stops" || fail "old database: ran $okf, not installed $w, check $c, guard $g"
 $PG -d postgres -c "drop database if exists ldb_t with (force)" -c "drop database if exists ldb_o with (force)" >/dev/null 2>&1
+fi
 
 # ---- 6. each line of check_lumber() fails when what it guards is broken
 brk() { # brk <line> <what> <sql>

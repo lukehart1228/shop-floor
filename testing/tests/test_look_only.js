@@ -39,7 +39,7 @@ const settled = async (w) => { await until(() => /PROJ-|Nothing waiting/.test($(
 // the department's own content, without the header and the department's tab strip, which differ by login
 const body = (w) => norm([...$$(w, "main > *")].filter(e => !e.matches("nav.subtabs, .foot")).map(e => e.outerHTML).join(""));
 const rpcNames = (c) => c.rpcs.map(([fn]) => fn);
-const actions = "[data-step], [data-all], [data-send], [data-sendall], [data-unsend], [data-report], [data-taskdone]";
+const actions = "[data-step], [data-all], [data-ready], [data-pad], [data-send], [data-sendall], [data-unsend], [data-report], [data-taskdone]";
 
 (async () => {
   await admin.query(`insert into auth.users (id, email) values ('${SAM.id}', '${SAM.email}') on conflict do nothing;
@@ -84,13 +84,13 @@ const actions = "[data-step], [data-all], [data-send], [data-sendall], [data-uns
 
   // the new page
   const s = boot(NEW, SAM); await settled(s.w);
-  const deptTabs = $$(s.w, "nav.tabs [data-dept]").map(b => b.textContent.trim());
+  const deptTabs = $$(s.w, "nav.tabs [data-dept]").map(b => b.textContent.trim().replace(/\d+$/, ""))      // 26 Dec: a tab also says how many jobs wait there;
   ok("Sam's tablet has Milling and CNC tabs, and opens on CNC", JSON.stringify(deptTabs) === '["Milling","CNC"]' && $(s.w, '[data-dept="cnc"]').getAttribute("aria-current") === "true", JSON.stringify(deptTabs));
   ok("His CNC screen is unchanged", body(s.w) === cncBefore);
   ok("No 'look only' wording anywhere", !/look only|looking at/i.test($(s.w, "#app").textContent));
   await click(s.w, '[data-dept="milling"]'); await settled(s.w);
-  const subt = $$(s.w, "nav.subtabs [data-tab]").map(b => b.dataset.tab);
-  ok("On Milling: Work orders and Recently completed only", JSON.stringify(subt) === '["work","past"]', JSON.stringify(subt));
+  const subt = $$(s.w, "nav.subtabs [data-tab], .qseg [data-tab]").map(b => b.dataset.tab);
+  ok("On Milling: Work and Finished only", JSON.stringify(subt) === '["work","past"]', JSON.stringify(subt));
 
   const d = boot(NEW, users.donnie, "milling"); await settled(d.w);
   ok("Milling's Work orders list is exactly Donnie's", body(s.w) === body(d.w) && $$(s.w, "button.qrow").length > 0, `${$$(s.w, "button.qrow").length} jobs`);
@@ -106,13 +106,13 @@ const actions = "[data-step], [data-all], [data-send], [data-sendall], [data-uns
 
   // Recently completed
   await click(s.w, '[data-back="job"]'); await click(s.w, '[data-back="queue"]');
-  await click(s.w, '[data-tab="past"]'); await until(() => $(s.w, "button.job")); await wait(300);
+  await click(s.w, '[data-tab="past"]'); await until(() => $(s.w, "button.qrow.past")); await wait(300);
   await click(d.w, '[data-back="job"]'); await click(d.w, '[data-back="queue"]');
-  await click(d.w, '[data-tab="past"]'); await until(() => $(d.w, "button.job")); await wait(300);
-  const pj = $$(s.w, "button.job").length; if (!pj) console.log("DBG", $(s.w, "main").textContent.replace(/\s+/g, " ").slice(0, 300));
+  await click(d.w, '[data-tab="past"]'); await until(() => $(d.w, "button.qrow.past")); await wait(300);
+  const pj = $$(s.w, "button.qrow.past").length; if (!pj) console.log("DBG", $(s.w, "main").textContent.replace(/\s+/g, " ").slice(0, 300));
   ok("Recently completed is exactly Donnie's", body(s.w) === body(d.w) && pj > 0, `${pj} jobs (${doneJob})`);
   if (pj) {
-    await click(s.w, "button.job"); await wait(300);
+    await click(s.w, "button.qrow.past"); await wait(300);
     if ($(s.w, "button.sheet")) await click(s.w, "button.sheet", 400);
     ok("A finished Milling sheet: no Report or Undo", !$(s.w, actions));
   }
@@ -130,7 +130,8 @@ const actions = "[data-step], [data-all], [data-send], [data-sendall], [data-uns
   const back = await sam.rpc("set_count", { p_progress: cnc.progress_id, p_qty: cnc.qty_done });
   if (back.error) console.log("      (couldn't put the practice count back: " + back.error.message + ")");
 
-  // switching back to CNC: his own tab, counters and all
+  // switching back to CNC: his own tab, counters and all (since 26 Dec the departments are along the top of the list, not over a sheet)
+  for (const b of ["job", "queue"]) if ($(s.w, `[data-back="${b}"]`)) await click(s.w, `[data-back="${b}"]`);
   await click(s.w, '[data-dept="cnc"]'); await settled(s.w);
   ok("Back on CNC: his own Work orders, Tasks, Issues and Supplies", ["work", "tasks", "issues", "supplies"].every(t => $(s.w, `[data-tab="${t}"]`)));
   s.w.close(); d.w.close();

@@ -21,7 +21,8 @@ const START = "/* ===== THE SITE: LIVE OR TEST", END = "/* ===== END OF THE SITE
 
 const pages = fs.readdirSync(OUT).filter(f => f.endsWith(".html"));
 const commons = fs.readdirSync(OUT).filter(f => /^sf-common-\d{4}-\d\d-\d\d\.\d+\.js$/.test(f)).sort();
-const newestCommon = commons[commons.length - 1];
+// 26 Dec: sf-common.js, one name for good; the dated ones stay on GitHub only until every device has the new pages
+const newestCommon = fs.existsSync(path.join(OUT, "sf-common.js")) ? "sf-common.js" : commons[commons.length - 1];
 const scripts = ["sw.js", "sf-3d-viewer.js", newestCommon].filter(f => f && fs.existsSync(path.join(OUT, f)));
 const files = pages.concat(scripts);
 const text = Object.fromEntries(files.map(f => [f, read(OUT, f)]));
@@ -36,7 +37,7 @@ ok("…word for word the same in all four", blocks.every(b => b === blocks[0]),
    HOLDERS.filter((f, i) => blocks[i] !== blocks[0]).join(", ") + " differ from index.html's");
 ok("…once in each, and in no other file", files.every(f => (text[f].split(START).length - 1) === (HOLDERS.includes(f) ? 1 : 0)),
    files.filter(f => (text[f].split(START).length - 1) !== (HOLDERS.includes(f) ? 1 : 0)).join(", "));
-const usesCommon = pages.filter(f => /<script src="sf-common-/.test(text[f]));
+const usesCommon = pages.filter(f => /<script src="sf-common[-.]/.test(text[f]));
 ok("Every page with the shared script loads the newest one", usesCommon.length >= 8 && usesCommon.every(f => text[f].includes(`<script src="${newestCommon}"></script>`)),
    usesCommon.filter(f => !text[f].includes(`<script src="${newestCommon}"></script>`)).join(", "));
 
@@ -112,7 +113,7 @@ ok(`Every folder the app saves into is checked on test (${pickers.length} picker
 
 // ---- 4. live's names: exactly the live repo's ----
 const namesOld = new Set(), namesNew = new Set();
-const liveFiles = fs.readdirSync(LIVE).filter(f => f.endsWith(".html") || f === "sw.js" || f === "sf-3d-viewer.js" || /^sf-common-.*\.js$/.test(f));
+const liveFiles = fs.readdirSync(LIVE).filter(f => f.endsWith(".html") || f === "sw.js" || f === "sf-3d-viewer.js" || /^sf-common.*\.js$/.test(f));
 for (const f of liveFiles) {
   const s = read(LIVE, f);
   for (const m of s.matchAll(/(?:localStorage\.(?:getItem|setItem|removeItem)|indexedDB\.open|caches\.open)\(\s*"([^"]+)"/g)) namesOld.add(m[1]);

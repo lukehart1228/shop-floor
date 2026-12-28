@@ -34,6 +34,9 @@ for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -m 2 http://127.0.0.1:8765/ >/dev/null
 # ---- the seeded old database, made to look like live on 12 Nov -------------------------------------------------
 TEMPLATE=sync_base_old bash /home/claude/sf/base/fresh.sh >/dev/null 2>&1; mk t_cc sync; D=t_cc
 cat > /tmp/cc_live.sql <<'SQL'
+-- 26 Dec: live's own files make this database, so later releases that replaced pieces of these two (metal_cut.sql, lumber.sql, dragon_parts.sql …)
+-- are in its log and the two rightly refuse. On 12 Nov they hadn't run: take them out of this scratch copy's log; each is pasted on top again below.
+delete from sql_file_runs where file in (select file from sql_file_catalog where run_order > 62);
 -- a sales look-up login, first of the supervisors by name (live: B. Roberts)
 insert into auth.users (id, email) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'b.sales@example.com') on conflict do nothing;
 insert into profiles (id, full_name, role, departments) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'B. Sales', 'supervisor', '{}') on conflict (id) do nothing;
@@ -218,6 +221,7 @@ if [ "$RELEASED" == "true" ]; then
 else
 is "$r" "2" "install_log.sql pasted first: its table shows the two new files as not installed yet, nothing else"
 fi
+$P -d t_cc2 -c "delete from sql_file_runs where file in (select file from sql_file_catalog where run_order > 62)" >/dev/null      # 26 Dec: as at the top, the later releases hadn't run on 12 Nov
 for f in two_day_rule checks_clean; do is "$($P -1 -d t_cc2 -f $SQL/$f.sql 2>&1 | grep -c "FAIL\|ERROR")" "0" "then $f.sql: no FAIL, no error"; done
 for f in $LATER; do is "$($P -1 -d t_cc2 -f $SQL/$f 2>&1 | grep -c "FAIL\|ERROR")" "0" "then the later $f: no FAIL, no error"; done
 is "$($P -d t_cc2 -c "select count(*) || ' ' || count(*) filter (where result = 'PASS') from whats_installed()")" "$N $N" "and whats_installed() is all PASS, every file in the run order ($N)"

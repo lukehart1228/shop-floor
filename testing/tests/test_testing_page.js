@@ -6,7 +6,7 @@
 //   - the network down: the note stays in its box and says so
 //   - at the live address the page says it is for test only and calls nothing; on the live database writes are refused
 //   - the TEST bar on the tablet page and the office links to testing.html; on testing.html it is plain words; no bar on live
-// OUT=<the pages folder> (testing.html, sf-common-….js, sf-whats-new.js, index.html, office.html)
+// OUT=<the pages folder> (testing.html, sf-common.js, sf-whats-new.js, index.html, office.html)
 // Run: TEMPLATE=sync_base_new bash /home/claude/sf/base/fresh.sh && TZ=America/Indiana/Indianapolis node test_testing_page.js
 const fs = require("fs");
 const { JSDOM } = require("jsdom");
@@ -113,7 +113,7 @@ async function tick(w, change, line) { const c = tickBox(w, change, line); c.che
     const raw = fs.readFileSync(`${OUT}/${page}`, "utf8");
     const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: `https://lukehart1228.github.io/shop-floor-test/${page}` });
     const block = raw.slice(raw.indexOf("/* ===== THE SITE"), raw.indexOf("/* ===== END OF THE SITE BLOCK"));
-    const src = block || fs.readFileSync(`${OUT}/sf-common-2026-11-17.1.js`, "utf8");
+    const src = block || fs.readFileSync(`${OUT}/sf-common.js`, "utf8");
     dom.window.eval(src.replace(/^const /gm, "var ") + "\n;sfTestBar();");
     const bar = dom.window.document.getElementById("sfTestBar");
     ok(`on ${page} the TEST bar links to testing.html and still says ${"TEST, not the real floor"}`, bar && bar.tagName === "A" && bar.getAttribute("href") === "testing.html" && bar.textContent.startsWith("TEST, not the real floor") && /What.s new/.test(bar.textContent), bar && bar.outerHTML.slice(0, 160));

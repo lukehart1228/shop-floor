@@ -71,7 +71,7 @@ if (!LIVEPAGE && !OLDDB) {
       ? r.fulfill({ body: FAKE(user), contentType: "application/javascript", headers: { "Access-Control-Allow-Origin": "*" } }) : r.abort());
     const p = await ctx.newPage(); const errs = [];
     p.on("pageerror", e => errs.push(e.message));
-    p.on("dialog", d => d.accept());
+    p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
     return { ctx, p, errs };
   }
   const q = async (s, a) => (await admin.query(s, a)).rows;
@@ -81,10 +81,10 @@ if (!LIVEPAGE && !OLDDB) {
   const until = async (fn, ms = 10000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await new Promise(r => setTimeout(r, 200)); } return v; };
   const openApp = async (s, base, page = "index.html") => {
     await s.p.goto(`${base}/${page}`);
-    await s.p.waitForFunction(() => /Work orders|Nothing waiting|Machine files|Get files|Bend-Tech|department/i.test(document.body.innerText || ""), null, { timeout: 15000 }).catch(() => {});
+    await s.p.waitForFunction(() => /pieces? (left|ready)|Nothing waiting|Machine files|Get files|Bend-Tech|department/i.test(document.body.innerText || ""), null, { timeout: 15000 }).catch(() => {});
     await s.p.waitForTimeout(1200);
   };
-  const subtabs = (p) => p.$$eval("nav [data-tab]", bs => bs.map(b => b.childNodes[0].textContent.trim()));
+  const subtabs = (p) => p.$$eval(".rail [data-tab] > span:not(.badge), .qseg [data-tab]", bs => bs.map(b => b.childNodes[0].textContent.trim()));      // 26 Dec: the rail, and Finished beside the filter
   const menu = async (p) => { await p.click("[data-deptmenu]").catch(() => {}); await p.waitForTimeout(300);
     const items = await p.$$eval(".deptmenu [data-dept]", bs => bs.map(b => b.textContent.trim())).catch(() => []);
     await p.click("[data-dmclose]").catch(() => {}); return items; };
@@ -104,7 +104,7 @@ if (!LIVEPAGE && !OLDDB) {
       const who = OLDDB ? "On the old database (no metal_cut.sql)" : "Live's page on the new database with Metal-Cut on";
       const w = await session(browser, users.willie); await openApp(w, base);
       const t = await appText(w.p);
-      ok(`${who}: Willie's Metal opens on its work orders`, /Metal/.test(t) && /Work orders/.test(t), t.slice(0, 120));
+      ok(`${who}: Willie's Metal opens on its work orders`, /Metal/.test(t) && /jobs? (ready )?·|Nothing waiting/.test(t), t.slice(0, 120));
       ok(`${who}: no page errors for Willie`, w.errs.length === 0, w.errs.slice(0, 3).join(" | "));
       if (OLDDB) {
         const l = await session(browser, users.luke); await openApp(l, base);
@@ -133,8 +133,8 @@ if (!LIVEPAGE && !OLDDB) {
     const s = await session(browser, MC); await openApp(s, base);
     let t = await appText(s.p);
     const st = await subtabs(s.p);
-    ok("The Metal-Cut login opens on Metal-Cut with Work orders, Files, Nest, Recently completed, Tasks, Issues and Supplies",
-       /Metal-Cut/.test(t) && JSON.stringify(st) === JSON.stringify(["Work orders", "Files", "Nest", "Recently completed", "Tasks", "Issues", "Supplies"]), st.join(",") + " · " + t.slice(0, 80));
+    ok("The Metal-Cut login opens on Metal-Cut with Work, Files, Nest, Tasks, Issues, Supplies and Finished",
+       /Metal-Cut/.test(t) && JSON.stringify(st) === JSON.stringify(["Work", "Files", "Nest", "Tasks", "Issues", "Supplies", "Finished"]), st.join(",") + " · " + t.slice(0, 80));
     ok("Its queue has the job Monday says is Ready for cut, not the one at Work Order Received (counted as 1 not ready for cut yet)", /PROJ-08831/.test(t) && !/PROJ-08832/.test(t) && /1 not ready for cut yet/.test(t), t.slice(0, 200));
     t = await until(async () => { const x = await appText(s.p); return /Dragon: 3 of 8 parts cut/.test(x) && x; }) || await appText(s.p);
     await shot(s.p, "1-metal-cut-queue");
@@ -179,7 +179,8 @@ if (!LIVEPAGE && !OLDDB) {
     const w = await session(browser, users.willie); await openApp(w, base);
     t = await appText(w.p);
     const seg = await w.p.$(".qseg");
-    ok("Willie's Metal has Ready / All, and the job shows 2 pieces ready (what Metal-Cut counted)", !!seg && /PROJ-08831/.test(t) && /2 pieces ready/.test(t), t.slice(0, 260));
+    const rd = await w.p.evaluate(() => { const r = [...document.querySelectorAll(".qrow")].find(x => /PROJ-08831/.test(x.innerText)); return r && (r.querySelector(".rd") || {}).innerText; });
+    ok("Willie's Metal has Ready / All, and the job shows 2 pieces ready (what Metal-Cut counted)", !!seg && /Ready/.test(await seg.innerText()) && rd === "2", `ready ${rd} · ` + t.slice(0, 260));
     await w.p.click('button.qrow[data-job]:has-text("PROJ-08831")'); await w.p.waitForTimeout(500);
     t = await appText(w.p);
     ok("On the job, the sheet Metal-Cut hasn't counted waits on Metal-Cut", /Metal-Cut/.test(t), t.slice(0, 300));
@@ -202,7 +203,7 @@ if (!LIVEPAGE && !OLDDB) {
     const l2 = await session(browser, users.luke); await openApp(l2, base);
     items = await menu(l2.p);
     const w2 = await session(browser, users.willie); await openApp(w2, base);
-    ok("Switched off: Luke has no Metal-Cut; Willie's Metal has no Ready / All", items.length > 3 && !items.includes("Metal-Cut") && !(await w2.p.$(".qseg")), items.join(","));
+    ok("Switched off: Luke has no Metal-Cut; Willie's Metal has no Ready / All", items.length > 3 && !items.includes("Metal-Cut") && !(await w2.p.$('.qseg [data-qmode="ready"]')), items.join(","));
     ok("No page errors after switching off", l2.errs.length === 0 && w2.errs.length === 0, [...l2.errs, ...w2.errs].slice(0, 3).join(" | "));
     await browser.close();
   } catch (e) { if (e !== "done") { console.log("FAIL  The test ran to the end  — " + (e && e.stack || e)); fail++; } }

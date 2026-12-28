@@ -32,7 +32,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 const LIST = async (p, name) => p.evaluate(async (name) => {
@@ -212,7 +212,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 
   // 11 Nov: the Arrow POs moved from the office's Arrow tab to Purchasing (POs, on Buy; the details and the next number in Setup)
   if (hasPo) {
-    const pq = await p.context().newPage(); pq.on("dialog", d => d.accept());
+    const pq = await p.context().newPage(); pq.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(pq);
     await pq.goto(p.url().split("#")[0].replace("office.html", "purchasing.html")); await pq.waitForSelector("#tabs [data-tab]", { timeout: 15000 });
     await pq.click('#tabs [data-tab="buy"]'); await pq.waitForSelector("[data-arpdf]", { state: "attached", timeout: 15000 });
     ok("Purchasing › POs: Arrow POs lists AR-10 (in the Arrow folder) with its PDF", /AR-10/.test(await pq.innerText("main")) && /In the Arrow folder/.test(await pq.innerText("main")) && !!(await pq.$("[data-arpdf]")));

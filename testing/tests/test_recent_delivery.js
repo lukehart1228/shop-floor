@@ -34,7 +34,7 @@ async function recent(user, dept) {
   await click(w, '[data-tab="past"]'); await until(() => /PROJ-00418|Nothing here yet/.test(txt(w))); await wait(400);
   return w;
 }
-const card = (w, pid) => ([...app(w).querySelectorAll("button.job")].map(b => b.textContent.replace(/\s+/g, " ")).find(c => c.includes(pid)) || "");
+const card = (w, pid) => ([...app(w).querySelectorAll("button.qrow.past")].map(b => b.textContent.replace(/\s+/g, " ")).find(c => c.includes(pid)) || "");
 (async () => {
   const due = sql("select delivery_date from jobs where project_id = 'PROJ-00418'");
   ok("The scenario's PROJ-00418 has a delivery date", /^\d{4}-\d{2}-\d{2}$/.test(due), due);
@@ -42,21 +42,21 @@ const card = (w, pid) => ([...app(w).querySelectorAll("button.job")].map(b => b.
   let w = await recent(users.mike, "sanding");
   let c = card(w, "PROJ-00418");
   ok("Recently completed lists PROJ-00418", !!c, txt(w).slice(0, 300));
-  ok(`…its card says "Delivery ${words(due)}"`, c.includes(`Delivery ${words(due)}`), c);
-  ok("…in the order Done · Delivery · sheets · Monday", /Done [A-Z][a-z]{2} \d+ · Delivery [A-Z][a-z]{2} \d+ · \d+ sheets? · Monday: /.test(c), c);
-  ok("…words only: no days-left countdown and no colour on the card", !/days? (left|past|late)/.test(c) && !/style="[^"]*color/.test(app(w).querySelector("button.job").outerHTML), c);
+  ok(`…its row has the delivery date, ${words(due)}, under Delivery`, c.includes(words(due)) && /Delivery/.test(app(w).querySelector(".qhead").textContent), c);
+  ok("…in the order done, sheets, delivery, Monday's phase", /Done [A-Z][a-z]{2} \d+\s*\d+ sheets? · \d+ pieces?\s*[A-Z][a-z]{2} \d+\s*\S/.test(c), c);
+  ok("…words only: no days-left countdown and no colour on the card", !/days? (left|past|late)/.test(c) && !/style="[^"]*color/.test(app(w).querySelector("button.qrow.past").outerHTML), c);
   await click(w, '[data-job]'); await wait(500);
   let t = txt(w);
-  ok("…the job's own page says it in its header too", /← Recently completed/.test(t) && t.includes(`Delivery ${words(due)}`), t.slice(0, 300));
+  ok("…the job's own page says it in its header too", /← Finished/.test(t) && t.includes(`Delivery ${words(due)}`), t.slice(0, 300));
   w.close();
   // 2. Monday moves the date: the card follows
   sql("update jobs set delivery_date = date '2026-12-31' where project_id = 'PROJ-00418'");
   w = await recent(users.mike, "sanding"); c = card(w, "PROJ-00418");
-  ok("A new date from Monday shows next time (Delivery Dec 31)", c.includes("Delivery Dec 31"), c); w.close();
+  ok("A new date from Monday shows next time (Dec 31)", c.includes("Dec 31"), c); w.close();
   // 3. No date in Monday
   sql("update jobs set delivery_date = null where project_id = 'PROJ-00418'");
   w = await recent(users.mike, "sanding"); c = card(w, "PROJ-00418");
-  ok("No date in Monday says \"No delivery date\", as Work orders does", c.includes("No delivery date") && !/Delivery [A-Z]/.test(c), c); w.close();
+  ok("No date in Monday says No date, as Work does", c.includes("No date") && !/pieces?\s*[A-Z][a-z]{2} \d/.test(c), c); w.close();
   sql(`update jobs set delivery_date = date '${due}' where project_id = 'PROJ-00418'`);
   console.log(`${pass} PASS, ${fail} FAIL`);
   process.exit(fail ? 1 : 0);

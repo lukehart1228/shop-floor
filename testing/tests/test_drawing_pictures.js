@@ -3,6 +3,10 @@
 // job's name, the sheet's size, the count in tables and a read-only Work order. The pages are stood in by sheets drawn
 // here: orange everywhere except the drawing window, which is one colour per sheet with a black mark in its top-left
 // corner and a blue one bottom right. A picture cut from the wrong place shows orange; a mixed-up one, the wrong colour.
+// 27 Dec: work orders come on 11 x 17 pages too, with the drawing somewhere else on the page. Two of the job's sheets here (5 and 7)
+// are 11 x 17 and the rest are letter, so both are cut in one job; the lumber page (lumber.html) cuts and keeps the same pictures, and
+// a picture an older version of the page kept, cut from the letter place, is never shown again. Also a sheet with parts of its size or
+// its wood not on the order (a repair, a KI top, a base alone, as on TEST-00469): the dash the work order prints for them isn't shown.
 // Run on a seeded database:
 //   bash /home/claude/sf/base/fresh.sh && cd /home/claude/sf/t && PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers TZ=America/Indiana/Indianapolis node test_drawing_pictures.js
 // PAGE=/home/claude/sf/repo/index.html runs it on the page from before the pictures (2026-10-20.4), where it fails.
@@ -17,6 +21,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // the page as the generator makes it: 792 x 612 pt at 180 dpi. The drawing window measured on PROJ-00099 (22 Oct):
 // 268 x 195 pt at (483, 136). Worked out here on its own, so a wrong number in the page is caught, not copied.
 const PW = 1980, PH = 1530, WIN = { x: Math.round(483 / 792 * PW), y: Math.round(136 / 612 * PH), w: Math.round(268 / 792 * PW), h: Math.round(195 / 612 * PH) };
+// an 11 x 17 page at the same 180 dpi, its window as measured on TEST-00468's seven pages (27 Dec): 3.72 x 2.707 in at (12.72, 2.193)
+const WIDE = { PW: 3060, PH: 1980, WIN: { x: 2290, y: 395, w: 670, h: 487 } }, LETTER = { PW, PH, WIN };
+const isWide = (p) => /PROJ-00418\/v1\/sheet-[57]\.png$/.test(p);
 const colourOf = (p) => { const m = /PROJ-00(\d+)\/v1\/sheet-(\d+)\.png$/.exec(p); return m ? [20 + (Number(m[1]) % 7) * 20, 60 + Number(m[2]) * 18, 30] : [128, 128, 128]; };
 const ORANGE = [237, 94, 15];
 
@@ -39,11 +46,11 @@ const FAKE = (user) => `window.supabase = { createClient: () => {
 
 const server = http.createServer((req, res) => {
   let p = req.url.split("?")[0].replace(/^\/shop-floor/, ""); if (p === "/" || p === "") p = "/index.html";
-  const file = p === "/index.html" ? PAGE : path.join("/home/claude/sf/repo", p);
+  const file = p === "/index.html" ? PAGE : [path.join(path.dirname(PAGE), p), path.join("/home/claude/sf/repo", p)].find(f => fs.existsSync(f)) || "none";      // 26 Dec: the shared look (sf-look.css, sf-look.js) sits beside the page
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
-  if (p === "/index.html") body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 
@@ -75,8 +82,8 @@ async function session(browser, user, viewport = { width: 1280, height: 800 }, c
 const loaded = (p) => p.waitForFunction(() => document.querySelector(".subtabs") || document.querySelector(".head"), null, { timeout: 15000 });
 const text = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map(e => e.innerText.replace(/\s+/g, " ").trim()), sel);
 // every frame on screen filled in (or given up on), within a few seconds
-const settled = (p) => p.waitForFunction(() => { const f = [...document.querySelectorAll("#app [data-snip]")];
-  return f.length && f.every(e => e.style.backgroundImage || e.classList.contains("none")); }, null, { timeout: 15000 }).then(() => true, () => false);
+const settled = (p, where = "#app") => p.waitForFunction((where) => { const f = [...document.querySelectorAll(where + " [data-snip]")];
+  return f.length && f.every(e => e.style.backgroundImage || e.classList.contains("none")); }, where, { timeout: 15000 }).then(() => true, () => false);
 
 // the colours inside a picture on screen: middle, the two corner marks, and a ring 3 pixels in from the edge
 async function look(p, how) {
@@ -123,7 +130,7 @@ function judge(name, l, pathOfPage) {
     g.fillStyle = "#000"; g.fillRect(WIN.x, WIN.y, 60, 44);
     g.fillStyle = "#00f"; g.fillRect(WIN.x + WIN.w - 60, WIN.y + WIN.h - 44, 60, 44);
     return c.toDataURL("image/png").split(",")[1];
-  }, { PW, PH, WIN, col: colourOf(p).join(",") }));
+  }, { ...(isWide(p) ? WIDE : LETTER), col: colourOf(p).join(",") }));
   await draw.close();
 
   // ---- the floor: sizes on two sheets, a page not uploaded, a page storage lost, three Arrow items, a job Sanding finished ----
@@ -159,6 +166,9 @@ function judge(name, l, pathOfPage) {
   // the drawings came in 2026-10-22.1; a later page keeps them (22 Oct: 2026-10-22.2, the Delivery phone's calendar)
   const pv = await m.p.evaluate(() => typeof PAGE_VERSION !== "undefined" && PAGE_VERSION);
   ok("the page is 2026-10-22.1 or later", typeof pv === "string" && pv.localeCompare("2026-10-22.1", undefined, { numeric: true }) >= 0, String(pv));
+  // what an older version of the page left on the tablet: a picture of sheet 7 (11 x 17) cut from the letter place, all orange
+  await m.p.evaluate(async (path) => { const c = document.createElement("canvas"); c.width = 480; c.height = 349; const g = c.getContext("2d"); g.fillStyle = "rgb(237,94,15)"; g.fillRect(0, 0, 480, 349);
+    const b = await new Promise(r => c.toBlob(r, "image/png")); await (await caches.open("sheet-pages-v1")).put(new Request(location.origin + "/__sheet-snips__/" + encodeURIComponent(path)), new Response(b, { headers: { "Content-Type": "image/png" } })); }, "PROJ-00418/v1/sheet-7.png");
   await m.p.waitForSelector(`[data-job="${job}"]`, { timeout: 15000 }).catch(() => {});
   await m.p.click(`[data-job="${job}"]`).catch(() => {});
   await m.p.waitForSelector(".sheet", { timeout: 10000 }).catch(() => {});
@@ -166,7 +176,7 @@ function judge(name, l, pathOfPage) {
     [...document.querySelectorAll("#app .sheet")].map(b => [b.querySelector(".no").innerText.trim(), !!b.querySelector(".snip")]).every(([n, has]) => has === (n !== "9"))),
     JSON.stringify(await m.p.evaluate(() => [...document.querySelectorAll("#app .sheet")].map(b => b.querySelector(".no").innerText.trim() + (b.querySelector(".snip") ? "+" : "-")))));
   ok("Mike: each picture sits between the sheet's words and its count", await m.p.evaluate(() =>
-    [...document.querySelectorAll("#app .sheet .snip")].every(s => s.previousElementSibling && s.previousElementSibling.classList.contains("meta") && s.nextElementSibling && s.nextElementSibling.classList.contains("cnt"))));
+    [...document.querySelectorAll("#app .sheet .snip")].every(s => s.parentElement.previousElementSibling && s.parentElement.previousElementSibling.classList.contains("desc") && s.parentElement.nextElementSibling && !!s.parentElement.nextElementSibling.querySelector(".cnt"))));
   ok("Mike: the pictures fill in on their own", await settled(m.p));
   const nums = await m.p.evaluate(() => [...document.querySelectorAll("#app .sheet")].map(b => b.querySelector(".no").innerText.trim()));
   for (const n of nums) {
@@ -175,20 +185,21 @@ function judge(name, l, pathOfPage) {
     if (state === "-") continue;
     if (n === "8") { ok("Mike: a page storage hasn't got leaves an empty space, no error", state === "none", state); continue; }
     const l = await look(m.p, { row: n });
-    if (["1", "5", "7"].includes(n)) judge(`Mike, sheet ${n}`, l, `PROJ-00418/v1/sheet-${n}.png`);
+    if (["1", "5", "7"].includes(n)) judge(`Mike, sheet ${n}${isWide(`PROJ-00418/v1/sheet-${n}.png`) ? " (11 x 17)" : " (letter)"}`, l, `PROJ-00418/v1/sheet-${n}.png`);
     else ok(`Mike, sheet ${n}: its own colour`, l && near(l.mid, colourOf(`PROJ-00418/v1/sheet-${n}.png`)), l ? String(l.mid) : "none");
     if (n === "1") {
-      ok("Mike: the picture is 136 wide on the tablet, in the window's proportions", l && Math.abs(l.css - 136) < 1 && Math.abs(l.W / l.H - 268 / 195) < 0.02, l && `${l.css}px, ${l.W}x${l.H}`);
+      ok("Mike: the picture is 142 wide on its card (26 Dec; 136 on a row before), in the window's proportions", l && Math.abs(l.css - 142) < 1 && Math.abs(l.W / l.H - 268 / 195) < 0.02, l && `${l.css}px, ${l.W}x${l.H}`);
       ok("Mike: the picture is made at 480 pixels (sharp, small to keep)", l && l.W === 480, l && String(l.W));
     }
   }
   ok("Mike: no error message on the screen", !(await m.p.evaluate(() => !!document.querySelector("#app .banner.warn, #app .notice"))));
   const rowH = await m.p.evaluate(() => Math.round(document.querySelector("#app .sheet").getBoundingClientRect().height));
-  ok("Mike: a row is about 1 1/4 inches tall with its picture (was about 3/4)", rowH > 110 && rowH < 140, rowH + "px");
+  const cards = await m.p.evaluate(() => { const c = [...document.querySelectorAll("#app .sheet")].map(e => e.getBoundingClientRect()); return { inRow: c.filter(r => Math.abs(r.top - c[0].top) < 2).length, seen: c.filter(r => r.bottom <= innerHeight).length, of: c.length }; });
+  ok("Mike: the sheets are cards, side by side (26 Dec), each no taller than 230", rowH > 180 && rowH < 230 && cards.inRow >= 3, rowH + "px, " + JSON.stringify(cards));
   await m.p.screenshot({ path: "/tmp/pictures_job.png", fullPage: true });
 
   const kept = await m.p.evaluate(async () => (await (await caches.open("sheet-pages-v1")).keys())
-    .map(r => decodeURIComponent(new URL(r.url).pathname)).filter(u => u.startsWith("/__sheet-snips__/")));
+    .map(r => decodeURIComponent(new URL(r.url).pathname)).filter(u => u.startsWith("/__sheet-snips-2__/")));
   ok("Mike: each picture is kept on the tablet beside its page, so it's made only once", [1, 2, 3, 4, 5, 6, 7].every(n => kept.some(k => k.endsWith(`PROJ-00418/v1/sheet-${n}.png`)))
      && !kept.some(k => /sheet-[89]\.png$/.test(k)), `${kept.length} kept`);
 
@@ -224,6 +235,19 @@ function judge(name, l, pathOfPage) {
   ok("no signal: after reopening the app, every picture made before still shows", off.filter(([n]) => !["8", "9"].includes(n)).every(([, v]) => v === "pic"), JSON.stringify(off));
   ok("no signal: they came from the tablet, without asking for a single page", downloads.slice(before).filter(([p]) => !/sheet-8/.test(p)).length === 0,
      JSON.stringify(downloads.slice(before)));
+  // 27 Dec: what isn't on the order comes as a lone dash. It isn't a wood or a size, so nothing is shown for it
+  m.st.offline = false;
+  const was6 = await sheet("PROJ-00418", 6);
+  await q("update sheets set species = '—', shape = 'Round', width = '48\"', length = '48\"', thickness = '—', total_height = '—' where id = $1", [was6.id]);
+  await m.p.goto(base); await loaded(m.p); await m.p.waitForSelector(`[data-job="${job}"]`, { timeout: 15000 }).catch(() => {}); await m.p.click(`[data-job="${job}"]`).catch(() => {}); await m.p.waitForSelector("#app .sheet", { timeout: 8000 }).catch(() => {});
+  const desc6 = () => { const b = [...document.querySelectorAll("#app .sheet")].find(e => /^(Sheet )?6$/.test(e.querySelector(".no").innerText.trim())); return b ? b.querySelector(".desc").innerText.trim() : null; };
+  await m.p.waitForFunction(`/Round/.test((${desc6})() || "")`, null, { timeout: 12000 }).catch(() => {});      // the saved list shows first, the fresh one a moment later
+  const d6 = await m.p.evaluate(desc6);
+  ok("Mike: a repair with no wood or thickness on its order reads Round · 48\" × 48\", with no dashes", d6 === 'Round · 48" × 48"', String(d6));
+  const sl = await m.p.evaluate(() => [{ shape: "Round", width: '48"', length: '48"', total_height: "—" }, { shape: "Rectangle", width: '36"', length: '84"', total_height: "—" }, { shape: "No top (base only)", width: '37.5"', length: '60"', total_height: '35"' },
+    { shape: "—", width: "—", length: "—", total_height: "—" }, { shape: "Rectangle", width: '30"', length: '72"', total_height: '29.5"' }].map(sizeLabel));
+  ok("…and the short size on a trip and the Arrow tab the same: 48 rnd; 36 × 84; 37.5 × 60 base · 35 H; nothing; 30 × 72 · 29.5 H", JSON.stringify(sl) === JSON.stringify(["48 rnd", "36 × 84", "37.5 × 60 base · 35 H", null, "30 × 72 · 29.5 H"]), JSON.stringify(sl));
+  await q("update sheets set species = $2, shape = $3, width = $4, length = $5, thickness = $6, total_height = $7 where id = $1", [was6.id, was6.species, was6.shape, was6.width, was6.length, was6.thickness, was6.total_height]);
   ok("Mike: no errors on the page", m.errs.length === 0, m.errs.join(" | "));
   await m.ctx.close();
 
@@ -257,7 +281,7 @@ function judge(name, l, pathOfPage) {
   await w.p.click('#app .arpic:has-text("Sheet 2 ·")');
   await w.p.waitForSelector("#arpage img", { timeout: 8000 }).catch(() => {});
   const sub1 = (await text(w.p, "#app p.sub"))[0] || "";
-  ok("Willie: tapping a picture opens that sheet's page, read-only", (await text(w.p, "#app h1"))[0] === "Work order" && /PROJ-00418 · .*Sheet 2 · TB-03 · 30 × 72 · 29\.5 H · 2 tables/.test(sub1)
+  ok("Willie: tapping a picture opens that sheet's page, read-only", (await text(w.p, "#app h1"))[0] === "Work order" && /PROJ-00418 .*· Sheet 2 · TB-03 · 30 × 72 · 29\.5 H · 2 tables/.test(sub1)
      && /^blob:/.test(await w.p.$eval("#arpage img", e => e.getAttribute("src")).catch(() => "")) && !(await w.p.$("#app [data-step], #app [data-argone], #app [data-arreturn]")), sub1);
   ok("Willie: the viewer offers only the item's two sheets", JSON.stringify(await text(w.p, "#app .wopick button")) === '["2","3"]');
   ok("Willie: no Sign out under the viewer", !(await w.p.$("#app [data-signout]")));
@@ -297,10 +321,26 @@ function judge(name, l, pathOfPage) {
   await k.p.waitForSelector("#app .arwo", { timeout: 10000 }).catch(() => {});
   await k.p.click("#app .arwo >> nth=0").catch(() => {}); await k.p.waitForSelector("#arpage", { timeout: 5000 }).catch(() => {});
   ok("Luke: the viewer opens from Arrow", !!(await k.p.$("#arpage")));
+  await k.p.click("[data-arwoback]").catch(() => {}); await k.p.waitForTimeout(300);          // 26 Dec: inside a work order the top row says which one; the departments are one step back
   await pick("metal"); await pick("arrow");
   await k.p.waitForSelector("#app .subtabs", { timeout: 5000 }).catch(() => {});
-  ok("Luke: away to Metal and back to Arrow, it opens on the list, not the old viewer", !(await k.p.$("#arpage")) && !!(await k.p.$("#app .subtabs")) && !!(await k.p.$("#app .arpic, #app .li")));
+  ok("Luke: back, away to Metal and back to Arrow, it opens on the list, not the old viewer", !(await k.p.$("#arpage")) && !!(await k.p.$("#app .subtabs")) && !!(await k.p.$("#app .arpic, #app .li")));
   ok("Luke: no errors on the page", k.errs.length === 0, k.errs.join(" | "));
+
+  // ---- 2d. the lumber page (27 Dec): it cuts the same pictures, on letter and 11 x 17, and shares them with the tablet app ----
+  if (await k.p.evaluate(async () => (await fetch("lumber.html")).ok) && (await q("select to_regclass('public.lumber_switches') is not null as y"))[0].y) {
+    await q("update lumber_switches set is_on = true");
+    const asked = downloads.length;
+    await k.p.goto(base.replace("index.html", "lumber.html"));
+    await k.p.waitForSelector('#sheetList [data-snip$="PROJ-00418/v1/sheet-5.png"]', { timeout: 15000 }).catch(() => {});
+    await settled(k.p, "#sheetList");
+    const at = (n) => look(k.p, { sel: `#sheetList [data-snip$="PROJ-00418/v1/sheet-${n}.png"]` });
+    judge("The lumber page, sheet 5 (11 x 17)", await at(5), "PROJ-00418/v1/sheet-5.png");
+    judge("The lumber page, sheet 7 (11 x 17)", await at(7), "PROJ-00418/v1/sheet-7.png");
+    judge("The lumber page, sheet 1 (letter)", await at(1), "PROJ-00418/v1/sheet-1.png");
+    ok("…and a picture this tablet already had (sheet 5, from the Arrow tab) isn't made or fetched again", !downloads.slice(asked).some(([p]) => /sheet-5\.png$/.test(p)), JSON.stringify(downloads.slice(asked).map(d => d[0])));
+    ok("The lumber page: no errors", k.errs.length === 0, k.errs.join(" | "));
+  } else console.log("SKIP  the lumber page isn't in this build");
   await k.ctx.close();
 
   // ---- 3. Shawn's phone: the same Arrow items, the same pictures, nothing wider than the screen ----

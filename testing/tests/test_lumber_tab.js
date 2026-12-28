@@ -79,13 +79,16 @@ if (!LIVEPAGE) {
     const p = await ctx.newPage(); const errs = [];
     p.on("pageerror", e => errs.push(e.message));
     p.on("dialog", d => { st.dialogs.push(d.message()); d.accept(); });
+    // 26 Dec: the app asks in its own box; its words are kept with the pop-ups', and it is told yes
+    await ctx.exposeBinding("__asked", (_, t) => { st.dialogs.push(t); });
+    await ctx.addInitScript(() => new MutationObserver(() => { const y = document.querySelector(".askbox [data-askyes]"); if (y && !y.disabled) { window.__asked(document.querySelector(".askbox").innerText); y.click(); } }).observe(document, { childList: true, subtree: true }));
     return { ctx, p, st, errs };
   }
   const q = async (s, a) => (await admin.query(s, a)).rows;
   const one = async (s, a) => (await q(s, a))[0] || {};
   const sqlErr = async (s, a) => { try { await q(s, a); return ""; } catch (e) { return e.message; } };
   const appText = (p) => p.evaluate(() => (document.getElementById("app") || document.body).innerText.replace(/\s+/g, " "));
-  const deptTabs = (p) => p.$$eval("header.top nav.tabs [data-dept]", bs => bs.map(b => b.textContent.trim() + (b.getAttribute("aria-current") === "true" ? "*" : "")));
+  const deptTabs = (p) => p.$$eval("header.top nav.tabs [data-dept]", bs => bs.map(b => b.textContent.trim().replace(/\d+$/, "") + (b.getAttribute("aria-current") === "true" ? "*" : "")));
   const frameOf = (p) => p.frames().find(f => /\/lumber\.html/.test(f.url()));
   const boxShown = (p) => p.evaluate(() => { const b = document.getElementById("lumberBox"); return !!b && !b.hidden && b.getBoundingClientRect().height > 100; });
   const until = async (fn, ms = 10000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await new Promise(r => setTimeout(r, 200)); } return v; };
@@ -120,7 +123,7 @@ if (!LIVEPAGE) {
       await openApp(s, base);
       const t = await appText(s.p), tabs = await deptTabs(s.p);
       const who = OLDDB ? "On the old database (no lumber.sql)" : "The page from before 14 Dec on the new database";
-      ok(`${who}: the floor login gets no Lumber tab and opens on Milling's work orders, as before`, !tabs.length && /Work orders/.test(t) && !(await boxShown(s.p)), tabs.join(",") + " · " + t.slice(0, 100));
+      ok(`${who}: the floor login gets no Lumber tab and opens on Milling's work orders, as before`, !tabs.length && /jobs? (ready )?·|Nothing waiting/.test(t) && !(await boxShown(s.p)), tabs.join(",") + " · " + t.slice(0, 100));
       ok(`${who}: no page errors`, s.errs.length === 0, s.errs.slice(0, 3).join(" | "));
       await s.ctx.close(); await browser.close(); throw "done";
     }
@@ -152,7 +155,7 @@ if (!LIVEPAGE) {
     await openApp(s, base);
     let tabs = await deptTabs(p);
     ok("On the tablet app the login has Lumber first, then Milling, and opens on Milling (its own department)", tabs.join(",") === "Lumber,Milling*", tabs.join(","));
-    ok("…with no lumber page showing until Lumber is tapped", !(await boxShown(p)) && /Work orders/.test(await appText(p)));
+    ok("…with no lumber page showing until Lumber is tapped", !(await boxShown(p)) && /jobs? (ready )?·|Nothing waiting/.test(await appText(p)));
     await p.click('header.top [data-dept="lumber"]');
     ok("Tapping Lumber shows the lumber page below the app's header", await until(() => boxShown(p)) && (await deptTabs(p)).join(",") === "Lumber*,Milling");
     let f = await until(() => frameOf(p));
@@ -175,7 +178,7 @@ if (!LIVEPAGE) {
        row ? JSON.stringify(row) : "no row");
     await f.evaluate(() => { window.__stillHere = "yes"; });
     await p.click('header.top [data-dept="milling"]'); await p.waitForTimeout(800);
-    ok("Milling hides the lumber page and shows Milling's work orders", !(await boxShown(p)) && /Work orders/.test(await appText(p)) && (await deptTabs(p)).join(",") === "Lumber,Milling*");
+    ok("Milling hides the lumber page and shows Milling's work orders", !(await boxShown(p)) && /jobs? (ready )?·|Nothing waiting/.test(await appText(p)) && (await deptTabs(p)).join(",") === "Lumber,Milling*");
     await p.click('header.top [data-dept="lumber"]'); await p.waitForTimeout(500);
     f = frameOf(p);
     const kept = await f.evaluate(() => ({ here: window.__stillHere, cut: !!document.querySelector(".cl") }));
@@ -203,7 +206,7 @@ if (!LIVEPAGE) {
     // ---- 4. switch off, tab taken away, no signal, the offline helper ----
     await q("update lumber_switches set is_on = false where key = 'inventory'");
     s = await session(browser, TAB); await openApp(s, base);
-    ok("With the inventory switch off, the login has no Lumber tab (live's tablets don't change until lumber is turned on)", !(await deptTabs(s.p)).length && /Work orders/.test(await appText(s.p)));
+    ok("With the inventory switch off, the login has no Lumber tab (live's tablets don't change until lumber is turned on)", !(await deptTabs(s.p)).length && /jobs? (ready )?·|Nothing waiting/.test(await appText(s.p)));
     await s.ctx.close();
     await q("update lumber_switches set is_on = true where key = 'inventory'");
     const gone = (await one("select set_lumber_tab($1, false) as t", [TAB.email])).t;

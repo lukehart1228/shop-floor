@@ -123,6 +123,9 @@ js=$(as $SALLY "select coalesce(job_lookup('PROJ-08701') #> '{jobs,0,qc}', 'null
 
 # ---- 6. the old database: live's files, then this build's, each twice; the four replaced files stop
 TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null
+if $P -c "select to_regprocedure('public.check_qc_floor()') is not null" | grep -q t; then
+  echo "SKIP On the old database the file runs twice after this build's other files: qc_floor.sql is live since 15 Dec, so the old database has it (last shown 14 Dec)"
+else
 ok=1; for f in install_log.sql dragon_parts.sql lumber.sql qc_floor.sql metal_nest.sql metal_cut.sql; do   # 14 Dec: with the files listed after it, so whats_installed() has nothing missing (metal_cut.sql: 14 Dec, later)
   [ -f "$SQL/$f" ] || continue
   $PG -d sync -1 -v ON_ERROR_STOP=1 -f "$SQL/$f" >/tmp/qdb_old.log 2>&1 || { ok=0; echo "  $f: $(grep ERROR /tmp/qdb_old.log | head -1)"; }
@@ -131,6 +134,7 @@ done
 bad=$($P -c "select count(*) from whats_installed() where result <> 'PASS'"); chk=$($P -c "select count(*) filter (where result = 'PASS') || '/' || count(*) from check_qc_floor()")
 [ "$ok" = "1" ] && [ "$bad" = "0" ] && [ "$chk" = "13/13" ] && pass "On the old database the file runs twice after this build's other files; whats_installed() all PASS; check_qc_floor() 13/13" \
   || fail "old database: loaded $ok, $bad not PASS, check $chk"
+fi
 stops=0; for f in qc_checklist.sql job_items.sql which_database.sql short_names.sql; do
   src=/home/claude/sf/test/sql/$f; [ -f "$SQL/$f" ] && src="$SQL/$f"
   $PG -d sync -1 -v ON_ERROR_STOP=1 -f "$src" >/tmp/qdb_stop.log 2>&1; grep -q "nothing was changed" /tmp/qdb_stop.log && stops=$((stops+1)); done

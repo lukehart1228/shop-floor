@@ -68,6 +68,7 @@ const aside = (h) => {
     if (/<h1>Setup<\/h1>/.test(h)) {
       const panels = {}; h.replace(/<section class="panel" id="set-([a-z]+)">[\s\S]*?<\/section>/g, (m, id) => { panels[id] = m; return ""; });
       delete panels.supplies; delete panels.arrow;
+      if (process.env.HOLIDAYS === "ignore") delete panels.holidays;      // 26 Dec (office.html 2026-12-26.4): Setup › Holidays was added on purpose
       h = h.replace(/<p class="sub">(Things set up once|The floor's rules)[\s\S]*?<\/nav>/, "INTRO")
         .replace(/<section class="panel" id="set-[a-z]+">[\s\S]*?<\/section>/g, "").replace(/<h2 class="sethead" style="margin-top:30px">Connections, set up once<\/h2>/, "")
         + Object.keys(panels).sort().map(k => panels[k]).join("");
@@ -86,10 +87,16 @@ const aside = (h) => {
 (async () => {
   let bad = 0;
   for (const [page, pre] of [["office.html", { sfo_pin: JSON.stringify({ none: true }) }], ["delivery.html", {}], ["inventory.html", {}], ["pace.html", {}]]) {
-    const a = await draw("/home/claude/sf/repo/" + page, page, pre), b = await draw((process.env.OUT || "/home/claude/sf/out") + "/" + page, page, pre);
+    // 26 Dec (the new look): drawn differently on purpose when only the new page uses sf-look.css; test_nothing_lost.js compares what they do
+    const newFile = (process.env.OUT || "/home/claude/sf/out") + "/" + page;
+    if (/sf-look\.css/.test(fs.readFileSync(newFile, "utf8")) && !/sf-look\.css/.test(fs.readFileSync("/home/claude/sf/repo/" + page, "utf8"))) {
+      const n = await draw(newFile, page, pre), good = n.length > 0 && n.every(h => h.length > 400); if (!good) bad++;
+      console.log(`SKIP  ${page}: the page before is from before the new look (26 Dec), so its screens aren't compared letter for letter; test_nothing_lost.js compares what they do`);
+      console.log(`${good ? "PASS" : "FAIL"}  ${page}: ${n.length} screens drawn`); continue; }
+    const a = await draw("/home/claude/sf/repo/" + page, page, pre), b = await draw(newFile, page, pre);
     const diff = a.map((h, i) => norm(aside(h)) === norm(aside(b[i] || "")) ? null : i).filter(x => x !== null);
     console.log(`${diff.length || a.length !== b.length ? "FAIL" : "PASS"}  ${page}: ${a.length} screens the same apart from the Feedback button${diff.length ? " — differ: " + diff : ""}`);
-    if (diff.length) { bad++; const i = diff[0]; const x = norm(a[i]), y = norm(b[i]); let k = 0; while (x[k] === y[k]) k++; console.log("   live: " + x.slice(k - 80, k + 120) + "\n   new:  " + y.slice(k - 80, k + 120)); }
+    if (diff.length) { bad++; const i = diff[0]; const x = norm(aside(a[i])), y = norm(aside(b[i] || "")); let k = 0; while (k < x.length && x[k] === y[k]) k++; console.log("   live: " + x.slice(k - 80, k + 120) + "\n   new:  " + y.slice(k - 80, k + 120)); }
   }
   process.exit(bad ? 1 : 0);
 })();

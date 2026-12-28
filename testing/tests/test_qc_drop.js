@@ -3,7 +3,9 @@
 // 1, 2, 3… in order, on the page, 40 at most; none or an empty list is the whole page); then a zip made as the Outputs project makes
 // it (make_test_zips.py's qcsections.zip): the plan says the sections ride along and names the sheet whose sections can't be read;
 // Send saves sheet 1's three and says so, sheet 2 stays on the whole page and the zip still goes; dropped again, saved before. A zip
-// with no sections says QC checks against the whole page. The same page on the old database (live's, where set_sheet_qc_sections()
+// with no sections says QC checks against the whole page. 27 Dec: a sheet with no tops is named for the lumber page only when it goes
+// through Milling (a repair and a base alone never reach it), and counts that carry over are put down to the specs, which is what is compared.
+//   The same page on the old database (live's, where set_sheet_qc_sections()
 // has been since 7 Nov) saves them the same.
 //   OUT=<pages> PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers TZ=America/Indiana/Indianapolis node test_qc_drop.js
 const fs = require("fs"), http = require("http"), path = require("path");
@@ -34,7 +36,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" }); res.end(body);
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" }); res.end(body);
 });
 const q = async (s, a) => (await admin.query(s, a)).rows;
 (async () => {
@@ -70,6 +72,15 @@ const q = async (s, a) => (await admin.query(s, a)).rows;
       edge: sheetQcSections(pk([s(1, [{ n: 1, x: 0.9, y: 0.9, w: 0.1004, h: 0.1004 }])])),
       words: qcSectionsWords(sheetQcSections(pk([s(1, good), s(2)]))) };
   });
+  const T = await p.evaluate(() => {
+    const top = [{ species: "Maple", shape: "Round", thickness: 1, width: 24, length: 24, qty: 1 }], s = (n, departments, tops) => ({ sheet_number: n, departments, ...(tops ? { tops } : {}) });
+    const words = (sheets) => topsWords(sheetTops({ payload: { sheets } })), mill = ["milling", "cnc"], not = ["sanding", "assembly_qc"];
+    return { mixed: words([s(1, mill, top), s(2, not), s(5, ["metal"]), s(101, ["milling", "assembly_qc"])]), two: words([s(1, mill, top), s(4, mill), s(6, mill, [])]), all: words([s(1, mill, top), s(2, not)]), old: words([s(1, mill), s(2, mill)]), repair: words([s(1, not)]),
+      kept: explainResult({ project_id: "PROJ-1", version: 2, sheets: 3, pieces: 4, carried_forward: [1, 4], reset_by_change: [2] }) };
+  });
+  ok("A sheet with no tops is named only if it goes through Milling: not the repair or the base alone", T.mixed === "Tops' sizes ride along for the lumber page: 1 top on 1 sheet. No tops for sheet 101: the lumber page uses its own sizes." && / No tops for sheets 4 and 6: the lumber page uses their own sizes\.$/.test(T.two) && !/No tops/.test(T.all), JSON.stringify(T));
+  ok("…a file with no tops at all says so as before, and a job that never goes through Milling says nothing of lumber", T.old === "No tops' sizes in the upload file: the lumber page uses each sheet's own sizes." && T.repair === "", JSON.stringify([T.old, T.repair]));
+  ok("Counts that carry over are put down to the specs, not the drawing", T.kept.some(x => /^Counts kept on sheets 1 and 4, because their specs \(size, wood, base, finish, CNC, glue-up\) haven't changed\.$/.test(x)), T.kept.join(" "));
   ok("The page's reader keeps good sections as sent", R.good.sheets.length === 1 && R.good.sheets[0].qc_sections.length === 2 && R.good.bad.length === 0);
   ok("…none, an empty list or null is the whole page", R.none.without === 3 && !R.none.sheets.length && !R.none.bad.length);
   ok("…numbered out of order, off the page, more than 40, or a share as text: that sheet is set aside with the reason",

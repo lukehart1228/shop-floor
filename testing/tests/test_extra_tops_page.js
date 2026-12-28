@@ -57,7 +57,7 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
     const p = await ctx.newPage(); const errs = [];
     p.on("pageerror", e => errs.push(e.message));
     p.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
-    p.on("dialog", d => d.accept());
+    p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
     return { ctx, p, errs, client };
   }
   const q = async (s, a) => (await admin.query(s, a)).rows;
@@ -131,7 +131,7 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
     ok("The next one gets S-002", /Write S-002 on the underside/.test(await text(p)) && (await one("select max(number)::int as n from lumber_extra_tops")).n === 2);
     await p.click('[data-act="ex-ok"]'); await settle(p, 300);
     t = await p.textContent("#exRack").then(x => x.replace(/\s+/g, " "));
-    ok("On the rack lists both, each with the first waiting table it fits", /S-001/.test(t) && /S-002/.test(t) && /Fits TT-3072-MP \(PROJ-08711\)/.test(t), t.slice(0, 400));
+    ok("On the rack lists both, each with the first waiting table it fits", /S-001/.test(t) && /S-002/.test(t) && /Fits PROJ-08711 · TT-3072-MP/.test(t), t.slice(0, 400));
     t = await p.textContent("#exTally").then(x => x.replace(/\s+/g, " "));
     ok("The count: reclaimed first (0%), 2 logged, 0 reused, 0 thrown out or lost, 2 on the rack", /0%\s*reclaimed/.test(t) && /2\s*tops logged/.test(t) && /0\s*reused/.test(t) && /0\s*thrown out or lost/.test(t) && /2\s*on the rack/.test(t), t.slice(0, 300));
     ok("No page errors for the manager", s.errs.length === 0, s.errs.slice(0, 3).join(" | "));

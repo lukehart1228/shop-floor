@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 async function session(browser, user) {
@@ -84,37 +84,37 @@ async function session(browser, user) {
 
   const browser = await chromium.launch();
   let s = await session(browser, users.luke), p = s.p;
-  p.on("dialog", d => d.accept());
-  await p.goto(base); await p.waitForSelector("header.top nav.tabs .tab", { timeout: 15000 });
-  const tabs = await p.$$eval("nav.tabs .tab", els => els.map(e => ((e.firstChild && e.firstChild.textContent) || e.textContent).trim()));
-  ok("The office's tabs: Operations, Jobs, Purchasing, Deliveries (Jobs since 11 Nov, test_jobs_tab)", JSON.stringify(tabs) === JSON.stringify(["Operations", "Jobs", "Purchasing", "Deliveries"]), tabs.join(", "));
-  await p.click("[data-menu]"); await p.waitForSelector(".menu");
-  const items2 = await p.$$eval(".menu .mitem, .menu a", els => els.map(e => ((e.firstChild && e.firstChild.textContent) || e.textContent).trim()));
-  ok("The ☰ menu: Operations, Project Handoff, Inventory, Data, OneDrive, Tablet app, Setup, Feedback, Sign out",
-     JSON.stringify(items2) === JSON.stringify(["Operations", "Project Handoff", "Inventory", "Data", "OneDrive", "Tablet app", "Setup", "Feedback", "Sign out"]), items2.join(", "));
+  p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
+  await p.goto(base); await p.waitForSelector(".menu .mitem", { timeout: 15000 });
+  // 26 Dec: one menu down the left holds every page: no tabs along the top, no ☰ on a computer
+  const items2 = await p.$$eval(".menu .mitem", els => els.map(e => e.querySelector("span").textContent.trim()));
+  ok("The office's menu: Operations, Jobs, Deliveries, Purchasing, Inventory, Data, Project Handoff; OneDrive, Feedback, Setup, Tablet app",
+     JSON.stringify(items2) === JSON.stringify(["Operations", "Jobs", "Deliveries", "Purchasing", "Inventory", "Data", "Project Handoff", "OneDrive", "Feedback", "Setup", "Tablet app"]), items2.join(", "));
+  ok("…always there on a computer, with nothing to open first, and Sign out at its foot", await p.$eval(".menu", e => e.getBoundingClientRect().left === 0 && e.offsetHeight >= innerHeight - 1) && !(await p.isVisible("[data-menu]")) && !!(await p.$(".menu [data-signout]")));
   await p.click('.menu [data-tab="photos"]'); await p.waitForTimeout(800);
   ok("OneDrive opens from the menu", /OneDrive/.test(await p.$eval("main h1", e => e.textContent)));
-  await p.click('header.top [data-tab="tasks"]');
+  await p.click('.menu [data-tab="tasks"]');
   await p.waitForSelector("#opsarrow", { timeout: 15000 });
   const arr = async () => p.$eval("#opsarrow", e => e.innerText.replace(/\s+/g, " "));
   let a = await arr();
-  ok("Operations has Arrow: 1 waiting to go, 1 at Arrow, with Gone to Arrow and Mark returned, and where the POs are", /1 waiting to go · 1 at Arrow/.test(a) && /Waiting to go to Arrow/.test(a)
-     && !!(await p.$("#opsarrow [data-argone]")) && !!(await p.$("#opsarrow [data-arret]")) && /listed in Purchasing, under POs/.test(a), a.slice(0, 300));
-  ok("…below the flags, and nothing called an Arrow tab anywhere", await p.evaluate(() => !!document.querySelector("#opsflags ~ #opsarrow")) && !(await p.$('[data-tab="arrow"]')));
-  await p.click("#opsarrow [data-arret]"); await p.waitForFunction(() => /Back from Arrow — last three months \(1\)/.test(document.getElementById("opsarrow").innerText), null, { timeout: 10000 }).catch(() => {});
+  ok("Operations has At Arrow, one line an item: 1 to go, 1 there and how long, and where the POs are", /At Arrow/.test(a) && /PROJ-00418 Enid's Table Restaurant and Bookstore to go · sheet 6/.test(a) && /PROJ-00418 Enid's Table Restaurant and Bookstore \d days? · sheet 5/.test(a)
+     && !!(await p.$("#opsarrow [data-argone]")) && !!(await p.$("#opsarrow [data-arret]")) && /Arrow's POs are in Purchasing/.test(a), a.slice(0, 300));
+  ok("…below the flags, and nothing called an Arrow tab anywhere", await p.evaluate(() => { const f = document.querySelector("#opsflags"), r = document.querySelector("#opsarrow"); return !!(f && r && (f.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)); }) && !(await p.$('[data-tab="arrow"]')));
+  await p.click("#opsarrow details:has([data-arret]) summary");      // a tap on the line opens it
+  await p.click("#opsarrow [data-arret]"); await p.waitForFunction(() => /Back from Arrow, last three months \(1\)/.test(document.querySelector("main").innerText), null, { timeout: 10000 }).catch(() => {});
   a = await arr();
-  ok("Mark returned: it leaves At Arrow and shows under Back from Arrow (1)", /Back from Arrow — last three months \(1\)/.test(a) && !/1 at Arrow/.test(a) && (await q("select count(*)::int n from outside_jobs where returned_on is not null"))[0].n === 1, a.slice(0, 200));
+  ok("Mark returned: it leaves At Arrow and shows under Back from Arrow (1)", /Back from Arrow, last three months \(1\)/.test(await p.innerText("main")) && !/sheet 5/.test(a) && (await q("select count(*)::int n from outside_jobs where returned_on is not null"))[0].n === 1, a.slice(0, 200));
   // the job page's Arrow line jumps to Operations' Arrow section
-  await p.click('header.top [data-tab="jobs"]'); await p.waitForSelector("[data-jobfind]", { timeout: 10000 });   // 11 Nov: Jobs
-  await p.fill("[data-jobfind]", "418"); await p.waitForSelector("#jobhits button[data-openjob]", { state: "attached", timeout: 8000 });
+  await p.click('.menu [data-tab="jobs"]'); await p.waitForSelector("[data-jobfind]", { timeout: 10000 });   // 11 Nov: Jobs
+  await p.fill("[data-jobfind]", "418"); await p.waitForSelector("#jobhits [data-openjob]", { state: "attached", timeout: 8000 });
   await p.press("[data-jobfind]", "Enter"); await p.waitForSelector("[data-arrowjump]", { timeout: 15000 });   // Enter opens the first hit
   await p.click("[data-arrowjump]"); await p.waitForSelector("#opsarrow", { timeout: 10000 }); await p.waitForTimeout(1500);
   ok("The job page's Arrow line (On Operations) opens Operations at its Arrow section", /Operations/.test(await p.$eval("main h1", e => e.textContent)) && await p.evaluate(() => document.getElementById("opsarrow").getBoundingClientRect().top < 400),
      await p.evaluate(() => document.querySelector("main h1").textContent + " top " + Math.round(document.getElementById("opsarrow").getBoundingClientRect().top)));
-  // Setup
-  await p.click("[data-menu]"); await p.click('.menu [data-tab="setup"]'); await p.waitForSelector("#set-arrow", { timeout: 15000 }); await p.waitForTimeout(2500);   // Setup's data arrives
+  // Setup (26 Dec: Holidays, with the floor's rules)
+  await p.click('.menu [data-tab="setup"]'); await p.waitForSelector("#set-arrow", { timeout: 15000 }); await p.waitForTimeout(2500);   // Setup's data arrives
   const jumps = await p.$$eval("nav.jumps button", els => els.map(e => e.textContent.trim()));
-  ok("Setup: the floor's rules first, then the connections; no Supply lists", JSON.stringify(jumps) === JSON.stringify(["Routine tasks", "Departments", "Defect lists", "Finish-by days", "Arrow alert", "Monday connection", "Catch up from Monday", "TV link", "Test jobs"])
+  ok("Setup: the floor's rules first, then the connections; no Supply lists", JSON.stringify(jumps) === JSON.stringify(["Routine tasks", "Departments", "Defect lists", "Finish-by days", "Arrow alert", "Holidays", "Monday connection", "Catch up from Monday", "TV link", "Test jobs"])
      && !(await p.$("#set-supplies")) && /Connections, set up once/.test(await p.innerText("main")), jumps.join(", "));
   await p.fill("#arDays", "21"); await p.click("[data-ardays]"); await p.waitForTimeout(1500);
   ok("The Arrow alert saves from Setup and says so there", (await q("select value from app_settings where key = 'arrow_alert_days'"))[0].value == 21 && !!(await p.$("#set-arrow .banner")), (await p.innerText("#set-arrow")).replace(/\s+/g, " ") + " | " + JSON.stringify(await q("select value from app_settings where key = 'arrow_alert_days'")));
@@ -122,14 +122,14 @@ async function session(browser, user) {
   await p.evaluate(() => localStorage.setItem("sfo_tab", JSON.stringify("arrow"))); await p.goto(base); await p.waitForSelector("#opsarrow", { timeout: 15000 });
   ok("A computer that remembers the old Arrow tab opens Operations", /Operations/.test(await p.$eval("main h1", e => e.textContent)));
   // Purchasing as a tab
-  await p.click('header.top [data-section="purchasing"]');
+  await p.click('.menu [data-section="purchasing"]');
   const inFrame = await p.waitForFunction(() => [...document.querySelectorAll("#secs iframe")].some(f => !f.hidden && /purchasing/.test(f.src)), null, { timeout: 15000 }).then(() => true).catch(() => false);
-  ok("The Purchasing tab opens Purchasing inside the office, marked as the open tab", inFrame && JSON.stringify(await p.$$eval("nav.tabs .tab", els => els.filter(e => e.getAttribute("aria-current") === "true").map(e => e.textContent.trim()))) === '["Purchasing"]');
+  ok("Purchasing in the menu opens it inside the office, marked as the open page", inFrame && JSON.stringify(await p.$$eval(".menu .mitem", els => els.filter(e => e.getAttribute("aria-current") === "true").map(e => e.querySelector("span").textContent.trim()))) === '["Purchasing"]');
   ok("No page errors on the office", !s.errs.length, s.errs.join(" | "));
   await s.ctx.close();
 
   // ---- Purchasing on its own ----
-  s = await session(browser, users.luke); p = s.p; p.on("dialog", d => d.accept());
+  s = await session(browser, users.luke); p = s.p; p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
   await p.goto(base.replace("office.html", "purchasing.html")); await p.waitForSelector("#tabs [data-tab]", { timeout: 15000 });
   await p.click('#tabs [data-tab="buy"]'); await p.waitForSelector("[data-arpdf]", { timeout: 15000 });
   let t = await p.innerText("main");

@@ -100,6 +100,7 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   const userOf = async (e) => ({ id: (await q("select id from auth.users where email = $1", [e]))[0].id, email: e });
   const BT = await userOf("bendtech@example.com"), HO = await userOf("homag@example.com");
   const has = (await q("select to_regprocedure('public.metal_board()') is not null y"))[0].y;
+  if (OLDDB && has) { console.log("SKIP  The new page on a database without metal_nest.sql: it's live since 15 Dec, so the old database has it (last shown 14 Dec 2026)"); await browser.close(); server.close(); process.exit(0); }
   if (!(await q("select to_regprocedure('public.zip_bendtech_kind(text)') is not null y"))[0].y) EXT = "step";
   const leg = partFile("Written - plain leg"), tab = partFile("T06"), cross = partFile("Written - plain cross"), miter = partFile("Written - miter");
   const sent = [await send("PROJ-00418", "TA-01", "Post Leg", leg), await send("PROJ-00418", "TA-01", "Tab Rail", tab), await send("PROJ-00501", "TB-02", "Cross Member", cross),
@@ -155,8 +156,8 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   ok("Plan a nest: jobs soonest due first as chips, the office hasn't set a stick length so only cutoffs, and the plan asks for the cutoffs", /Jobs in this nest/.test(t) && /PROJ-00418/.test(t) && /PROJ-00502/.test(t)
     && /only cutoffs can be nested/.test(t) && /Add the cutoffs you have/.test(t) && !(await p.$("#fullIn")) && !(await p.$("[data-act=write]")), t);
   await p.fill("#cutIn", "nine"); await p.press("#cutIn", "Enter");
-  ok("A cutoff that isn't a length is turned away in words", /Type a length like/.test(await text(p, "#cutMsg")) && !(await p.$(".chip.still")));
-  await p.fill("#cutIn", "96 1/2"); await p.press("#cutIn", "Enter"); await p.waitForSelector(".chip.still");
+  ok("A cutoff that isn't a length is turned away in words", /Type a length like/.test(await text(p, "#cutMsg")) && !(await p.$(".cutchip")));
+  await p.fill("#cutIn", "96 1/2"); await p.press("#cutIn", "Enter"); await p.waitForSelector(".cutchip");
   t = await nestText(p);
   const want1 = N.plan({ parts: [{ id: "a", length: 29, owed: 80, plain: true }, { id: "b", length: 12.1425, owed: 1, plain: false }, { id: "c", length: 29, owed: 80, plain: true }], cutoffs: [96.5], full: null });
   ok(`The 96 1/2" cutoff becomes one stick, as the planner gives it (${want1.sticks[0].parts.length} parts, left ${Math.floor(want1.sticks[0].tail * 8) / 8}")`, /1 stick/.test(t) && /Stick 1 · the 96 1\/2" cutoff/.test(t)
@@ -165,7 +166,7 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   // ---- 4. the office sets the stick length; a job left out; already have; full sticks; marks ----
   let r = await L.rpc("metal_tube_save", { p_material: TWO, p_stick_length_in: 240 }); if (r.error) throw new Error(JSON.stringify(r.error));
   await p.click("#refreshBtn"); await p.waitForSelector("#fullIn", { timeout: 9000 });
-  ok("Once the office has set 20 ft, Check again brings the full-stick box; the cutoff typed is still there", /Full 20 ft sticks/.test(await nestText(p)) && (await p.$$(".chip.still")).length === 1);
+  ok("Once the office has set 20 ft, Check again brings the full-stick box; the cutoff typed is still there", /Full 20 ft sticks/.test(await nestText(p)) && (await p.$$(".cutchip")).length === 1);
   await p.click("#nestArea [data-act=job][data-project='PROJ-00502']"); await idle(p);
   await until(async () => (await q("select left_out from metal_job_out where project_id = 'PROJ-00502'"))[0]?.left_out === true);
   t = await nestText(p);
@@ -186,7 +187,7 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   const want2 = N.plan(input(2)); t = await nestText(p);
   ok(`With only 2 full sticks the plan says ${want2.totals.unplaced} parts won't fit and stay to cut`, new RegExp(`${want2.totals.unplaced} parts won’t fit`).test(t) && (await p.$$eval(".stk", es => es.reduce((n, e) => n + Number(e.dataset.sticks), 0))) === want2.totals.sticks, (t.split("The plan")[1] || "").slice(0, 300));
   await p.fill("#fullIn", ""); await p.dispatchEvent("#fullIn", "change"); await p.waitForFunction(() => !/won’t fit/.test(document.querySelector("#nestArea").innerText), null, { timeout: 5000 }).catch(() => {});
-  ok("Marking starts on with two kinds of part, and says the Tab Rail has no label in its file", await p.$eval("[data-act=marks][data-on='1']", e => e.classList.contains("on")) && /More than one kind of part, so marking starts on/.test(await nestText(p))
+  ok("Marking starts on with two kinds of part, and says the Tab Rail has no label in its file", await p.$eval("[data-act=marks][data-on='1']", e => e.getAttribute("aria-pressed") === "true") && /More than one kind of part, so marking starts on/.test(await nestText(p))
     && /No label in the file, so not marked: Tab Rail/.test(await nestText(p)));
   await shot(p, "2 the plan");
 
@@ -247,7 +248,7 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   // ---- 7. marks off, all one part: a second nest in the same tube ----
   await p.click(`#nestArea [data-act=plan][data-tube='${TWO.replace(/'/g, "\\'")}']`); await p.waitForSelector("#fullIn");
   await p.fill("#fullIn", "1"); await p.dispatchEvent("#fullIn", "change"); await p.waitForFunction(() => /1 stick/.test(document.querySelector("#nestArea .sum")?.innerText || ""), null, { timeout: 5000 }).catch(() => {});
-  ok("The next nest, all legs: marking starts off", await p.$eval("[data-act=marks][data-on='0']", e => e.classList.contains("on")) && /All one part, so marking starts off/.test(await nestText(p)), (await nestText(p)).slice(0, 200));
+  ok("The next nest, all legs: marking starts off", await p.$eval("[data-act=marks][data-on='0']", e => e.getAttribute("aria-pressed") === "true") && /All one part, so marking starts off/.test(await nestText(p)), (await nestText(p)).slice(0, 200));
   await p.click("[data-act=write]"); await p.waitForFunction(() => /In Dragon, open/.test(document.querySelector("#nestArea").innerText) || document.querySelector("#nestArea > .bad"), null, { timeout: 30000 });
   files = await nestFiles(p); const name2 = Object.keys(files).find(n => !names.includes(n));
   const txt2 = name2 ? Buffer.from(files[name2], "base64").toString("utf8") : "Part ID Text:";
@@ -277,7 +278,7 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   await shot(p, "4b both jobs left out");
   await p.click(`#nestArea [data-act=plan]${T2}`); await p.waitForSelector("#nestArea [data-act=job][data-project='PROJ-00418']");
   t = await nestText(p);
-  ok("Put a job back opens the tube: both chips say left out, and the plan says every job here is left out", (await p.$$("#nestArea .chip.out[data-act=job]")).length === 2 && /No parts to nest: every job here is left out/.test(t), t.slice(0, 400));
+  ok("Put a job back opens the tube: both chips say left out, and the plan says every job here is left out", (await p.$$("#nestArea .jobchip.out[data-act=job]")).length === 2 && /No parts to nest: every job here is left out/.test(t), t.slice(0, 400));
   await p.click("#nestArea [data-act=job][data-project='PROJ-00418']"); await idle(p);
   await until(async () => (await q("select left_out from metal_job_out where project_id = 'PROJ-00418'"))[0]?.left_out === false);
   await p.click("#nestArea [data-act=home]"); await p.waitForSelector(`#nestArea [data-act=plan]${T2}.go`, { timeout: 9000 }).catch(() => {});
@@ -348,17 +349,17 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   s = await session(browser, users.willie || users.mike); p = s.p; await p.goto(base + "metal.html"); await p.waitForFunction(() => /For managers/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
   ok("A floor login opening the Metal page is told it's for managers, and is shown nothing", /For managers/.test(await text(p, "#app")) && !/PROJ-00418/.test(await text(p, "#app")));
   await s.ctx.close();
-  s = await session(browser, users.luke, { office: true }); p = s.p; await p.goto(base + "office.html"); await p.waitForSelector("[data-menu]", { timeout: 20000 }); await p.waitForTimeout(1500);
-  await p.click("[data-menu]"); await p.waitForTimeout(400);
-  let menu = await p.$$eval("nav.menu .mitem, nav.menu a", es => es.map(e => e.textContent.trim()));
+  s = await session(browser, users.luke, { office: true }); p = s.p; await p.goto(base + "office.html"); await p.waitForSelector(".menu .mitem", { timeout: 20000 }); await p.waitForTimeout(1500);
+  await p.waitForTimeout(400);
+  let menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.textContent.trim()));
   ok("The office's ☰ lists Metal for a manager while nesting is on", menu.includes("Metal"), menu.join(" · "));
   await s.ctx.close();
 
   // ---- 11. the switch off ----
   await admin.query("select metal_nest_switch(false)");
-  s = await session(browser, users.luke, { office: true }); p = s.p; await p.goto(base + "office.html"); await p.waitForSelector("[data-menu]", { timeout: 20000 }); await p.waitForTimeout(1500);
-  await p.click("[data-menu]"); await p.waitForTimeout(400);
-  menu = await p.$$eval("nav.menu .mitem, nav.menu a", es => es.map(e => e.textContent.trim()));
+  s = await session(browser, users.luke, { office: true }); p = s.p; await p.goto(base + "office.html"); await p.waitForSelector(".menu .mitem", { timeout: 20000 }); await p.waitForTimeout(1500);
+  await p.waitForTimeout(400);
+  menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.textContent.trim()));
   ok("Switch off: no Metal in the office's ☰", !menu.includes("Metal") && menu.includes("Inventory"), menu.join(" · "));
   await s.ctx.close();
   s = await session(browser, BT); p = s.p; await p.goto(base + "machine.html");

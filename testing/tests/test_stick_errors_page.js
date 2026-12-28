@@ -102,6 +102,7 @@ const stickParts = async (run, no) => q("select part_id, planned, cut, saw_plann
   await admin.query(`select machine_allow('bendtech@example.com', 'bendtech')`);
   const BT = { id: (await q("select id from auth.users where email = 'bendtech@example.com'"))[0].id, email: "bendtech@example.com" };
   const hasErr = (await q("select to_regprocedure('public.metal_run_renest(uuid,uuid,jsonb)') is not null y"))[0].y;
+  if (OLDDB && hasErr) { console.log("SKIP  The new page on a database without metal_stick_errors.sql: it's live since 22 Dec, so the old database has it (last shown 21 Dec 2026)"); await browser.close(); server.close(); process.exit(0); }
   if (!(await q("select to_regprocedure('public.zip_bendtech_kind(text)') is not null y"))[0].y) EXT = "step";
   const leg = partFile("Written - plain leg"), tab = partFile("T06");
   await send("PROJ-00418", "TA-01", "Post Leg", leg); await send("PROJ-00418", "TA-01", "Tab Rail", tab);
@@ -152,7 +153,7 @@ const stickParts = async (run, no) => q("select part_id, planned, cut, saw_plann
   await p.waitForTimeout(300);
   ok("Saving misses without a why is stopped on the tablet: Tap why it went wrong, and nothing is sent", /Tap why it went wrong/.test(await text(p, "#errMsg")) && (await q("select cut_at from metal_run_sticks where run_id = $1 and stick_no = 2", [run.id]))[0].cut_at === null);
   await p.click("form.errs [data-act=why][data-why=bad_cut]");
-  ok("Tapping Bad cut marks it, and the 2 typed stay in the box", await p.$eval("form.errs [data-why=bad_cut]", e => e.classList.contains("on")) && await p.$eval(`form.errs [data-miss='${legId}']`, e => e.value) === "2");
+  ok("Tapping Bad cut marks it, and the 2 typed stay in the box", await p.$eval("form.errs [data-why=bad_cut]", e => e.getAttribute("aria-pressed") === "true") && await p.$eval(`form.errs [data-miss='${legId}']`, e => e.value) === "2");
   await shot(p, "e1 stick had errors");
   await p.click("form.errs button[type=submit]"); await idle(p);
   await until(async () => (await q("select why from metal_stick_whys where run_id = $1 and stick_no = 2", [run.id]))[0]?.why === "bad_cut");
@@ -162,7 +163,7 @@ const stickParts = async (run, no) => q("select part_id, planned, cut, saw_plann
     && /Had errors/.test(await text(p, ".card.sk.done:nth-of-type(3) .tag, .card.sk .tag.warn")), JSON.stringify(sp2) + t.slice(0, 300));
   ok("The nest says 2 parts came off wrong on 1 stick, can be planned again with the 2 sticks not cut yet, and offers Re-nest the misses", /2 parts came off wrong on 1 stick\. They can be planned again with the 2 sticks not cut yet/.test(t) && !!(await p.$("[data-act=renest]")), t.slice(0, 600));
   await p.click("[data-act=fix][data-no='2']"); await p.waitForSelector("form.errs");
-  ok("Change what came off wrong opens with 2 and Bad cut already set", await p.$eval(`form.errs [data-miss='${legId}']`, e => e.value) === "2" && await p.$eval("form.errs [data-why=bad_cut]", e => e.classList.contains("on")));
+  ok("Change what came off wrong opens with 2 and Bad cut already set", await p.$eval(`form.errs [data-miss='${legId}']`, e => e.value) === "2" && await p.$eval("form.errs [data-why=bad_cut]", e => e.getAttribute("aria-pressed") === "true"));
   await p.click("form.errs [data-act=nofix]");
   await shot(p, "e2 the nest with errors");
 
@@ -184,7 +185,7 @@ const stickParts = async (run, no) => q("select part_id, planned, cut, saw_plann
   const extra = await q("select owed from v_metal_parts where id = $1", [legId]);
   await p.fill("#rnIn", "abc"); await p.press("#rnIn", "Enter");
   ok("A leftover that isn't a length is turned away in words", /Type a length like/.test(await text(p, "#rnMsg")));
-  await p.fill("#rnIn", "60"); await p.press("#rnIn", "Enter"); await p.waitForSelector("#nestArea .chip.still");
+  await p.fill("#rnIn", "60"); await p.press("#rnIn", "Enter"); await p.waitForSelector("#nestArea .cutchip");
   let k2 = 0, want2; for (; k2 < 20; k2++) { want2 = N.plan(inp([60], uncut.length + k2)); if (!want2.left.length) break; }
   t = await nestText(p);
   ok(`The bad stick's 60" leftover is added and the plan follows the planner: ${want2.totals.sticks} sticks (${want2.totals.cutoffs} cutoff), ${want2.totals.parts} on the Dragon`, (await sticksShown()) === want2.totals.sticks

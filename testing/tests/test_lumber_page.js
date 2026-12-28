@@ -57,7 +57,7 @@ const OLDDB = !!process.env.OLDDB;
     const p = await ctx.newPage(); const errs = [];
     p.on("pageerror", e => errs.push(e.message));
     p.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
-    p.on("dialog", d => d.accept());
+    p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
     const s = { ctx, p, errs, client }; sessions.push(s); return s;
   }
   const q = async (s, a) => (await admin.query(s, a)).rows;
@@ -120,7 +120,7 @@ const OLDDB = !!process.env.OLDDB;
     ok("The list shows the tables waiting for lumber, next due first (by Milling's finish-by date)", order.join(",") === "TT-3072-MP,TT-3660-MP,TT-2448-MP,TT-3060-AS", order.join(","));
     ok("A job not handed off yet isn't listed (it is still planned around)", !/TT-3060-MP/.test(order.join(",")));
     ok("A Full Custom sheet isn't on Milling's list", !/FC-BENCH/.test(t));
-    ok("Each row says finish by, the item code, species · shape · size and the job", /Finish by/.test(t) && /Maple · Rectangle · 30 × 72 × 1\.25"/.test(t) && /PROJ-08801 · sheet 1/.test(t), t.slice(0, 300));
+    ok("Each row says done by, the job by number and name, the item and sheet, and species · shape · size", /Done by|Finish by/.test(t) && /PROJ-08801 \S.*?TT-3072-MP · sheet 1\s*Maple · Rectangle · 30 × 72 × 1\.25"/.test(t), t.slice(0, 300));
     ok("Each row has a frame for the sheet's drawing (cut from its work order page, as the tablets do)", (await p.$$('#sheetList [data-snip]')).length === 4);
     const opts = await p.$$eval("#puller option", os => os.map(o => o.textContent));
     ok("Who's pulling is a list at the top from the managers' names", opts.join(",") === "Who's pulling?,Donnie,Sam" || opts.join(",") === "Who's pulling?,Sam,Donnie", opts.join(","));
@@ -351,6 +351,7 @@ const OLDDB = !!process.env.OLDDB;
     await p.click(`[data-act="pname-off"][data-id="${(await one("select id from lumber_pullers where name = 'Marcus'")).id}"]`);
     ok("…and takes one off the list (kept in the record)", await until(async () => (await one("select active from lumber_pullers where name = 'Marcus'")).active === false));
     await until(async () => /off the list/.test(await text(p)));     // the page has drawn itself again after that save
+    await settle(p, 800);                                            // …and once more when its lists come back (25 Dec: typed too soon, the 14 was drawn over)
     await p.fill('[data-rule="allowance"]', "14"); await p.click('[data-act="rule-save"][data-k="allowance"]');
     ok("A manager changes a rule (allowance 14%), signed and dated", await until(async () => Number((await one("select lumber_rule('allowance') as v")).v) === 0.14));
     await until(async () => /The cut list uses it from now on/.test(await text(p)));

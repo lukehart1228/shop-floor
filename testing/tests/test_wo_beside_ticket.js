@@ -22,7 +22,7 @@ function boot(user) {
   w.supabase = { createClient: () => client };
   let n = 0; w.Blob = Blob; w.URL.createObjectURL = () => "blob:t" + (n++); w.URL.revokeObjectURL = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
-  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.open = () => null;
+  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.open = () => null;
   Object.defineProperty(w, "sfPdfjs", { get() { return { getDocument: () => ({ promise: Promise.reject(new Error("no viewer in this test")) }) }; } });
   w.eval([...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1]);
   return { w, client };
@@ -96,13 +96,13 @@ async function openTrip(w, pid) {
   await click(w, b, 300);
   await until(() => !!$(w, "#lopage img"));
   ok("It opens the viewer on sheet 1: ← Delivery, Work order, PROJ, Sheet 1 of 9",
-     ($(w, "[data-lowoback]") || {}).textContent === "← Delivery" && $(w, "#app h1").textContent === "Work order" && /^PROJ-00418 · Sheet 1 of 9/.test(sub(w)), sub(w));
+     ($(w, "[data-lowoback]") || {}).textContent === "← Delivery" && $(w, "#app h1").textContent === "Work order" && /^PROJ-00418 \S.* · Sheet 1 of 9/.test(sub(w)), sub(w));
   ok("The page shown is sheet 1's", /sheet 1$/.test(img(w)), img(w));
   ok("A button per sheet, 1 to 9, sheet 1 marked", $$(w, ".wopick button").map(x => x.textContent).join(",") === "1,2,3,4,5,6,7,8,9"
      && $(w, '.wopick [aria-pressed="true"]').textContent === "1");
   ok("No photo buttons on this screen (read only)", !$(w, "[data-dlsite], [data-loshoot], [data-dltruck], #sigpad, .loslot"));
   ok("It says Pinch to zoom and how to swipe", /Pinch to zoom\. Swipe left or right/.test(txt(w)));
-  ok("On sheet 1 there's no previous button, and Next says Sheet 2", $$(w, ".wonav button")[0].style.visibility === "hidden" && /Sheet 2 ›/.test($$(w, ".wonav button")[1].textContent));
+  ok("On sheet 1 there's no previous button, and Next says Sheet 2", $$(w, ".wonav button")[0].style.visibility === "hidden" && /^Sheet 2( ›)?$/.test($$(w, ".wonav button")[1].textContent.trim()));
   await click(w, $$(w, ".wopick button").find(x => x.textContent === "5"), 200);
   await until(() => /sheet 5$/.test(img(w)));
   ok("Tapping 5 shows sheet 5", /Sheet 5 of 9/.test(sub(w)) && /sheet 5$/.test(img(w)), sub(w));

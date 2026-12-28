@@ -20,7 +20,7 @@ function boot(page, user) {
   const fidb = require("fake-indexeddb"); w.indexedDB = new fidb.IDBFactory(); w.IDBKeyRange = fidb.IDBKeyRange;
   w.supabase = { createClient: () => client };
   w.Blob = Blob; w.URL.createObjectURL = () => "blob:page"; w.URL.revokeObjectURL = () => {};
-  w.print = () => {}; w.open = () => null; w.scrollTo = () => {}; w.confirm = () => true; w.alert = () => {};
+  w.print = () => {}; w.open = () => null; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.alert = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
   w.eval(pageScript(raw, html));
   return { w, client };
@@ -59,6 +59,10 @@ const tomorrow = () => { const d = new Date(Date.now() + 86400000); return d.toI
   const julia = { id: (await q1("select id from auth.users where email = 'julia@example.com'")).id, email: "julia@example.com" };
 
   let t = boot("delivery.html", julia), w = t.w;
+  // 26 Dec: the page opens on Coming up, with Schedule a delivery as its one button, top right
+  await until(() => $(w, '[data-tab="new"]'), 8000); await wait(300);
+  ok("Julia's page opens on Coming up, with a Schedule a delivery button", /^Schedule a delivery$/.test($(w, '[data-tab="new"]').textContent.trim()) && $(w, '#tabs [data-tab="up"]').getAttribute("aria-current") === "true");
+  await click(w, '[data-tab="new"]');
   await until(() => $$(w, "[data-kind]").length, 8000); await wait(300);
   const kinds = $$(w, "[data-kind]").map(b => b.dataset.kind).join(",");
   if (!hasTT) {

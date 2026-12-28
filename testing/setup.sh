@@ -66,7 +66,7 @@ if [ -z "$KEEP_REPO" ]; then
 fi
 [ -f $SF/test/index.html ] && echo "   new side: shop-floor-test ($(ls $SF/test/sql/*.sql | wc -l) SQL files, tablet page $(grep -o 'PAGE_VERSION = "[^"]*"' $SF/test/index.html | head -1))"
 cp $SF/repo/testing/helpers/*.sql $SF/repo/testing/helpers/*.sh $SF/repo/testing/helpers/*.py $SF/base/
-cp $SF/repo/testing/helpers/pgsupa.js $SF/repo/testing/tests/*.js $SF/repo/testing/tests/*.py $SF/t/
+cp $SF/repo/testing/helpers/pgsupa.js $SF/repo/testing/tests/*.js $SF/repo/testing/tests/*.py $SF/repo/testing/tests/*.json $SF/t/      # .json since 26 Dec: test_lumber_planner's benchmark, without which it stopped on its first line
 cp $SF/repo/testing/tests/*.sh $SF/base/
 chmod +x $SF/base/*.sh
 

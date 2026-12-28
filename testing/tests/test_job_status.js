@@ -184,17 +184,14 @@ const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: 
 
   // ---- Luke: Jobs replaced the Job status tab (11 Nov, test_jobs_tab.js has the rest); status.html stays the sales page --------
   { const { p, errs, ctx } = await session(browser, users.luke, { width: 1366, height: 860 });
-    await p.goto(`${BASE}/office.html`); await p.waitForSelector("nav.tabs .tab", { timeout: 8000 });
-    const tabs = await p.$$eval("nav.tabs .tab", els => els.map(e => ((e.firstChild && e.firstChild.textContent) || e.textContent).trim()));
-    ok("The office's tabs are Operations, Jobs, Purchasing, Deliveries (11 Nov)", JSON.stringify(tabs) === JSON.stringify(["Operations", "Jobs", "Purchasing", "Deliveries"]), tabs.join(", "));
-    await p.click("[data-menu]"); await p.waitForSelector(".menu");
-    // each item's own label (its first text), not innerText: the office re-draws as its data arrives (31 Oct)
-    const items = await p.$$eval(".menu .mitem, .menu a", els => els.map(e => ((e.firstChild && e.firstChild.textContent) || e.textContent).trim()));
-    ok("The ☰ menu doesn't list Job status (its first item, Operations, goes back to the tabs)", !items.includes("Job status") && items[0] === "Operations", items.join(", "));
-    await p.click("[data-menuclose]").catch(() => {}); await p.waitForTimeout(200);
+    await p.goto(`${BASE}/office.html`); await p.waitForSelector(".leftmenu .mitem", { timeout: 8000 });
+    // each item's own label (its words, not its number), not innerText: the office re-draws as its data arrives (31 Oct)
+    const items = await p.$$eval(".leftmenu .mitem", els => els.map(e => e.querySelector("span").textContent.trim()));
+    ok("The office's one menu starts Operations, Jobs, Deliveries, Purchasing (26 Dec)", JSON.stringify(items.slice(0, 4)) === JSON.stringify(["Operations", "Jobs", "Deliveries", "Purchasing"]), items.join(", "));
+    ok("…and doesn't list Job status", !items.includes("Job status") && items.includes("Tablet app"), items.join(", "));
     await p.goto(`${BASE}/office.html?again=1#status`); await p.waitForSelector("main h1", { timeout: 8000 }); await p.waitForTimeout(1200);   // a new address, so it really loads again
     ok("An old #status link opens Jobs, not status.html inside the office", /Jobs/.test(await p.$eval("main h1", e => e.textContent)) && !p.frames().some(f => f.url().includes("status.html")));
-    await p.click('nav.tabs [data-tab="tasks"]'); await p.waitForTimeout(800);
+    await p.click('.leftmenu [data-tab="tasks"]'); await p.waitForTimeout(800);
     const back = await p.evaluate(() => ({ inSec: document.documentElement.classList.contains("in-section"), h1: (document.querySelector("main h1") || {}).textContent || "" }));
     ok("Operations takes it back to the office's own screen", !back.inSec && /Operations/.test(back.h1), JSON.stringify(back));
     ok("No errors in the office", errs.length === 0, errs.join(" | "));

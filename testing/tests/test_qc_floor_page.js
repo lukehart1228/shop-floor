@@ -9,7 +9,8 @@
 //   The review's fixes (13 Dec, each shown failing on the pages before them): the real PROJ-00496 layout, whose cells sit side by
 //   side (no outline over another; a tap just inside a cell's edge opens that cell); a tap on another department mid-check asks
 //   first; weak Wi-Fi (the moment after a check sends never offers the same piece again); the server busy when the tablet asks
-//   whether QC is on (it keeps what it last knew). The office: the finished photos' own heading; the record's last line doesn't
+//   whether QC is on (it keeps what it last knew). A piece sent back and its job then dropped again (27 Dec): the page can be drawn
+//   again with its boxes numbered another way, so the re-check starts from the first box, and says why. The office: the finished photos' own heading; the record's last line doesn't
 //   call hand-counted pieces passed.
 //   The office as Luke: the job page's QC fact and the QC record (Open it: the real pdf-lib, read back with pdftotext; the logo and
 //   signatures are pictures in it); the save files QC record.pdf in Production › Job Data in OneDrive and the backup, the finished
@@ -70,6 +71,7 @@ async function session(browser, user, opts = {}) {
   await ctx.exposeBinding("__sb", async (_, m) => {
     if (st.offline) return m.kind === "dl" ? { error: { message: "Failed to fetch" } } : { data: null, error: { message: "Failed to fetch" } };
     if (st.hiccup && m.kind === "rpc" && m.fn === "qc_tablet") return { data: null, error: { message: "remaining connection slots are reserved", code: "53300" } };   // the server busy: neither "no signal" nor "no such function"
+    if (st.noChecks && m.kind === "from" && m.t === "qc_checks") return { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } };   // one read lost, the rest fine
     if (st.slow && (m.kind === "from" || (m.kind === "rpc" && m.fn === "qc_job"))) await sleep(st.slow);     // weak Wi-Fi: every read is slow; sending isn't
     if (m.kind === "rpc") return JSON.parse(JSON.stringify(await client.rpc(m.fn, m.args || {})));
     if (m.kind === "up") return JSON.parse(JSON.stringify(await client.storage.from(m.b).upload(m.p, Buffer.from(m.b64, "base64"), { contentType: m.type })));
@@ -87,10 +89,11 @@ async function session(browser, user, opts = {}) {
     ? r.fulfill({ body: FAKE(user), contentType: "application/javascript", headers: { "Access-Control-Allow-Origin": "*" } }) : r.abort());
   // the real pdf-lib 1.17.1 (the office checks its hash), from npm: added last, so it wins over the catch-all above
   await ctx.route(/pdf-lib@1\.17\.1/, r => r.fulfill({ body: fs.readFileSync(PDFLIB), contentType: "application/javascript", headers: { "Access-Control-Allow-Origin": "*" } }));
+  await ctx.addInitScript(() => { const o = Element.prototype.animate; if (o) Element.prototype.animate = function (f, x) { if (/strokeDashoffset/.test(JSON.stringify(f)) && this.closest(".cbar")) window.__drew = (window.__drew || 0) + 1; return o.call(this, f, x); }; });
   const p = await ctx.newPage(); const errs = [];
   p.on("pageerror", e => errs.push(e.message));
   p.on("filechooser", fc => fc.setFiles({ name: "shot.jpg", mimeType: "image/jpeg", buffer: Buffer.from("a photo") }));
-  p.on("dialog", d => d.accept());
+  p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
   return { ctx, p, st, errs, client };
 }
 const app = (p) => p.evaluate(() => document.getElementById("app").innerText.replace(/\s+/g, " "));
@@ -109,6 +112,7 @@ async function signHere(p) {
   const base = `http://127.0.0.1:${server.address().port}/shop-floor`;
   const browser = await chromium.launch();
   const hasQc = (await one("select to_regprocedure('public.qc_switch(boolean)') is not null as y")).y;
+  if (OLD && hasQc) { console.log("SKIP  The new pages on a database without qc_floor.sql: it's live since 15 Dec, so the old database has it (last shown 14 Dec 2026)"); await browser.close(); server.close(); process.exit(0); }
   ok(OLD ? "The old database has no qc_floor.sql" : "The database has qc_floor.sql", OLD ? !hasQc : hasQc);
   const ver = (fs.readFileSync(path.join(OUT, "index.html"), "utf8").match(/const PAGE_VERSION = "([^"]+)"/) || [])[1];
   if (!OLD) ok("index.html carries a version at or after 2026-12-13.1", ver >= "2026-12-13.1", ver);
@@ -204,7 +208,7 @@ async function signHere(p) {
   t = await app(p);
   ok("The photo taken: Pass waits for the signature, drawn once below", /Sign below once to pass/.test(t) && !!(await p.$("#qcsigpad")), t.slice(-240));
   await signHere(p); await shot(p, "3-qc-ready-to-pass");
-  ok("Signed: Pass piece 1 turns turquoise", await p.$eval('[data-qcfinish="pass"]', b => !b.disabled && b.classList.contains("teal")));
+  ok("Signed: Pass piece 1 turns turquoise", await p.$eval('[data-qcfinish="pass"]', b => !b.disabled && b.classList.contains("ok")));
   await tap(p, '[data-qcfinish="pass"]'); await sleep(300);
   t = await app(p);
   ok("Back on the sheet: Piece 1 passed · QC 1 of 2", /Piece 1 passed · QC 1 of 2/.test(t), t.slice(0, 300)); await shot(p, "4-sheet-after-pass");
@@ -223,11 +227,13 @@ async function signHere(p) {
   ok("The second piece: Signed as KP, no pad", !(await p.$("#qcsigpad")) && /Signed as/.test(await app(p)));
   await tap(p, '[data-qcok="1"]'); await tap(p, '[data-qcwrong="2"]');
   await shot(p, "5-something-wrong");
-  ok("Something's wrong asks what and for a photo; Record it waits for both", /What's wrong in section 2/.test(await p.innerText(".mdl")) && await p.$eval("[data-saveqcwrong]", b => b.disabled));
+  ok("Something's wrong asks what and for a photo; Record it waits for both", /What's wrong in section 2/.test(await p.innerText(".mdl")) && await p.$eval("[data-saveqcwrong]", b => b.disabled || b.getAttribute("aria-disabled") === "true"));
+  await p.click("[data-saveqcwrong]", { force: true }); await sleep(250);
+  ok("…tapped too soon it records nothing and asks for the photo (23 Dec)", !!(await p.$(".mdl")) && /Take a photo of the problem first/.test(await p.innerText(".mdl")));
   await p.fill('.mdl textarea[data-mfield="text"]', "length reads 72, top is 70"); await sleep(200);
-  ok("…words alone aren't enough", await p.$eval("[data-saveqcwrong]", b => b.disabled));
+  ok("…words alone aren't enough", await p.$eval("[data-saveqcwrong]", b => b.disabled || b.getAttribute("aria-disabled") === "true"));
   await tap(p, "[data-qcwphoto]"); await p.waitForSelector(".mdl .ph img", { timeout: 5000 });
-  ok("…with the photo, Record it is ready", await p.$eval("[data-saveqcwrong]", b => !b.disabled));
+  ok("…with the photo, Record it is ready", await p.$eval("[data-saveqcwrong]", b => !b.disabled && b.getAttribute("aria-disabled") !== "true"));
   await tap(p, "[data-saveqcwrong]");
   ok("Section 2 turns orange and section 3 opens", !!(await p.$('.qsec.fail[data-qsec="2"]')) && /Section 3 of 3/.test(await app(p)));
   await tap(p, '[data-qcok="3"]');
@@ -249,17 +255,20 @@ async function signHere(p) {
   ok("…the re-check is linked to the send-back and the count is 2 of 2", (await one("select recheck_of is not null as y from qc_checks where job_id = $1 and piece = 2 and result = 'pass'", [JOB])).y && await count(1) === 2);
 
   // ---- sheet 2: no sections, the whole page ----
-  await tap(p, '[data-goto]:not([disabled]):has-text("Sheet 2")'); await sleep(800);
+  await tap(p, '[data-goto][aria-label*="sheet 2,"]'); await sleep(800);
   await until(async () => !!(await p.$('[data-qcstart="1"]')));
   await tap(p, '[data-qcstart="1"]'); await sleep(600);
   await shot(p, "6-whole-page");
   ok("Sheet 2 has no sections: no outlines, one button, Checked against the whole page", (await p.$$(".qsec")).length === 0 && !!(await p.$("[data-qcwhole]")) && /Whole page/.test(await app(p)));
   await tap(p, "[data-qcwhole]"); await tap(p, "[data-qcphoto]"); await p.waitForSelector(".qphoto img"); await tap(p, '[data-qcfinish="pass"]');
   await until(async () => await count(2) === 1);
+  if (/sheetDone:/.test(fs.readFileSync(path.join(OUT, "index.html"), "utf8"))) ok("…with a pop of confetti once it's saved: a sheet finished, the job not yet (23 Dec)", !!(await p.waitForSelector(".mo-pop canvas", { timeout: 6000 }).catch(() => null)) && !(await p.$(".mo-party")));
+  if (/sheetDone:/.test(fs.readFileSync(path.join(OUT, "index.html"), "utf8"))) ok("…and its check is drawing or just drawn, not only there (23 Dec)", await p.evaluate(() => (window.__drew || 0) >= 1));
+  if (/const MOTION = /.test(fs.readFileSync(path.join(OUT, "index.html"), "utf8"))) ok("…and once it's saved, the check shows on Every piece passed QC (23 Dec)", await until(() => p.evaluate(() => { const t = document.querySelector(".cbar .qcbox~.complete .okmark"); return !!t && getComputedStyle(t).visibility === "visible"; })));
   ok("…passed against the whole page: the check is one answer for the page, and the count is 1 of 1", JSON.stringify((await one("select sections from qc_checks where job_id = $1 and sheet_number = 2", [JOB])).sections) === '[{"n":0,"ok":true}]' && await count(2) === 1);
 
   // ---- sheet 3: 2 counted by hand before; the last piece with no signal ----
-  await tap(p, '[data-goto]:not([disabled]):has-text("Sheet 3")'); await sleep(800);
+  await tap(p, '[data-goto][aria-label*="sheet 3,"]'); await sleep(800);
   await until(async () => !!(await p.$('[data-qcstart="3"]')));
   t = await app(p);
   ok("Sheet 3: 2 of 3 passed QC, pieces 1–2 counted by hand before QC, and QC piece 3", /2 of 3 passed QC/.test(t) && /Pieces 1–2 were counted by hand before QC was switched on/.test(t) && !!(await p.$('[data-qcstart="3"]')), t.slice(0, 400));
@@ -272,8 +281,10 @@ async function signHere(p) {
   t = await app(p);
   ok("No signal: Piece 3 passed shows, and the sheet says 1 check waiting to send; nothing reached the database", /Piece 3 passed · QC 3 of 3/.test(t) && /1 check waiting to send/.test(t)
      && (await one("select count(*)::int n from qc_checks where job_id = $1 and sheet_number = 3", [JOB])).n === 0, t.slice(0, 400));
+  ok("…with no check on it while it waits (23 Dec)", !(await p.evaluate(() => { const t = document.querySelector(".cbar .qcbox~.complete .okmark"); return !!t && getComputedStyle(t).visibility === "visible"; })));
   k.st.offline = false; await p.evaluate(() => window.dispatchEvent(new Event("online")));
   await until(async () => await count(3) === 3, 20000);
+  if (/sheetDone:/.test(fs.readFileSync(path.join(OUT, "index.html"), "utf8"))) ok("The job's last sheet through QC: the table and Job done, once its check is saved (23 Dec)", /Job done/.test(await (await p.waitForSelector(".mo-party .win", { timeout: 6000 }).catch(() => ({ innerText: () => "" }))).innerText()));
   ok("Signal back: it sends by itself, and the hand-counted sheet is 3 of 3", await count(3) === 3 && (await one("select count(*)::int n from qc_checks where job_id = $1 and sheet_number = 3", [JOB])).n === 1);
   await p.setViewportSize({ width: 390, height: 844 }); await sleep(400);
   await shot(p, "7-phone-width");
@@ -294,14 +305,14 @@ async function signHere(p) {
   ok("…a tap just inside the right edge of the first cell opens that cell, not its neighbour", /Section 1 of 7/.test(await app(p)), (await app(p)).slice(0, 160));
   await shot(p, "9-real-layout-cell-1");
   await tap(p, '[data-qcok="1"]');
-  await tap(p, '[data-dept="arrow"]');
-  ok("A tap on another department with a check part-done asks first", !!(await p.$(".mdl")) && /Leave this check\?/.test(await p.innerText(".mdl")));
+  await tap(p, '.rail [data-tab="tasks"]');
+  ok("A tap on the rail with a check part-done asks first", !!(await p.$(".mdl")) && /Leave this check\?/.test(await p.innerText(".mdl")));
   await tap(p, '[data-close="1"].btn, .mdl [data-close]');
   ok("…and Cancel keeps the check as it was", !!(await p.$('.qsec.ok[data-qsec="1"]')) && /QC · piece 1 of 1/.test(await app(p)));
   await tap(p, "[data-qcback]"); await tap(p, "[data-confirm]"); await sleep(500);
 
   // ---- weak Wi-Fi: the moment after a check sends ----
-  await tap(p, '[data-goto]:not([disabled]):has-text("Sheet 2")'); await sleep(800);
+  await tap(p, '[data-goto][aria-label*="sheet 2,"]'); await sleep(800);
   await until(async () => !!(await p.$('[data-qcstart="1"]')));
   k.st.slow = 3000;
   await tap(p, '[data-qcstart="1"]'); await tap(p, "[data-qcwhole]"); await tap(p, "[data-qcphoto]"); await p.waitForSelector(".qphoto img"); await tap(p, '[data-qcfinish="pass"]');
@@ -318,13 +329,52 @@ async function signHere(p) {
   await openJob("PROJ-08803"); await openSheet(2); await sleep(600);
   ok("The server busy when the tablet asks whether QC is on: it keeps what it last knew, so the sheet still has QC and no − and +", !!(await p.$(".qcbox")) && !(await p.$('[data-step="1"]')), (await app(p)).slice(0, 260));
   k.st.hiccup = false;
+
+  // ---- a piece sent back, then its job dropped again (27 Dec, the Production Processor's question) ----
+  // Version 1 has three boxes; piece 1 was sent back for box 2, with 1 and 3 right. The change order adds a red box: none of the sheet's
+  // words changed, so its counts and checks carry over, but the new page's box 3 is the red one and the old 3 is now 4.
+  const JOB4 = (await one(`insert into jobs (monday_item_id, project_id, name, is_active, phase, delivery_date, handed_off)
+    values (-880004, 'PROJ-08804', 'QC after a change order', true, 'In Production', local_today() + 11, true) returning id`)).id;
+  const drop4 = async (v, secs) => {
+    await q("update work_orders set is_current = false, superseded_at = now() where job_id = $1", [JOB4]);
+    const wo = (await one("insert into work_orders (job_id, version, is_current) values ($1, $2, true) returning id", [JOB4, v])).id, png = `PROJ-08804/v${v}/sheet-01.png`;
+    const id = (await one(`insert into sheets (work_order_id, sheet_number, item_code, qty, spec_hash, png_path, pdf_uploaded_at) values ($1, 1, 'CT-01', 1, 'qs1', $2, now()) returning id`, [wo, png])).id;
+    await q("insert into sheet_progress (sheet_id, department, qty_required, qty_done) values ($1, 'assembly_qc', 1, 0)", [id]);
+    PAGES.set(png, PAGES.get(png1)); await makeClient(users.luke).rpc("set_sheet_qc_sections", { p_work_order: wo, p_sheets: [{ sheet_number: 1, qc_sections: secs }] }); return id; };
+  const RED = { n: 3, x: 0.60, y: 0.55, w: 0.30, h: 0.10 }, s4 = await drop4(1, SECS), type4 = (await one("select id from defect_types where department = 'assembly_qc' and label = 'Failed QC' and active")).id;
+  const d4 = await k.client.rpc("log_defect", { p_job: JOB4, p_department: "assembly_qc", p_type: type4, p_sheet: 1, p_note: "QC, piece 1 of 1: section 2: short", p_client_id: null });
+  await q(`insert into qc_checks (client_id, job_id, sheet_number, sheet_id, spec_hash, piece, result, sections, defect_id, checked_by_name)
+    values (gen_random_uuid(), $1, 1, $2, 'qs1', 1, 'fail', '[{"n":1,"ok":true},{"n":2,"ok":false,"note":"short"},{"n":3,"ok":true}]', $3, 'KP')`, [JOB4, s4, d4.data.id]);
+  const recheck = async () => {
+    await p.goto(`${base}/index.html`); await p.waitForSelector(".qhead, .head", { timeout: 15000 }); await sleep(1500);
+    await openJob("PROJ-08804"); await openSheet(1); await until(async () => !!(await p.$('[data-qcstart="1"]'))); const on = await app(p);
+    await tap(p, '[data-qcstart="1"]'); await p.waitForSelector(".qsec", { timeout: 8000 }); await sleep(400);
+    const r = { on, side: (await p.innerText(".qside")).replace(/\s+/g, " "), ticked: await p.$$eval(".qsec.ok", e => e.map(x => Number(x.dataset.qsec))), open: await p.$eval(".qsec.cur", e => Number(e.dataset.qsec)) };
+    await tap(p, "[data-qcback]"); return r; };
+  let r4 = await recheck();
+  ok("Sent back, the work order as it was: the re-check keeps boxes 1 and 3 and opens 2", r4.ticked.join() === "1,3" && r4.open === 2 && /Re-check opens only what was wrong/.test(r4.on) && /stay ticked/.test(r4.side), JSON.stringify(r4).slice(0, 300));
+  await drop4(2, [SECS[0], SECS[1], RED, { ...SECS[2], n: 4 }]);
+  r4 = await recheck(); await shot(p, "10-recheck-new-work-order");
+  ok("The job dropped again with a new box 3: nothing is ticked and the re-check starts at box 1", r4.ticked.length === 0 && r4.open === 1, JSON.stringify(r4).slice(0, 300));
+  ok("…and it says why, on the sheet and on the check", /Sent back: piece 1\. The job has a new work order since, so a re-check covers every section/.test(r4.on) && /new work order since this piece was sent back, so check every section/.test(r4.side), r4.side.slice(0, 200));
+  await openSheet(1).catch(() => {}); k.st.offline = true; await p.evaluate(() => window.dispatchEvent(new Event("offline")));
+  if (await p.$('[data-qcstart="1"]')) await tap(p, '[data-qcstart="1"]'); await p.waitForSelector(".qsec", { timeout: 8000 }).catch(() => {}); await sleep(300);
+  ok("…with no signal too: the tablet kept which page the piece was checked on", (await p.$$(".qsec")).length === 4 && (await p.$$(".qsec.ok")).length === 0 && /new work order since/.test(await p.innerText(".qside")), (await app(p)).slice(0, 200));
+  await tap(p, "[data-qcback]"); k.st.offline = false; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await sleep(600);
+  k.st.noChecks = true; r4 = await recheck(); k.st.noChecks = false;
+  ok("If the tablet can't learn which page that was, it starts from the first box all the same", r4.ticked.length === 0 && r4.open === 1 && /A re-check covers every section/.test(r4.on) && /Check every section again/.test(r4.side), JSON.stringify(r4).slice(0, 300));
+  await tap(p, '[data-qcstart="1"]'); await p.waitForSelector(".qsec", { timeout: 8000 });
+  for (const n of [1, 2, 3, 4]) await tap(p, `[data-qcok="${n}"]`);
+  await tap(p, "[data-qcphoto]"); await p.waitForSelector(".qphoto img"); await tap(p, '[data-qcfinish="pass"]');
+  const c4 = await until(async () => { const x = await one("select sections, recheck_of is not null as re from qc_checks where job_id = $1 and result = 'pass'", [JOB4]); return x.sections ? x : null; });
+  ok("Every box checked, it passes: four answers are kept, linked to the send-back", !!c4 && c4.re && c4.sections.length === 4 && c4.sections.every(x => x.ok), JSON.stringify(c4));
   ok("No page errors on KP's tablet", k.errs.length === 0, k.errs.join(" | "));
   await k.ctx.close();
 
   // ---- Mike's tablet, and QC switched off ----
   const m = await session(browser, users.mike); await m.p.goto(`${base}/index.html`); await m.p.waitForSelector(".qhead, .head", { timeout: 15000 }); await sleep(600);
-  const mrow = await m.p.$("button.qrow[data-job]");
-  if (mrow) { await mrow.click(); await sleep(700); const sh = await m.p.$("button.sheet"); if (sh) { await sh.click(); await sleep(700); } }
+  const mrow = await until(() => m.p.$("button.qrow[data-job]"));      // waits for each screen rather than a fixed moment (27 Dec: it missed one on a busy machine)
+  if (mrow) { await mrow.click(); const sh = await until(() => m.p.$("button.sheet")); if (sh) { await sh.click(); await until(() => m.p.$('[data-step="1"], .counter .readout')); } }
   ok("Mike's sheet (Sanding) has the counter as always", !!(await m.p.$('[data-step="1"], .counter .readout')) && !(await m.p.$("[data-qcstart]")));
   await m.ctx.close();
 
@@ -352,7 +402,7 @@ async function signHere(p) {
      && /Passed on re-check/.test(words) && /CT-02 1 of 1/.test(words) && /CT-03 1-2 of 3 Counted by hand before QC/.test(words) && /CT-03 3 of 3/.test(words), words.slice(300, 900));
   ok("…no work order text on it, and the logo and KP's signatures are pictures in it", !/qa1|sheet-01\.png/.test(words) && Number(imgs) >= 2, `${imgs} pictures`);
   // the save: OneDrive and the backup
-  await p.click("[data-menu]"); await sleep(300); await p.click('.mitem[data-tab="photos"]');      // ☰ › OneDrive
+  await sleep(300); await p.click('.mitem[data-tab="photos"]');      // ☰ › OneDrive
   await p.waitForSelector("[data-savepick]", { timeout: 10000 });
   await pick("od", "od", "OneDrive projects folder chosen: od"); await pick("bk", "bk", "Backup folder chosen: bk");
   const saveOnce = async () => { const n0 = (await one("select count(*)::int n from save_runs")).n; await p.click("[data-savenow]");

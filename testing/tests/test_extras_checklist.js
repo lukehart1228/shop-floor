@@ -24,7 +24,7 @@ function boot(user) {
   w.supabase = { createClient: () => client };
   let n = 0; w.Blob = Blob; w.URL.createObjectURL = () => "blob:t" + (n++); w.URL.revokeObjectURL = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
-  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.open = () => null;
+  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.open = () => null;
   Object.defineProperty(w, "sfPdfjs", { get() { return { getDocument: () => ({ promise: Promise.reject(new Error("no viewer")) }) }; } });
   w.eval([...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1]);
   return { w, client };

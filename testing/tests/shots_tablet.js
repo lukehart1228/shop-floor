@@ -21,12 +21,12 @@ const FONTS = "/home/claude/sf/node_modules/@fontsource";
 const server = http.createServer((req, res) => {
   let p = req.url.split("?")[0]; if (p === "/" || p === "") p = "/index.html";
   if (p.startsWith("/fonts/")) { const f = path.join(FONTS, p.slice(7)); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); } res.writeHead(200, { "Content-Type": f.endsWith(".css") ? "text/css" : "font/woff2" }); return res.end(fs.readFileSync(f)); }
-  const file = p === "/index.html" ? PAGE : path.join("/home/claude/sf/repo", p);
+  const file = p === "/index.html" ? PAGE : [path.join(path.dirname(PAGE), p), path.join("/home/claude/sf/repo", p)].find(f => fs.existsSync(f)) || "none";      // 26 Dec: the shared look (sf-look.css, sf-look.js) sits beside the page
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (p === "/index.html") body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1")
     .replace(/<link[^>]*fonts\.googleapis[^>]*>/, fs.existsSync(FONTS) ? `<link rel="stylesheet" href="/fonts/barlow/400.css"><link rel="stylesheet" href="/fonts/barlow/500.css"><link rel="stylesheet" href="/fonts/barlow/600.css"><link rel="stylesheet" href="/fonts/barlow/700.css"><link rel="stylesheet" href="/fonts/barlow-condensed/600.css"><link rel="stylesheet" href="/fonts/barlow-condensed/700.css">` : ""));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : "text/html" }); res.end(body);
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : "text/html" }); res.end(body);
 });
 async function session(browser, user, viewport) {
   const client = makeClient(user);

@@ -199,7 +199,18 @@ function makeClient(startUser = null) {
   return client;
 }
 
-module.exports = { makeClient, admin, pool, files, setOffline: (v) => { offline = v; },
+// 26 Dec: the pages ask in their own box (SFLook.ask in sf-look.js), not the browser's pop-up. A test that says yes to every
+// pop-up says yes to the box too: yesInBoxes(w) in jsdom, yesOnPage(p) in Chromium, before the page is opened.
+const SAY_YES = () => { const go = () => { const y = document.querySelector("[data-askyes]"); if (y && !y.disabled) y.click(); }; new MutationObserver(go).observe(document, { childList: true, subtree: true }); };
+function yesInBoxes(w) { new w.MutationObserver(() => { const y = w.document && w.document.querySelector("[data-askyes]"); if (y && !y.disabled) y.click(); }).observe(w.document, { childList: true, subtree: true }); }
+function yesOnPage(p) { return p.addInitScript(SAY_YES); }
+/** Answer the box that's open now: words to type (or null), then Yes. Gives what the box said. */
+async function answerBox(f, words = null) {
+  await f.waitForSelector(".askbox [data-askyes]", { timeout: 8000 }); const said = await f.$eval(".askbox .mdl", e => e.innerText);
+  if (words !== null) await f.fill("#askIn", words); await f.click("[data-askyes]"); return said;
+}
+
+module.exports = { makeClient, admin, pool, files, yesInBoxes, yesOnPage, answerBox, setOffline: (v) => { offline = v; },
   users: { mike: { id: "11111111-1111-1111-1111-111111111111", email: "mike@example.com" },
            luke: { id: "22222222-2222-2222-2222-222222222222", email: "luke@example.com" },
            test: { id: "33333333-3333-3333-3333-333333333333", email: "test@example.com" },

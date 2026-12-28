@@ -84,7 +84,7 @@ function boot(user, tab = "photos") {
   w.eval(fs.readFileSync("/home/claude/.npm-global/lib/node_modules/pdf-lib/dist/pdf-lib.min.js", "utf8"));   // in the page's own realm, as a browser has it
   w.SF_SAVE_PAGE = Number(process.env.SF_MAX_ROWS || 0) || undefined;
   w.Blob = Blob; w.URL.createObjectURL = () => "blob:page"; w.URL.revokeObjectURL = () => {};
-  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.alert = () => {};
+  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.alert = () => {};
   w.showDirectoryPicker = async () => { const h = PICK.shift(); if (!h) throw err("AbortError"); return h; };
   w.eval(pageScript(raw, html, OUT));
   return { w, client };
@@ -382,13 +382,13 @@ async function saveNow(w) { const n0 = (await runs()).length; await click(w, "[d
     ok("The Photos tab counts what has come off (with the photo archived before) and what's still due", /3 files have come off so far\. 1 file is due now/.test(txt(t.w)),
        (txt(t.w).match(/Every record stays for good.{0,500}/) || [""])[0]);
     // 11 Nov: a job's photos are at the foot of its page (Jobs), no longer looked up on OneDrive
-    await click(t.w, 'header [data-tab="jobs"]', 900); await until(() => $(t.w, "[data-jobfind]"), 6000);
+    await click(t.w, '.leftmenu [data-tab="jobs"]', 900); await until(() => $(t.w, "[data-jobfind]"), 6000);
     t.w.document.querySelector("[data-jobfind]").value = "418"; t.w.document.querySelector("[data-jobfind]").dispatchEvent(new t.w.Event("input", { bubbles: true }));
     await until(() => $(t.w, "#jobhits [data-openjob]"), 6000); await click(t.w, "#jobhits [data-openjob]", 300);
     await until(() => /On defects and issues/.test(txt(t.w)), 10000);
     ok("Opening PROJ-00418: the photo that went says it's in OneDrive", /Off Supabase · in OneDrive/.test(txt(t.w)) && /1 of this job's photos is off Supabase: it's in the job's OneDrive folder \(Production\) and the backup folder/.test(txt(t.w)),
        (txt(t.w).match(/On defects and issues.{0,300}/) || [""])[0]);
-    await click(t.w, "[data-menu]", 200); await click(t.w, '[data-tab="photos"]', 1200);   // back to OneDrive for the save
+    await click(t.w, '.leftmenu [data-tab="photos"]', 1200);   // back to OneDrive for the save
     odJob.find("Delivery/TB-03").kids.delete("1 Delivery.jpg");     // Luke deletes the edited copy
     r = await saveNow(t.w);
     if (twoDay) {
@@ -439,8 +439,8 @@ async function saveNow(w) { const n0 = (await runs()).length; await click(w, "[d
   ok("Operations, with the browser wanting permission again: “Saving to OneDrive is paused” with Resume saving on it",
      /Saving to OneDrive is paused/.test(txt(t.w)) && !!$(t.w, '#need-savepaused [data-saveresume]') && /Operations/.test(txt(t.w, "main h1")), (txt(t.w).match(/Saving to OneDrive is paused.{0,200}/) || [""])[0]);
   ok("Paused and overdue: one card, saying when the last good save was (no second Saving to OneDrive card)",
-     !$(t.w, "#need-saving") && /The last save that reached both OneDrive and the backup folder was 9 days ago/.test(txt(t.w, "#need-savepaused")), txt(t.w, "#need-savepaused"));
-  ok("…and the Operations tab's number counts it", /\d/.test(txt(t.w, 'nav.tabs [data-tab="tasks"] .n')), txt(t.w, 'nav.tabs [data-tab="tasks"]'));
+     !$(t.w, "#need-saving") && /The last save that reached both places was 9 days ago/.test(txt(t.w, "#need-savepaused")), txt(t.w, "#need-savepaused"));
+  ok("…and Operations' number in the menu counts it", /\d/.test(txt(t.w, '.leftmenu [data-tab="tasks"] .badge')), txt(t.w, '.leftmenu [data-tab="tasks"]'));
   await click(t.w, "#need-savepaused [data-saveresume]", 300);
   await until(async () => (await runs()).length > n1, 15000); await wait(1500);
   r = (await runs()).slice(-1)[0];
@@ -455,7 +455,7 @@ async function saveNow(w) { const n0 = (await runs()).length; await click(w, "[d
   ok("David's office: the last save is shown, folders not chosen here, no Save now", /Last save that reached both places/.test(txt(t.w)) && /not chosen on this computer/.test(txt(t.w)) && !$(t.w, "[data-savenow]"));
   await admin.query("update save_runs set finished_at = finished_at - interval '9 days'");
   await click(t.w, '[data-tab="tasks"]', 1500);
-  ok("Nine days without a good save: Needs you says so on David's office too", /The last save that reached both OneDrive and the backup folder was 9 days ago/.test(txt(t.w)), txt(t.w).match(/Saving to OneDrive.{0,200}/) || "");
+  ok("Nine days without a good save: Needs you says so on David's office too", /No save has reached both places for 9 days/.test(txt(t.w, "#need-saving")), txt(t.w, "#need-saving"));
   ok("…with Open OneDrive, and no paused card on a computer with no folders chosen (4 Nov)", !!$(t.w, '#need-saving [data-tab="photos"]') && /Open OneDrive/.test(txt(t.w, "#need-saving")) && !/Saving to OneDrive is paused/.test(txt(t.w)));
   t.w.close();
 

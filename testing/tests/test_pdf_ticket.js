@@ -54,7 +54,7 @@ function boot(user, opts = {}) {
   w.fetch = async (u) => ({ arrayBuffer: () => blobs.get(u).arrayBuffer() });
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
   w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new Blob(["png"], { type: "image/png" })); };
-  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true;
+  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w);
   const opened = []; w.open = (...a) => { opened.push(a); return null; };
   const seen = []; let asked = 0;
   if (opts.viewer === "missing") Object.defineProperty(w, "sfPdfjs", { get() { asked++; throw new Error("pdf viewer"); } });

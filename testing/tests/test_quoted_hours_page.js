@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : "text/html" }); res.end(body);
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : "text/html" }); res.end(body);
 });
 async function session(browser, user, opts = {}) {
   const client = makeClient(user);
@@ -72,6 +72,8 @@ const OLDDB = process.env.OLDDB === "1", ZIPS = "/tmp/hourzips";
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}/shop-floor/`;
   const browser = await chromium.launch();
+  if (OLDDB && (await q("select to_regprocedure('public.quoted_hours_save(uuid,jsonb)') is not null y"))[0].y) {
+    console.log("SKIP  The new page on a database without quoted_hours.sql: it's live since 22 Dec, so the old database has it (last shown 22 Dec 2026)"); await browser.close(); server.close(); process.exit(0); }
   await admin.query("select lab_allow('luke@example.com')");
   const S = await session(browser, users.luke), p = S.p;
   await p.goto(base + "drop.html"); await p.waitForSelector("#dropArea:not([hidden])", { timeout: 15000 }); await p.waitForSelector("#fSend", { timeout: 15000 });

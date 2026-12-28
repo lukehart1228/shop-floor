@@ -35,7 +35,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 async function session(browser, user) {
@@ -64,18 +64,20 @@ async function session(browser, user) {
   const browser = await chromium.launch();
   let s = await session(browser, users.luke), p = s.p;
   const main = async () => p.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
-  await p.goto(base); await p.waitForSelector("header.top nav.tabs .tab", { timeout: 15000 });
-  const tabs = await p.$$eval("nav.tabs .tab", els => els.map(e => ((e.firstChild && e.firstChild.textContent) || e.textContent).trim()));
-  ok("The office's tabs: Operations, Jobs, Purchasing, Deliveries", JSON.stringify(tabs) === JSON.stringify(["Operations", "Jobs", "Purchasing", "Deliveries"]), tabs.join(", "));
-  ok("…and no Find a job box in the corner", !(await p.$("header.top input")));
+  await p.goto(base); await p.waitForSelector(".menu .mitem", { timeout: 15000 });
+  const tabs = await p.$$eval(".menu .mitem", els => els.map(e => e.querySelector("span").textContent.trim()));
+  ok("The office's menu starts Operations, Jobs, Deliveries, Purchasing", JSON.stringify(tabs.slice(0, 4)) === JSON.stringify(["Operations", "Jobs", "Deliveries", "Purchasing"]), tabs.join(", "));
+  ok("…and no Find a job box in the menu", !(await p.$(".menu input, header.top input")));
   await p.waitForSelector('main [data-tab="jobs"]', { timeout: 15000 });
   await p.click('main [data-tab="jobs"]'); await p.waitForSelector(".jrow", { timeout: 15000 });
   ok("Operations' Jobs in production tile opens Jobs", /Jobs/.test(await p.$eval("main h1", e => e.textContent)));
   const rows = await p.$$eval(".jrow .pid", els => els.map(e => e.textContent.trim()));
   const want = (await q(`select project_id from jobs where is_active order by is_test, delivery_date nulls last, project_id`)).map(r => (r.project_id || "").trim());
-  ok("The list: every job in production, soonest delivery first, test jobs last", JSON.stringify(rows.map(r => r.replace(/^TEST\s*/, ""))) === JSON.stringify(want), `${rows.join(", ")} | ${want.join(", ")}`);
+  ok("The list: every job in production, soonest delivery first, test jobs last", JSON.stringify(rows.map(r => r.replace(/^TEST\s+/, ""))) === JSON.stringify(want), `${rows.join(", ")} | ${want.join(", ")}`);
   const r418 = await p.$eval('.jrow:has(.pid:text("PROJ-00418"))', e => e.innerText.replace(/\s+/g, " ")).catch(() => "");
-  ok("…each with where it stands and its delivery date (PROJ-00418: In Sanding)", /In Sanding/.test(r418) && /days left|late|due today/.test(r418), r418);
+  const bars = await p.$$eval('.jrow:has(.pid:text("PROJ-00418")) .cell[title]', els => els.map(e => e.title)).catch(() => []);
+  ok("…each with its delivery date and a bar for every department that has it: pieces done of pieces needed (PROJ-00418: Milling and CNC done, 5 of 20 through Sanding)", /days left|late|due today/.test(r418) && /20\/20 20\/20 5\/20/.test(r418)
+     && bars.length >= 3 && bars.some(b => /^Milling: 20 of 20 pieces/.test(b)) && bars.some(b => /^Sanding: 5 of 20 pieces/.test(b)), r418 + " | " + bars.join(" · "));
   await p.fill("[data-jobfind]", "oaks"); await p.waitForTimeout(400);
   let hits = await p.$$eval(".jrow .pid", els => els.map(e => e.textContent.trim()));
   ok("Typing filters as you go: “oaks” finds PROJ-00099 only", JSON.stringify(hits) === '["PROJ-00099"]', hits.join(", "));
@@ -86,8 +88,8 @@ async function session(browser, user) {
   await p.waitForSelector(".say", { timeout: 20000 }); await p.waitForTimeout(1500);
   let t = await main();
   const say = await p.$eval(".say p", e => e.textContent.trim());
-  ok("Enter opens the first hit: PROJ-00418's page, with ← Jobs and Jobs still marked as the open tab", /PROJ-00418/.test(await p.$eval("main h1", e => e.textContent)) && /← Jobs/.test(t)
-     && JSON.stringify(await p.$$eval("nav.tabs .tab", els => els.filter(e => e.getAttribute("aria-current") === "true").map(e => e.textContent.trim()))) === '["Jobs"]');
+  ok("Enter opens the first hit: PROJ-00418's page, with a way back to Jobs, and Jobs still marked as the open page", /PROJ-00418/.test(await main()) && /Jobs/.test(await p.$eval("[data-jobback]", e => e.textContent))
+     && JSON.stringify(await p.$$eval(".menu .mitem", els => els.filter(e => e.getAttribute("aria-current") === "true").map(e => e.querySelector("span").textContent.trim()))) === '["Jobs"]');
   ok("The job page: the one sentence first, then the facts with the trip, the sheet grid, Status, and Photos and deliveries",
      say.length > 10 && /Trip/i.test(t) && /Items, by department/i.test(t) && /Status/i.test(t) && !!(await p.$("#jobphotos")) && /Photos and deliveries/i.test(t), say);
   // the same sentence the sales logins read, from status.html as Luke
@@ -101,7 +103,7 @@ async function session(browser, user) {
   await items[0].click(); await p.waitForSelector("[data-itemback]", { timeout: 10000 });
   t = await main();
   ok("Sheet 1's page: its sentence, This item's trip, the work order page, Departments, and Sheet 2 ›", /Sheet 1/.test(await p.$eval("main h1", e => e.textContent)) && /This item's trip/i.test(t)
-     && /Work order page/i.test(t) && /Departments/i.test(t) && /Sheet 2 ›/.test(t) && (await p.$$(".drow")).length >= 3, t.slice(0, 260));
+     && /Work order page/i.test(t) && /Departments/i.test(t) && (await p.$$eval("[data-item]", b => b.map(x => x.textContent.trim()))).some(x => /^Sheet 2( ›)?$/.test(x)) && (await p.$$(".drow")).length >= 3, t.slice(0, 260));
   await p.click('[data-item="2"]'); await p.waitForTimeout(500);
   ok("Sheet 2 › moves to the next sheet", /Sheet 2/.test(await p.$eval("main h1", e => e.textContent)));
   await p.click("[data-itemback]"); await p.waitForSelector(".say", { timeout: 10000 });
@@ -109,7 +111,7 @@ async function session(browser, user) {
   await p.click("[data-jobback]"); await p.waitForSelector(".jrow", { timeout: 10000 });
   ok("← Jobs goes back to the list, still filtered to what was typed", (await p.inputValue("[data-jobfind]")) === "418" && (await p.$$(".jrow")).length >= 1);
   // OneDrive no longer looks jobs up
-  await p.click("[data-menu]"); await p.click('.menu [data-tab="photos"]'); await p.waitForTimeout(1200);
+  await p.click('.menu [data-tab="photos"]'); await p.waitForTimeout(1200);
   t = await main();
   ok("OneDrive has no Look up a job, and says where a job's photos are now", !(await p.$("#phJob")) && !/Look up a job/.test(t) && /open it on Jobs/.test(t));
   // a computer that remembers the Job status tab

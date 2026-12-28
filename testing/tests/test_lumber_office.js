@@ -71,7 +71,7 @@ async function session(browser, user, opts = {}) {
   const p = await ctx.newPage(); const errs = [];
   p.on("pageerror", e => errs.push(e.message));
   p.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
-  p.on("dialog", d => d.accept());
+  p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
   return { ctx, p, errs, client };
 }
 const q = async (s, a) => (await admin.query(s, a)).rows;
@@ -106,6 +106,7 @@ function readCsv(s) { const rows = []; let row = [], cell = "", inq = false;
   // ---------------- OLDDB: the new pages on a database without lumber.sql ----------------
   if (OLDDB) {
     const has = (await q("select to_regprocedure('public.lumber_on(text)') is not null as x"))[0].x;
+    if (has) { console.log("SKIP  The new pages on a database without lumber.sql: it's live since 15 Dec, so the old database has it (last shown 14 Dec 2026)"); await browser.close(); server.close(); process.exit(0); }
     ok("Older database: lumber.sql isn't there (fresh.sh from sync_base_old)", !has);
     const L = await session(browser, users.luke);
     await L.p.goto(base + "inventory.html"); await L.p.waitForSelector("text=Deliveries in", { timeout: 15000 }); await settle(L.p);
@@ -114,8 +115,8 @@ function readCsv(s) { const rows = []; let row = [], cell = "", inq = false;
     await L.p.goto(base + "purchasing.html#buy"); await L.p.waitForSelector("text=Needs buying", { timeout: 15000 }); await settle(L.p);
     ok("…Purchasing's Buy loads as before: no estimate, no reorder flag", !/what the loads you get are worth|Reorder long stock/.test(await text(L.p)));
     await L.p.goto(base + "office.html"); await L.p.waitForSelector("h1:has-text('Operations')", { timeout: 15000 }); await settle(L.p, 900);
-    await L.p.click("[data-menu]"); await settle(L.p, 300);
-    ok("…the office: no Lumber in the ☰ menu, no Lumber section on Operations", !/\bLumber\b/.test(await text(L.p, "nav.menu")) && !(await L.p.$("#need-lumber")));
+    await settle(L.p, 300);
+    ok("…the office: no Lumber in the menu, no Lumber section on Operations", !/\bLumber\b/.test(await text(L.p, ".menu")) && !(await L.p.$("#need-lumber")));
     await L.p.goto(base + "drop.html"); await L.p.waitForSelector("#dropArea:not([hidden])", { timeout: 15000 });
     await L.p.setInputFiles("#pick", path.join(ZIPS, "tops.zip"));
     await L.p.waitForFunction(() => /Here’s what Send does|wasn’t used/.test(document.querySelector("#out").textContent), null, { timeout: 15000 });
@@ -127,6 +128,8 @@ function readCsv(s) { const rows = []; let row = [], cell = "", inq = false;
 
   // ---------------- OLDPAGES: the pages on GitHub today on the new database, every switch on ----------------
   // (the SQL pasted before the zip is uploaded, or a computer still showing yesterday's page)
+  if (OLDPAGES && /data-lumexport/.test(fs.readFileSync(path.join(REPO, "inventory.html"), "utf8"))) {
+    console.log("SKIP  The pages from before lumber pulls on the new database: the pages on GitHub know lumber since 15 Dec (last shown 14 Dec 2026)"); await browser.close(); server.close(); process.exit(0); }
   if (OLDPAGES) {
     for (const k of ["inventory", "drop", "purchasing"]) await sw(k, true);
     const [{ id: maple }] = await q("select id from inv_items where list_key = 'lumber' and species = 'Maple' and stock = '6/4'");
@@ -220,7 +223,7 @@ function readCsv(s) { const rows = []; let row = [], cell = "", inq = false;
   const roll = await text(p, "details[data-fold=roll]"); await shot(p, "2-inventory-rollover", "details[data-fold=roll]");
   const row = async (pid, n) => p.$$eval("details[data-fold=roll] .ro", (rs, k) => (rs.find(r => r.innerText.includes(k[0]) && r.innerText.includes(`Sheet ${k[1]} ·`)) || {}).innerText || "", [pid, n]);
   const [r1, r2, r3, r4] = [await row("PROJ-08401", 1), await row("PROJ-08401", 2), await row("PROJ-08401", 3), await row("PROJ-08402", 1)];
-  ok("…month-end: a sheet uploaded since the switch whose lumber was pulled counts this month (no tick)", /Lumber pulled 15 /.test(r1) && /counts this month/.test(r1) && !/Not pulled/.test(r1), r1.replace(/\s+/g, " ").slice(-90));
+  ok("…month-end: a sheet uploaded since the switch whose lumber was pulled counts this month (no tick)", /Lumber pulled [A-Z][a-z]{2} 15\b/.test(r1) && /counts this month/.test(r1) && !/Not pulled/.test(r1), r1.replace(/\s+/g, " ").slice(-90));
   ok("…one with no pull rolls over by itself", /No lumber pulled yet\. It rolls over by itself/.test(r2) && !/Not pulled/.test(r2), r2.replace(/\s+/g, " ").slice(-90));
   ok("…one Milling counted with no pull is flagged and counts", /No pull recorded/.test(r3) && /counts this month/.test(r3), r3.replace(/\s+/g, " ").slice(-90));
   ok("…an older sheet keeps the Not pulled tick, and the step asks for the older sheets only", /Not pulled/.test(r4) && /Tick the older sheets/.test(roll) && /went in after the lumber pulls began/.test(roll)
@@ -242,17 +245,17 @@ function readCsv(s) { const rows = []; let row = [], cell = "", inq = false;
      /out of Maple 6\/4 8'/.test(ops) && /PROJ-08401 LO-3 \(sheet 3\): Milling has counted it, but no lumber pull is recorded/.test(ops), ops.slice(0, 240));
   ok("…each says where to go: Open Inventory for the sheet, Open Lumber for the pull", !!(await p.$("#need-lumber [data-section=inventory]")) && !!(await p.$("#need-lumber [data-section=lumber]")));
   ok("…the reorder flag isn't here (it's Purchasing's)", !/Reorder long stock/.test(ops));
-  await p.click("[data-menu]"); await settle(p, 300);
-  const menu = await p.$$eval("nav.menu .mitem, nav.menu a", es => es.map(e => e.textContent.trim()));
-  ok("…☰ lists Lumber for a manager, after Inventory", menu.indexOf("Lumber") > menu.indexOf("Inventory") && menu.indexOf("Inventory") >= 0, menu.join(" · "));
-  await p.click("nav.menu [data-section=lumber]"); await settle(p, 400);
+  await settle(p, 300);
+  const menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.textContent.trim()));
+  ok("…the menu lists Lumber for a manager, after Inventory", menu.indexOf("Lumber") > menu.indexOf("Inventory") && menu.indexOf("Inventory") >= 0, menu.join(" · "));
+  await p.click(".menu [data-section=lumber]"); await settle(p, 400);
   const fr = await p.waitForSelector("#secs iframe[src^='lumber.html']", { timeout: 10000 }).catch(() => null);
   const frame = fr && await fr.contentFrame();
   if (frame) await frame.waitForSelector(".foot", { timeout: 15000 }).catch(() => null);
   const inner = frame ? await frame.evaluate(() => ({ h1: getComputedStyle(document.querySelector("header.top h1")).display, foot: (document.querySelector(".foot") || {}).innerText || "",
     office: !!document.querySelector(".foot a[href='office.html']"), out: !!document.querySelector(".foot [data-act=signout]"), fb: getComputedStyle(document.querySelector("#fbMount")).display })) : null;
-  ok("…Lumber opens lumber.html inside the office: its own title and Feedback hidden, no way out to the office or Sign out from inside",
-     inner && inner.h1 === "none" && inner.fb === "none" && /lumber\.html 2026-12-1/.test(inner.foot) && !inner.office && !inner.out, JSON.stringify(inner));
+  ok("…Lumber opens lumber.html inside the office: its name shows, its own Feedback is hidden, no way out to the office or Sign out from inside",
+     inner && inner.h1 !== "none" && inner.fb === "none" && /lumber\.html 2026-12-\d\d/.test(inner.foot) && !inner.office && !inner.out, JSON.stringify(inner));
   ok("…the office's address says #lumber, so a link or a reload opens it again", (await p.evaluate(() => location.hash)) === "#lumber");
 
   // ================= Purchasing: the buying estimate =================
@@ -361,8 +364,8 @@ function readCsv(s) { const rows = []; let row = [], cell = "", inq = false;
   await p.goto(base + "purchasing.html#buy"); await p.waitForSelector("text=Needs buying"); await settle(p, 900);
   ok("Switch off, Purchasing: no estimate, no reorder flag", !/what the loads you get are worth|Reorder long stock/.test(await text(p)));
   await p.goto(base + "office.html#lumber"); await p.waitForSelector("h1:has-text('Operations')", { timeout: 15000 }); await settle(p, 1500);
-  await p.click("[data-menu]"); await settle(p, 300);
-  ok("Switch off, the office: an old #lumber link opens Operations; no Lumber in ☰, no Lumber section", !/\bLumber\b/.test(await text(p, "nav.menu")) && !(await p.$("#need-lumber")) && !(await p.$("#secs iframe[src^='lumber.html']:not([hidden])")));
+  await settle(p, 300);
+  ok("Switch off, the office: an old #lumber link opens Operations; no Lumber in the menu, no Lumber section", !/\bLumber\b/.test(await text(p, ".menu")) && !(await p.$("#need-lumber")) && !(await p.$("#secs iframe[src^='lumber.html']:not([hidden])")));
   await p.goto(base + "drop.html"); await p.waitForSelector("#dropArea:not([hidden])", { timeout: 15000 });
   dt = await dropZip("tops.zip");
   ok("Switch off, the drop page: its plan says nothing of tops", !/Tops' sizes|tops can't be read/.test(dt));

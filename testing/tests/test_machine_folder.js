@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : "text/html" }); res.end(body);
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : "text/html" }); res.end(body);
 });
 // Chrome on the Homag, made to misbehave by the address's #flags: hangidb (IndexedDB never answers), lateidb (answers after
 // 9 s), hangperm (the permission question never answers), denied (Chrome has blocked the folder until it's picked again).

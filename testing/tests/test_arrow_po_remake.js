@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
   if (!file) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 async function session(browser, user) {
@@ -78,7 +78,7 @@ async function session(browser, user) {
   // 11 Nov: the Arrow POs are in Purchasing (POs on Buy; PO details in Setup), no longer on the office's Arrow tab
   const browser = await chromium.launch();
   const s = await session(browser, users.luke), p = s.p;
-  p.on("dialog", d => d.accept());
+  p.on("dialog", d => d.accept()); if (require("./pgsupa").yesOnPage) await require("./pgsupa").yesOnPage(p);
   await p.goto(base.replace("office.html", "purchasing.html")); await p.waitForSelector("#tabs [data-tab]", { timeout: 15000 });
   await p.click('#tabs [data-tab="buy"]'); await p.waitForSelector("[data-arpdf]", { timeout: 15000 });
   const txt = async () => p.evaluate(() => document.querySelector("#app").innerText.replace(/\s+/g, " "));
@@ -88,7 +88,7 @@ async function session(browser, user) {
   if (OLDDB) {
     ok("Older database: no Make it again", !(await p.$("[data-arremake]")));
   } else {
-    ok("…AR-10 says 1 line without colours, with Make it again beside PDF", /1 line without colours/.test(t) && !!(await p.$("[data-arremake]")));
+    ok("…AR-10 says 1 line without colors, with Make it again beside PDF", /1 line without colou?rs/.test(t) && !!(await p.$("[data-arremake]")));
     // Luke fixes the details in Setup, where the label says whose address goes there
     await p.click('#tabs [data-tab="setup"]'); await p.waitForSelector("#isAddr"); await sleep(2500);   // a tab draws at once, then again when its data is in
     ok("Setup's PO details say whose name and address goes there", /Purposeful Design's name and address/.test(await p.evaluate(() => document.querySelector("#app").textContent)));
@@ -104,7 +104,7 @@ async function session(browser, user) {
     t = await txt();
     const po = (await q("select * from arrow_pos where name = 'AR-10'"))[0];
     ok("Make it again: the page says so; AR-10 is r2 with the colour, 15 JESS, the address and tax line now; filed next save as r2",
-       /made again \(r2\)/.test(t) && /r2/.test(t) && !/without colours/.test(t) && po.revision === 2 && po.file_name === "AR-10(418).pdf".replace(".pdf", " r2.pdf")
+       /made again \(r2\)/.test(t) && /r2/.test(t) && !/without colou?rs/.test(t) && po.revision === 2 && po.file_name === "AR-10(418).pdf".replace(".pdf", " r2.pdf")
        && po.lines[0].pd_color === "Stardust Silver" && po.lines[0].qty === 15 && po.header.address.startsWith("Purposeful Design") && po.onedrive_at === null,
        `${po.file_name} ${JSON.stringify(po.lines)} | ${t.slice(0, 200)}`);
     ok("…the first version kept: the blank line, Arrow's name and the ?", po.earlier.length === 1 && po.earlier[0].header.address === "Arrow Powdercoating"

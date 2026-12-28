@@ -35,7 +35,7 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
     if (!file) { res.writeHead(404); return res.end(); }
     let body = fs.readFileSync(file);
     if (file.endsWith(".html")) body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-    res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+    res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
     res.end(body);
   });
   async function session(browser, user, pre) {
@@ -90,7 +90,7 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
       await s.p.goto(`${base}/index.html`);
       await s.p.waitForFunction(() => /Work orders/.test(document.getElementById("app").innerText), null, { timeout: 15000 }).catch(() => {});
       await s.p.waitForTimeout(800);
-      ok(`${who} stays on the tablet app, on its department's work`, /\/index\.html$/.test(new URL(s.p.url()).pathname) && /Work orders/.test(await appText(s.p)), (await appText(s.p)).slice(0, 100));
+      ok(`${who} stays on the tablet app, on its department's work`, /\/index\.html$/.test(new URL(s.p.url()).pathname) && /jobs? (ready )?·|Nothing waiting/.test(await appText(s.p)), (await appText(s.p)).slice(0, 100));
       await s.ctx.close();
     }
     s = await session(browser, NODEPT);

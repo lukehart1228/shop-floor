@@ -17,6 +17,7 @@ function fs_exists(f) { try { return require("fs").existsSync(f); } catch (e) { 
 const TABLET_V = (require("fs").readFileSync(`${process.env.OUT || "/home/claude/sf/out"}/index.html`, "utf8").match(/const PAGE_VERSION = "([^"]+)"/) || [])[1];   // the same for the tablet page
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
+const off = (b) => b.disabled || b.getAttribute("aria-disabled") === "true";      // the pages before 23 Dec switched the button off; since then it is grey and says what is missing
 const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : "FAIL"}  ${n}${x ? "  — " + x : ""}`); };
 async function until(fn, ms = 6000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch (e) {} await wait(25); } return false; }
 const strip = (h) => h.replace(/<script src="[^"]+"[^>]*><\/script>/g, "");
@@ -35,7 +36,7 @@ function boot(page, user, preload = {}) {
   const fidb = require("fake-indexeddb"); w.indexedDB = new fidb.IDBFactory(); w.IDBKeyRange = fidb.IDBKeyRange;
   w.supabase = { createClient: () => client };
   w.Blob = Blob; w.URL.createObjectURL = () => "blob:page"; w.URL.revokeObjectURL = () => {};
-  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.alert = () => {};
+  w.print = () => {}; w.open = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.alert = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
   const copied = []; Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async (t) => { copied.push(t); } }, configurable: true });
   w.eval(pageScript(raw, html, OUT));
@@ -108,16 +109,16 @@ async function sendShared(w, note) {
   // ---- 1. Mike's tablet, on a sheet ----
   let t = boot("index.html", users.mike), w = t.w;
   await until(() => /PROJ-00418/.test(txt(w)), 8000); await wait(400);
-  ok("The tablet header has a Feedback button", !!$(w, "header.top [data-feedback]") && /Feedback/.test($(w, "[data-feedback]").textContent));
+  ok("The tablet's rail has a Feedback button", !!$(w, ".rail [data-feedback]") && /Feedback/.test($(w, "[data-feedback]").textContent));
   const job = $$(w, "button.qrow, button.job").find(b => /PROJ-00418/.test(b.textContent)); await click(w, job);
-  const sheet = $(w, "button.sheet"); const sheetNo = sheet ? (sheet.textContent.match(/\d+/) || [""])[0] : ""; if (sheet) await click(w, sheet);
+  const sheet = $(w, "button.sheet"); const sheetNo = sheet ? sheet.querySelector(".no").textContent : ""; if (sheet) await click(w, sheet);
   await click(w, "[data-feedback]");
   const where = txt(w, ".mdl .sub");
   ok("It opens a box naming the screen: department › tab › job › sheet", /Sanding › Work orders › PROJ-00418 › sheet \d+/.test(where), where);
-  ok("Send stays off until something's typed", $(w, "[data-savefeedback]").disabled);
+  ok("Send stays grey until something's typed (23 Dec: it can be tapped, and asks for the note)", off($(w, "[data-savefeedback]")));
   type(w, $(w, "[data-mfield=text]"), "  The + button is hard to hit with gloves on.  ");
   await wait(50);
-  ok("…and lights up once it is", !$(w, "[data-savefeedback]").disabled);
+  ok("…and lights up once it is", !off($(w, "[data-savefeedback]")));
   await click(w, "[data-savefeedback]", 900);
   let f = (await rows()).pop();
   ok("Saved with Mike's login and name, the tablet page, the screen and its version",
@@ -133,11 +134,11 @@ async function sendShared(w, note) {
   setOffline(true);
   await click(w, "[data-feedback]"); type(w, $(w, "[data-mfield=text]"), "Sent with no signal");
   await click(w, "[data-savefeedback]", 900);
-  ok("No signal: it waits on the tablet (the header says 1 entry waiting to send)", /1 entry waiting to send/.test(txt(w, "header")) && (await rows()).filter(r => r.body === "Sent with no signal").length === 0, txt(w, "header"));
+  ok("No signal: it waits on the tablet (the rail says 1 entry waiting to send)", /1 entry waiting to send/.test(txt(w, ".rail")) && (await rows()).filter(r => r.body === "Sent with no signal").length === 0, txt(w, ".rail"));
   setOffline(false);
   w.dispatchEvent(new w.Event("online")); await until(async () => (await rows()).some(r => r.body === "Sent with no signal"), 6000); await wait(800);
   w.dispatchEvent(new w.Event("online")); await wait(800);
-  ok("Back online: it sends itself, once", (await rows()).filter(r => r.body === "Sent with no signal" && r.person_name === "Jim W").length === 1 && /All saved/.test(txt(w, "header")));
+  ok("Back online: it sends itself, once", (await rows()).filter(r => r.body === "Sent with no signal" && r.person_name === "Jim W").length === 1 && /All saved/.test(txt(w, ".rail")));
   w.close();
 
   // ---- 3. Shawn's phone, on a trip ----
@@ -160,8 +161,8 @@ async function sendShared(w, note) {
 
   // ---- 5. the office: its button, then the Feedback list ----
   t = boot("office.html", users.luke, OFFICE_PIN); w = t.w;
-  await until(() => $(w, "header.top [data-sffb]"), 8000); await wait(300);
-  ok("The office header has a Feedback button", !!$(w, "header.top [data-sffb]"));
+  await until(() => $(w, ".menu [data-sffb]"), 8000); await wait(300);
+  ok("The office menu has Send feedback", !!$(w, ".menu [data-sffb]"));
   let r = await sendShared(w, "Could Needs you show the oldest first?");
   ok("Office: the box names the tab, Send lights up only with words, and it says thanks", r.where === "Operations" && r.wasOff && r.nowOn && /Thanks — sent to the office/.test(r.said), JSON.stringify(r));
   f = (await rows()).pop();

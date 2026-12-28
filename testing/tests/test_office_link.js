@@ -29,11 +29,11 @@ const FAKE = (user) => `window.supabase = { createClient: () => {
 const server = http.createServer((req, res) => {
   let p = req.url.split("?")[0].replace(/^\/shop-floor/, ""); if (p === "/" || p === "") p = "/index.html";
   if (p === "/office.html") { res.writeHead(200, { "Content-Type": "text/html" }); return res.end("<!doctype html><title>Office</title><h1 id=office>Office stand-in</h1>"); }
-  const file = p === "/index.html" ? PAGE : path.join("/home/claude/sf/repo", p);
+  const file = p === "/index.html" ? PAGE : [path.join(path.dirname(PAGE), p), path.join("/home/claude/sf/repo", p)].find(f => fs.existsSync(f)) || "none";      // 26 Dec: the shared look (sf-look.css, sf-look.js) sits beside the page
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(file);
   if (p === "/index.html") body = Buffer.from(body.toString().replace(/(supabase\.js") integrity="[^"]+"/, "$1"));
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".html") ? "text/html" : "application/octet-stream" });
   res.end(body);
 });
 
@@ -89,13 +89,13 @@ const has = (p, sel) => p.evaluate((s) => !!document.querySelector(s), sel);
   s.st.offline = true;
   await s.p.evaluate(() => localStorage.setItem("sf_outbox", JSON.stringify({ "11111111-aaaa-bbbb-cccc-000000000001": { qty: 3, at: new Date().toISOString(), label: "PROJ-00418 sheet 1 · Milling: 3 of 4 done" } })));
   await s.p.reload(); await loaded(s.p);
-  let dialogText = "";
-  s.p.once("dialog", d => { dialogText = d.message(); d.dismiss(); });
-  await s.p.click("[data-deptmenu]"); await s.p.click("[data-gooffice]"); await s.p.waitForTimeout(400);
+  await s.p.click("[data-deptmenu]"); await s.p.click("[data-gooffice]"); await s.p.waitForSelector(".askbox");      // 26 Dec: the app's own box, not the browser's
+  const dialogText = await s.p.innerText(".askbox"); await s.p.click("[data-askno]"); await s.p.waitForTimeout(200);
   ok("With a count waiting, it asks first and says the count stays on this device", /haven't sent yet/.test(dialogText) && /stay on this device/.test(dialogText), dialogText);
   ok("Saying no stays in the tablet app", /index\.html$/.test(s.p.url()), s.p.url());
-  s.p.once("dialog", d => d.accept());
-  await Promise.all([s.p.waitForURL(/office\.html$/, { timeout: 5000 }).catch(() => {}), s.p.click("[data-gooffice]").catch(async () => { await s.p.click("[data-deptmenu]"); await s.p.click("[data-gooffice]"); })]);
+  if (!(await s.p.$("[data-gooffice]"))) await s.p.click("[data-deptmenu]");
+  await s.p.click("[data-gooffice]"); await s.p.waitForSelector(".askbox");
+  await Promise.all([s.p.waitForURL(/office\.html$/, { timeout: 5000 }).catch(() => {}), s.p.click("[data-askyes]")]);
   ok("Saying yes opens the office", /office\.html$/.test(s.p.url()), s.p.url());
   const kept = await s.p.evaluate(() => localStorage.getItem("sf_outbox"));
   ok("…and the waiting count is still on the device", /11111111-aaaa-bbbb-cccc-000000000001/.test(kept || ""), kept);

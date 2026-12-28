@@ -48,6 +48,8 @@ if [ -f $L/qc_floor.sql ]; then
   if [ -f $L/metal_cut.sql ]; then $P -c "select allow_older_file('qc_floor.sql')" >/dev/null; fi
   $P -1 -f $L/qc_floor.sql >/dev/null 2>&1 && echo "qc_floor re-run"
   if [ -f $L/metal_cut.sql ]; then $P -1 -f $L/metal_cut.sql >/dev/null 2>&1 && echo "metal_cut re-run"; fi
+  # 25 Dec: tv_more_pictures.sql adds each picture's kind of trip to metal_cut.sql's tv_snapshot() in place, so it goes after it
+  if [ -f $L/tv_more_pictures.sql ]; then $P -1 -f $L/tv_more_pictures.sql >/dev/null 2>&1 && echo "tv_more_pictures re-run"; fi
 else
   $P -1 -f $L/which_database.sql >/dev/null 2>&1 && echo "which_database re-run"
 fi

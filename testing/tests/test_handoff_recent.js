@@ -34,17 +34,17 @@ async function open(user, dept) { const w = boot(user, dept); await until(() => 
   const readyCards = [...app(w).querySelectorAll("button.qrow, button.job")].map(b => b.textContent.replace(/\s+/g, " "));
   const c99 = readyCards.find(c => /PROJ-00099/.test(c)) || "";
   ok("Sanding: a started job with nothing ready stays on Ready", !!c99, readyCards.join(" | "));
-  ok("…its card says what it's waiting on", /Started · waiting on CNC/.test(c99), c99);
+  ok("…its row says what it's waiting on", /Waiting on CNC/.test(c99), c99);
   ok("…and the header counts it", /started, waiting/.test(t), t.slice(0, 300));
   ok("Sanding: a job it has finished leaves Work orders (PROJ-00418)", !readyCards.some(c => /PROJ-00418/.test(c)), readyCards.join(" | "));
   // Recently completed
-  ok("Sanding has a Recently completed tab", !!w.document.querySelector('[data-tab="past"]') && /Recently completed/.test(w.document.querySelector('[data-tab="past"]').textContent));
+  ok("Sanding has Finished beside Ready and All (26 Dec; it was the Recently completed tab)", !!w.document.querySelector('.qseg [data-tab="past"]') && /Finished/.test(w.document.querySelector('[data-tab="past"]').textContent));
   await click(w, '[data-tab="past"]'); await wait(600); t = txt(w);
   if (MODE === "new") {
     ok("Recently completed lists PROJ-00418, finished on the tablet today", /PROJ-00418/.test(t) && /Done /.test(t), t.slice(0, 400));
     ok("…and not PROJ-00099 (half done)", !/PROJ-00099/.test(t));
     await click(w, "button.qrow, button.job"); t = txt(w);
-    ok("…opening it shows its sheets, read only", /← Recently completed/.test(t) && /9 \/ |1 \/ 1|3 \/ 3/.test(t), t.slice(0, 300));
+    ok("…opening it shows its sheets, read only", /← Finished/.test(t) && /1 of 1|3 of 3/.test(t) && !w.document.querySelector("[data-step], [data-all]"), t.slice(0, 300));
   } else ok("Old database: Recently completed says its SQL file needs running", /isn't set up in the database yet/.test(t), t.slice(0, 300));
   w.close();
 

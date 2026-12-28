@@ -41,7 +41,7 @@ function boot(user, opt = {}) {
   w.supabase = { createClient: () => client };
   let n = 0; w.Blob = Blob; w.URL.createObjectURL = () => "blob:t" + (n++); w.URL.revokeObjectURL = () => {};
   w.HTMLCanvasElement.prototype.getContext = function () { return new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }); };
-  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; w.open = () => null;
+  w.print = () => {}; w.scrollTo = () => {}; w.confirm = () => true; if (require("./pgsupa").yesInBoxes) require("./pgsupa").yesInBoxes(w); w.open = () => null;
   w.Request = Request; w.Response = Response;
   if (opt.cache) w.caches = opt.cache.api;
   w.sfNet = () => net.kind;                          // what the phone says its connection is (the page asks window.sfNet first)
@@ -151,7 +151,7 @@ async function toLoadout(w) { if ($(w, "[data-loback]")) await click(w, "[data-l
   console.log("--- A trip from the calendar");
   await click(w, tripIn($(w, `.wkday[data-day="${TODAY}"]`), "PROJ-00418"), 600);
   await until(() => /2 · At the site/.test(txt(w)) && !/Loading the sheets/.test(txt(w)), 5000);
-  ok("Tapping it opens the trip for load-out", tx($(w, "#app h1")) === "PROJ-00418" && /1 · Truck photo/.test(txt(w)) && /2 · At the site/.test(txt(w)));
+  ok("Tapping it opens the trip for load-out", /^PROJ-00418/.test(tx($(w, "#app .head h1"))) && /1 · Truck photo/.test(txt(w)) && /2 · At the site/.test(txt(w)));
   const cards = $$(w, ".tbrows .tbrow");      // 11 Nov: one row per sheet; its drawing is the button that opens its work order page
   ok("Each sheet's row has its drawing (the work order button) beside the number and label, and a button per table",
      $$(w, ".tbrow .tbpic[data-lowo] [data-snip]").length === 9 && cards.length === 9 && cards.every(h => h.querySelector(".tbid .no"))
@@ -174,7 +174,7 @@ async function toLoadout(w) { if ($(w, "[data-loback]")) await click(w, "[data-l
   ok("Tapping tomorrow's square lists tomorrow's dock to dock", !!tripIn($(w, ".mlist"), "PROJ-00501") && $(w, `.mday[data-calday="${TOMORROW}"]`).getAttribute("aria-pressed") === "true");
   await click(w, tripIn($(w, ".mlist"), "PROJ-00501"), 600);
   await until(() => /1 · At our dock/.test(txt(w)) && !/Loading the sheets/.test(txt(w)), 5000);
-  ok("…which opens from there; dock to dock's table cards have the drawings too", tx($(w, "#app h1")) === "PROJ-00501" && $$(w, ".tbrow .tbpic [data-snip]").length === 2, String($$(w, ".tbrow .tbpic [data-snip]").length));
+  ok("…which opens from there; dock to dock's table cards have the drawings too", /^PROJ-00501/.test(tx($(w, "#app .head h1"))) && $$(w, ".tbrow .tbpic [data-snip]").length === 2, String($$(w, ".tbrow .tbpic [data-snip]").length));
   await toLoadout(w);
   let store = kept(w); w.close();
   ({ w, downloads } = boot(users.shawn, { cache: cacheA, store }));
@@ -301,7 +301,7 @@ async function toLoadout(w) { if ($(w, "[data-loback]")) await click(w, "[data-l
   }
   await click(w, ".tripbar", 800);
   await until(() => /2 · At the site/.test(txt(w)), 5000);
-  ok("Tapping it from another tab opens that trip on Load-out", tx($(w, "#app h1")) === "PROJ-00418" && $(w, '[data-tab="loadout"]').getAttribute("aria-current") === "true");
+  ok("Tapping it from another tab opens that trip on Load-out", /^PROJ-00418/.test(tx($(w, "#app .head h1"))) && $(w, '[data-tab="loadout"]').getAttribute("aria-current") === "true");
   ok("…where the bar doesn't show for it", !$(w, ".tripbar"));
   const r = await makeClient(users.shawn).rpc("finish_loadout", { p_loadout: d1, p_note: null });
   if (r.error) console.log("finish_loadout:", r.error.message);
@@ -312,7 +312,7 @@ async function toLoadout(w) { if ($(w, "[data-loback]")) await click(w, "[data-l
   ok("…and on the calendar the trip says On the road", /On the road/.test(tx(tripIn($(w, `.wkday[data-day="${TODAY}"]`), "PROJ-00418"))));
   await click(w, '[data-tab="issues"]', 500);
   await click(w, ".tripbar", 800); await until(() => /2 · At the site/.test(txt(w)), 5000);
-  ok("…tapping it from Issues opens the trip", tx($(w, "#app h1")) === "PROJ-00418");
+  ok("…tapping it from Issues opens the trip", /^PROJ-00418/.test(tx($(w, "#app .head h1"))));
   const lo3 = (await admin.query("select id, job_id from loadouts where client_id = $1", [d3])).rows[0];
   await admin.query(`insert into photos (client_id, job_id, department, kind, loadout_id, stage, truck, note, storage_path, taken_by_name, shot_at)
                      values ($1, $2, 'delivery', 'loadout', $3, 'dock', 1, 'Truck 1', $4, 'Shawn K', now())`, [crypto.randomUUID(), lo3.job_id, lo3.id, `PROJ-00099/${crypto.randomUUID()}.jpg`]);

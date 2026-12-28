@@ -109,6 +109,8 @@ async function context(browser, user, sw = true) {
   return { ctx, asked };
 }
 const txt = (p, sel = "body") => p.evaluate((s) => (document.querySelector(s) || {}).innerText || "", sel).catch(() => "");
+// 26 Dec: what is saved and what waits is said at the foot of the rail (the header before)
+const syncTxt = async (p) => (await txt(p, ".rail")) || (await txt(p, "header"));
 async function loaded(p) { for (let i = 0; i < 150; i++) { if (/jobs? (ready )?·|Nothing waiting|Stop: wrong database/.test(await txt(p, "body"))) return true; await wait(100); } return false; }
 async function until(p, re, ms = 8000) { for (let i = 0; i < ms / 100; i++) { if (re.test(await txt(p))) return true; await wait(100); } return false; }
 async function controlled(p) { for (let i = 0; i < 100; i++) { if (await p.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller)).catch(() => false)) return true; await wait(100); } return false; }
@@ -137,14 +139,14 @@ const keysOf = (p) => p.evaluate(async () => ({ ls: Object.keys(localStorage).so
   const devBefore = await p.evaluate(() => localStorage.getItem("sf_device"));
   net.L = true;
   await feedback(p, "Waiting since the old page");
-  ok(`Today's live page (${oldVer}) keeps a note waiting with no signal`, /1 entry waiting to send/.test(await txt(p, "header")), await txt(p, "header"));
+  ok(`Today's live page (${oldVer}) keeps a note waiting with no signal`, /1 (entry )?waiting to send|1 waiting/.test(await syncTxt(p)), await syncTxt(p));
   site.liveDir = NEW; net.L = false;
   await p.reload(); await loaded(p); await wait(2500);
   const newVer = await p.evaluate(() => PAGE_VERSION);
   // 9 Dec: once the new tablet page is live, both sides run the same page; the version must differ only while they differ (§8)
   if (newVer === oldVer) { skip++; console.log(`SKIP  The new page at the same address finds it and sends it, once: live and the new side both run ${newVer} (shown 18 Nov, 2026-11-17.1 to 2026-11-19.1)`); }
   else ok(`The new page at the same address (${newVer}) finds it and sends it, once`, await notes(L, "Waiting since the old page") === 1
-     && /All saved/.test(await txt(p, "header")), `${newVer}; sent ${await notes(L, "Waiting since the old page")}; ${await txt(p, "header")}`);
+     && /All saved/.test(await syncTxt(p)), `${newVer}; sent ${await notes(L, "Waiting since the old page")}; ${await syncTxt(p)}`);
   ok("…the same device id as before, so devices() shows one tablet, on the new page",
      (await p.evaluate(() => localStorage.getItem("sf_device"))) === devBefore
      && (await L.admin.query("select version from device_versions where device_id = $1 and page = 'index'", [JSON.parse(devBefore)])).rows.map(r => r.version).join() === newVer);
@@ -153,14 +155,14 @@ const keysOf = (p) => p.evaluate(async () => ({ ls: Object.keys(localStorage).so
 
   // ---- 2. live, then test, then live, then test ----
   net.L = true; await feedback(p, "Live, waiting");
-  ok("Live: a second note waits", /1 entry waiting to send/.test(await txt(p, "header")));
+  ok("Live: a second note waits", /1 (entry )?waiting to send|1 waiting/.test(await syncTxt(p)));
   const t = await ctx.newPage();
   await t.goto(TEST); await loaded(t); await controlled(t); await wait(1500);
   ok("Test opens in the same browser with its bar across the top: TEST, not the real floor (19 Nov: and a link to What's new)",
      /^TEST, not the real floor( · What.s new)?$/.test(await txt(t, "#sfTestBar")) && /^TEST · /.test(await t.title()) && asked.T.includes("which_database"), await txt(t, "#sfTestBar"));
-  ok("Test doesn't see live's waiting note", !/waiting to send/.test(await txt(t, "header")) && /All saved/.test(await txt(t, "header")), await txt(t, "header"));
+  ok("Test doesn't see live's waiting note", !/waiting/.test(await syncTxt(t)) && /All saved/.test(await syncTxt(t)), await syncTxt(t));
   net.T = true; await feedback(t, "Test, waiting");
-  ok("Test: its own note waits", /1 entry waiting to send/.test(await txt(t, "header")));
+  ok("Test: its own note waits", /1 (entry )?waiting to send|1 waiting/.test(await syncTxt(t)));
   const k1 = await keysOf(t);
   const testLs = k1.ls.filter(k => /-test$/.test(k)), liveLs = k1.ls.filter(k => !/-test$/.test(k));
   ok("On the device, test's names all end -test and live's are as they were (" + testLs.length + " and " + liveLs.length + " keys)",
@@ -169,11 +171,11 @@ const keysOf = (p) => p.evaluate(async () => ({ ls: Object.keys(localStorage).so
      JSON.stringify(k1));
   net.L = false; await p.reload(); await loaded(p); await wait(2500);
   ok("Live again: its note goes to the live database only, and it doesn't see test's",
-     await notes(L, "Live, waiting") === 1 && await notes(T, "Live, waiting") === 0 && await notes(L, "Test, waiting") === 0 && /All saved/.test(await txt(p, "header")),
-     `${await notes(L, "Live, waiting")}/${await notes(T, "Live, waiting")}/${await notes(L, "Test, waiting")}; ${await txt(p, "header")}`);
+     await notes(L, "Live, waiting") === 1 && await notes(T, "Live, waiting") === 0 && await notes(L, "Test, waiting") === 0 && /All saved/.test(await syncTxt(p)),
+     `${await notes(L, "Live, waiting")}/${await notes(T, "Live, waiting")}/${await notes(L, "Test, waiting")}; ${await syncTxt(p)}`);
   net.T = false; await t.reload(); await loaded(t); await wait(2500);
   ok("Test again: its note goes to the test database only, once",
-     await notes(T, "Test, waiting") === 1 && await notes(L, "Test, waiting") === 0 && await notes(T, "Waiting since the old page") === 0 && /All saved/.test(await txt(t, "header")));
+     await notes(T, "Test, waiting") === 1 && await notes(L, "Test, waiting") === 0 && await notes(T, "Waiting since the old page") === 0 && /All saved/.test(await syncTxt(t)));
 
   // ---- 3. no connection: live, then test, then live, each from its own saved copy ----
   await ctx.setOffline(true);
