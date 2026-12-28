@@ -72,7 +72,7 @@
    the data comes in from now on). A Purchases file is for loading past buys: it asks nothing, its new item names become
    items as it's added, and the page says so afterwards. Managers only.
    What's entered is the truth: PO lines, and buys with no PO from the Purchases file. */
-var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-28.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 const SCRAP_ALLOWANCE = 1.7;                 // the workbook's allowance: 1.7 bd ft bought for each bd ft in a top
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -1181,6 +1181,8 @@ if (typeof document !== "undefined") (function () {
       S.data = r.data; S.missing = false;
       // purchases logged on Buy (purchasing_log.sql). Without it there's no Log a purchase, and Mark ordered stays as it was.
       S.logsReady = !!(g && !g.error); S.data.logs = S.logsReady ? g.data || [] : [];
+      // 28 Dec: inside the office, hand it the list just read, so the number on Purchasing in its menu is right straight away
+      if (SF_EMBEDDED && q && !q.error) try { window.parent.dispatchEvent(new window.parent.CustomEvent("sf-supplies", { detail: q.data || [] })); } catch (e) {}
       S.reqs = q && !q.error ? q.data || [] : []; S.depts = d && !d.error ? d.data || [] : [];
       // months left out of the scrap results (lumber_scrap_skips.sql; without it nothing is left out and there's no Leave out link)
       S.skipsReady = !!(k && !k.error); S.skips = S.skipsReady ? k.data || [] : [];

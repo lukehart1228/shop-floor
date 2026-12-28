@@ -145,7 +145,10 @@ function words(iso, today) {
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/tv-${NEWPAGE ? "new" : "old"}page-${OLDDB ? "old" : "new"}db.png` }); }
 
   // ---- all work on the floor: one bar in place of the donut ----
-  if (NEWPAGE) {
+  // 28 Dec: once tv_week.sql is in, Finished this week is there instead (test_tv_week.js, which draws this bar too, as a TV on the older database does)
+  const weekIn = !!((await anon.rpc("tv_snapshot", { p_key: key })).data || {}).week;
+  if (NEWPAGE && weekIn) ok("Finished this week in place of the bar, the donut is gone", !s.bar && /Finished this week/.test(s.text) && !/All work on the floor/.test(s.text));
+  else if (NEWPAGE) {
     const sv = (await anon.rpc("tv_snapshot", { p_key: key })).data, dn = sv.donut, waiting = dn.total - dn.finished - dn.ready;
     const b = s.bar, pct = Math.floor(dn.finished / dn.total * 100);
     ok("All work on the floor is one bar, the donut is gone", !!b && !b.donut);
@@ -184,7 +187,7 @@ function words(iso, today) {
     for (const vp of [{ width: 1920, height: 1080 }, { width: 3840, height: 2160 }, { width: 1366, height: 768 }]) {
       const o = await open(vp); const t = await state(o.page);
       ok(`${vp.width}×${vp.height} with two bands: all 10 rows fit and the picture still shows`,
-         t.fits && t.rows.length === 10 && t.rows.every(r => r.h >= r.fs * 1.05) && t.bg && t.bg.startsWith('url("data') && t.bar && t.bar.done,
+         t.fits && t.rows.length === 10 && t.rows.every(r => r.h >= r.fs * 1.05) && t.bg && t.bg.startsWith('url("data') && (weekIn ? /Finished this week/.test(t.text) : t.bar && t.bar.done),
          t.rows.map(r => Math.round(r.h)).join(",") + " " + t.bg);
       if (SHOTS && vp.width === 1920) await o.page.screenshot({ path: `${SHOTS}/tv-newpage-newdb-bands.png` });
       await o.page.close();

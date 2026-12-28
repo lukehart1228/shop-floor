@@ -224,12 +224,13 @@ function ago(ts, now = new Date()) {
   return `${d} day${d === 1 ? "" : "s"} ago`;
 }
 
-/** Handoff tasks, soonest delivery first; jobs with no date go last. */
-function buildTasks(rows, today = new Date()) {
-  return [...(rows || [])]
+/** Handoffs and metal cut sheets as one list (28 Dec, Luke): fewest days left first, whichever kind; no date last. A job that needs
+ *  both has its handoff first. */
+function byDaysLeft(handoffs, metal, today = new Date()) {
+  return [...(handoffs || []).map(r => ({ ...r, need: "handoff" })), ...(metal || []).map(r => ({ ...r, need: "metal" }))]
     .map(r => ({ ...r, days: daysLeft(r.delivery_date, today) }))
-    .sort((a, b) => (a.delivery_date || "9999").localeCompare(b.delivery_date || "9999")
-                 || String(a.project_id).localeCompare(String(b.project_id)));
+    .sort((a, b) => String(a.delivery_date || "9999").localeCompare(String(b.delivery_date || "9999"))
+                 || String(a.project_id).localeCompare(String(b.project_id)) || a.need.localeCompare(b.need));
 }
 
 /** The latest change per department, from the switch history. */
@@ -1007,7 +1008,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-26.5";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-28.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -1209,12 +1210,18 @@ if (typeof document !== "undefined") (function () {
     S.lumberFlags = S.lumberOn ? ((await quiet(db.from("v_lumber_flags").select("*"))) || []).filter(f => f.kind !== "reorder") : [];
     S.metal = (metal || []).slice().sort((a, b) => String(a.delivery_date || "9999").localeCompare(String(b.delivery_date || "9999")));
     if (flags) S.flags = flags.concat((S.flags || []).filter(f => !f.is_open));
-    if (sup) S.supplies = sup.concat((S.supplies || []).filter(r => !r.is_open));
+    if (sup) setOpenSupplies(sup);
     if (arr) S.arrow = arr.concat((S.arrow || []).filter(a => !a.at_vendor));
     if (set) { const a = set.find(s => s.key === "arrow_alert_days"); if (a) S.arrowDays = Number(a.value);
                const t = set.find(s => s.key === "tv_link_made"); S.tvMade = t ? t : null; }
     await Promise.all([loadPhotoStatus(), loadSync(), loadSaveStatus(), loadMst()]);
   }
+  // 28 Dec: just the supply requests, for Purchasing's number in the menu. Purchasing hands over its own list each time it reads it, so
+  // the number drops as soon as something is ordered there; the page left open looks again every five minutes, with the sync
+  const setOpenSupplies = (rows) => { S.supplies = rows.concat((S.supplies || []).filter(r => !r.is_open)); };
+  async function loadOpenSupplies() { const r = await quiet(db.from("v_supply_requests").select("*").eq("is_open", true)); if (r) setOpenSupplies(r); }
+  window.addEventListener("sf-supplies", (e) => { if (!S.me || !isManager(S.me) || !Array.isArray(e.detail)) return;
+    const before = counts().ordering; setOpenSupplies(e.detail); if (!S.locked && counts().ordering !== before) render(); });
   // 21 Dec: the floor's statuses waiting to go to Monday; quiet without monday_status.sql, nothing while it's switched off
   async function loadMst() {
     const m = await quiet(db.rpc("monday_status_list", {}));
@@ -1354,7 +1361,7 @@ if (typeof document !== "undefined") (function () {
       arrow: (S.arrow || []).filter(a => a.at_vendor && !a.waiting && a.days_out > S.arrowDays).length,
       photos: (S.photoStatus && S.photoStatus.due ? 1 : 0) + (savePaused() ? 1 : 0),
     };
-    // everything that needs the office is on one tab, so only that tab carries a number
+    // everything that needs the office is on Operations, so its number counts it all; Purchasing shows its own share of it too (28 Dec)
     c.sync = syncProblem() ? 1 : 0;
     const mg = mstGroups(S.mst); c.mst = mg.forward.length + mg.look.length + mg.failed.length ? 1 : 0;   // one, however long the list: it's one sitting
     c.tasks = c.handoffs + c.problems + c.metal + c.flags + c.routine + c.ordering + c.arrow + c.photos + c.sync + c.inventory + c.mst;
@@ -1372,7 +1379,8 @@ if (typeof document !== "undefined") (function () {
     const c = counts(), mgr = isManager(S.me), pin = (store.get("pin", null) || {}).hash;
     const here = (k) => { const [kind, key] = k.split(":"); return kind === "section" ? S.section === key && !S.jobView : !S.section && (S.jobView ? key === "jobs" : S.tab === key); };
     const mine = ([k]) => { const [kind, key] = k.split(":"); return kind === "section" ? mySections().some(x => x.key === key) : mgr; };
-    const badge = (k) => k === "tab:tasks" && c.tasks ? `<span class="badge">${c.tasks}</span>` : "";
+    const waits = { "tab:tasks": c.tasks, "section:purchasing": c.ordering };       // 28 Dec (Luke): Purchasing's number is the supply requests nobody has ordered yet
+    const badge = (k) => waits[k] ? `<span class="badge">${waits[k]}</span>` : "";
     const item = (x, cls) => `<button class="${cls}" data-${x[0].replace(":", '="')}" aria-current="${here(x[0])}">${ic(x[2])}<span>${esc(x[1])}</span>${badge(x[0])}</button>`;
     const at = SIDE.find(x => x && here(x[0]));
     return `<header class="top strip"><span class="place">${esc(at ? at[1] : "Office")}</span>${mgr ? "" : `<button data-menu="1" aria-label="Menu" aria-expanded="${!!S.menu}">${ic("menu") || "☰"}</button>`}</header>
@@ -2109,49 +2117,50 @@ if (typeof document !== "undefined") (function () {
   }
 
   // ---------- Needs you: everything waiting on the office, most urgent first, one line each ----------
-  // Work stopped, then the other issues, Arrow items out too long, overdue routine tasks, supplies to order, handoffs, metal cut
-  // sheets, inventory, lumber, old flags, saving; then the statuses for Monday, approved together, under them. Everything here is once
+  // 28 Dec (Luke): handoffs and metal cut sheets lead, one list by days left; then Arrow items out too long and supplies to order; then
+  // saving paused, overdue routine tasks, inventory, lumber, old flags, saving. Only an issue the floor is waiting on goes above them; then
+  // the statuses for Monday, approved together, under them. Everything here is once
   // on the page: the flags and Arrow items at the right are the rest.
   function needsScreen() {
     const { open, answered } = officeIssues(S.problems, S.defects);
-    const groups = needToOrder(S.supplies), stale = staleFlags(S.flags), overdue = overdueRoutine(S.routine), handoffs = buildTasks(S.tasks);
+    const groups = needToOrder(S.supplies), stale = staleFlags(S.flags), overdue = overdueRoutine(S.routine);
     const late = (S.arrow || []).filter(a => a.at_vendor && !a.waiting && a.days_out > S.arrowDays).sort((a, b) => b.days_out - a.days_out);
     const back = (S.arrow || []).filter(a => !a.at_vendor).sort((a, b) => String(b.returned_on).localeCompare(String(a.returned_on)));
     const cleared = (S.flags || []).filter(f => !f.is_open).sort((a, b) => String(b.cleared_at).localeCompare(String(a.cleared_at)));
     const ho = S.columns.find(c => c.key === "handed_off"), connected = ho && ho.column_id && (ho.col_type === "checkbox" || ho.yes_label);
     const nLines = groups.reduce((a, g) => a + g.lines.length, 0), sv = S.save && S.save.status;
     const parts = [], SHOW = 5;
-    /** One kind of need: its lines, folded after the first five. */
-    const sec = (key, title, rows) => { if (!rows.length) return;
-      const more = rows.length > SHOW + 1 ? rows.slice(SHOW) : [], head = more.length ? rows.slice(0, SHOW) : rows;
+    /** One part of the list: its lines, folded after the first five (or as many as it's given). */
+    const sec = (key, title, rows, show = SHOW) => { if (!rows.length) return;
+      const more = rows.length > show + 1 ? rows.slice(show) : [], head = more.length ? rows.slice(0, show) : rows;
       parts.push(`<section class="need" id="need-${key}" data-need="${key}" aria-label="${esc(title)}">${head.join("")}${more.length
         ? `<details class="nfold" ${keepOpen("more-" + key)}><summary>${more.length} more: ${esc(title.charAt(0).toLowerCase() + title.slice(1))}</summary>${more.join("")}</details>` : ""}</section>`); };
+
+    sec("problems", "Issues from the floor", open.map(issueRow));
+
+    // 28 Dec (Luke): one list by days left, whichever kind each is. Ten show before it folds, as the two lists of five did
+    if (!connected) sec("handoffs", "Handoffs", [nrow({ kind: "Handoffs", main: "The Handed Off column hasn't been found on the Monday board yet",
+      small: "So the list of jobs to hand off can't be worked out. In the Supabase SQL Editor, run <b>select * from setup_monday_columns();</b> and then <b>select run_monday_sync();</b>" })]);
+    sec("work", "Handoffs and metal cut sheets", byDaysLeft(connected ? S.tasks : [], S.metal).map(t => t.need === "metal"
+      ? nrow({ kind: "Metal", job: t, main: "Needs metal cut sheets", small: `due ${esc(fmtDate(t.delivery_date))} · Monday says “${esc(t.metal_status)}”`, when: daysWhen(t.days) })
+      : nrow({ kind: "Handoff", job: t, main: "Prepare for handoff",
+          small: `${esc(t.phase)} · due ${esc(fmtDate(t.delivery_date))}${t.handed_off_text ? ` · Monday says “${esc(t.handed_off_text)}”` : ""}`, when: daysWhen(t.days) })), 10);
+
+    sec("arrow", `At Arrow over ${S.arrowDays} days`, late.map(a => nrow({ kind: "Arrow", job: a, main: `${a.days_out} days at Arrow: ${esc(shWords(a))}`,
+      small: `${a.service === "paint" ? "Paint" : "Powdercoat"} · sent ${esc(fmtDay(a.sent_on))} by ${esc(a.sent_by_name)}`, act: `<button class="btn sm" data-arret="${esc(a.id)}">Mark returned</button>` })));
+
+    // 10 Nov (Luke): buying left Operations for Purchasing › Buy. One line stays here while requests wait, counted as before.
+    if (groups.length) sec("ordering", "Supplies to order", [nrow({ kind: "Supplies", main: `${nLines} supply request${nLines === 1 ? " is" : "s are"} waiting`,
+      small: `From ${groups.map(g => esc(g.name)).join(", ")}`, act: `<button class="go sm" data-section="purchasing">Open Purchasing</button>` })]);
 
     // 4 Nov: the save runs every 30 minutes from any tab, but after Chrome restarts it waits for one click; the click lives here too
     if (savePaused()) sec("savepaused", "Saving to OneDrive is paused", [nrow({ kind: "OneDrive", main: "Saving to OneDrive is paused",
       small: `Chrome asks for permission again after a restart. Nothing is lost.${sv && sv.good_at ? ` The last save that reached both places was ${sv.days_since_good ? `${sv.days_since_good} day${sv.days_since_good === 1 ? "" : "s"} ago` : "today"}.` : ""}`,
       act: `<button class="go sm" data-saveresume="1">Resume saving</button>` })]);
 
-    sec("problems", "Issues from the floor", open.map(issueRow));
-
-    sec("arrow", `At Arrow over ${S.arrowDays} days`, late.map(a => nrow({ kind: "Arrow", job: a, main: `${a.days_out} days at Arrow: ${esc(shWords(a))}`,
-      small: `${a.service === "paint" ? "Paint" : "Powdercoat"} · sent ${esc(fmtDay(a.sent_on))} by ${esc(a.sent_by_name)}`, act: `<button class="btn sm" data-arret="${esc(a.id)}">Mark returned</button>` })));
-
     sec("routine", "Routine tasks overdue", overdue.map(t => nrow({ kind: "Overdue task", main: `${testTag(t)}${esc(t.name)}`,
       small: `${esc(DEPT_NAME[t.department] || t.department)} · ${esc(t.assigned_to_name || "anyone there")} · ${t.last_done_on ? `last done ${esc(fmtDay(t.last_done_on))}${t.last_done_by ? " by " + esc(t.last_done_by) : ""}` : "never done yet"}`,
       when: `<b>${-t.days_until}</b> day${t.days_until === -1 ? "" : "s"} over` })));
-
-    // 10 Nov (Luke): buying left Operations for Purchasing › Buy. One line stays here while requests wait, counted as before.
-    if (groups.length) sec("ordering", "Supplies to order", [nrow({ kind: "Supplies", main: `${nLines} supply request${nLines === 1 ? " is" : "s are"} waiting`,
-      small: `From ${groups.map(g => esc(g.name)).join(", ")}`, act: `<button class="go sm" data-section="purchasing">Open Purchasing</button>` })]);
-
-    if (!connected) sec("handoffs", "Handoffs", [nrow({ kind: "Handoffs", main: "The Handed Off column hasn't been found on the Monday board yet",
-      small: "So the list of jobs to hand off can't be worked out. In the Supabase SQL Editor, run <b>select * from setup_monday_columns();</b> and then <b>select run_monday_sync();</b>" })]);
-    else sec("handoffs", "Handoffs", handoffs.map(t => nrow({ kind: "Handoff", job: t, main: "Prepare for handoff",
-      small: `${esc(t.phase)} · due ${esc(fmtDate(t.delivery_date))}${t.handed_off_text ? ` · Monday says “${esc(t.handed_off_text)}”` : ""}`, when: daysWhen(t.days) })));
-
-    sec("metal", "Needs metal cut sheets", (S.metal || []).map(t => nrow({ kind: "Metal", job: t, main: "Needs metal cut sheets",
-      small: `due ${esc(fmtDate(t.delivery_date))} · Monday says “${esc(t.metal_status)}”`, when: daysWhen(daysLeft(t.delivery_date)) })));
 
     sec("inventory", "Inventory", (S.inv || []).map(n => nrow({ kind: "Inventory", main: esc(n.text), act: `<button class="btn sm" data-section="inventory">Open Inventory</button>` })));
 
@@ -3589,12 +3598,12 @@ if (typeof document !== "undefined") (function () {
     const p = store.get("pin", null);
     if (S.me && p && p.hash && !S.locked && Date.now() - lastTouch > LOCK_AFTER_MINUTES * 60000) { S.locked = true; S.pinEntry = ""; render(); }
   }, 20000);
-  // a page left open all day still notices a broken sync; it only redraws when that changes
+  // a page left open all day still notices a broken sync, and a new supply request (28 Dec); it only redraws when either changes
   setInterval(async () => {
     if (!S.me || S.locked || document.hidden || !isManager(S.me)) return;
-    const before = !!syncProblem();
-    await loadSync();
-    if (!!syncProblem() !== before) render();
+    const now = () => `${!!syncProblem()} ${counts().ordering}`, before = now();
+    await Promise.all([loadSync(), loadOpenSupplies()]);
+    if (S.me && !S.locked && now() !== before) render();
   }, 5 * 60000);
 
   // statuses on their way to Monday: look again each minute until they've gone, so the line doesn't outlive them
@@ -3671,7 +3680,7 @@ if (typeof document !== "undefined") (function () {
 })();
 
 /* lets the core be tested outside a browser */
-if (typeof module !== "undefined") module.exports = { mstGroups, mstRecentWords, finishByLabel, isManager, daysLeft, fmtDate, daysText, ago, buildTasks, lastChanges, groupRules, ruleDepartments, catchUpTotals, pinHash, validPin, friendlyError,
+if (typeof module !== "undefined") module.exports = { mstGroups, mstRecentWords, finishByLabel, isManager, daysLeft, fmtDate, daysText, ago, byDaysLeft, lastChanges, groupRules, ruleDepartments, catchUpTotals, pinHash, validPin, friendlyError,
   localISO, daysSince, problemState, officeProblems, defectOfficeState, officeIssues, staleFlags, openFlags, overdueRoutine, needToOrder, orderedNotReceived, defectSummary, tvLink, taskWhen,
   crc32, makeZip, photoCsv, csvCell, fmtBytes, normProject, BATCH_STATE,
   fileCsv, filingItem, atDate, buildSignedTicket, pdfText, wrapText, signedFileName, fmtWhen, shopDate,

@@ -68,6 +68,7 @@ const WOOD = "color_mkxk9za2", IDS = { "PROJ-00418": 13060952631, "PROJ-00099": 
   if (OLDDB || OLDPAGES) {
     const has = (await q("select to_regprocedure('monday_status_list()') is not null as y"))[0].y;
     if (OLDDB && has) console.log("SKIP  the new page on a database without monday_status.sql: it's live now (shown 21 Dec 2026)");
+    else if (!OLDDB && /monday_status_list/.test(fs.readFileSync(`${OUT}/office.html`, "utf8"))) console.log("SKIP  the page before Statuses for Monday on the new database: the page with them is the live one since 28 Dec (last shown 27 Dec 2026)");
     else {
       if (has) await q("select monday_status_switch('approve')");
       const { p, errs } = await open();

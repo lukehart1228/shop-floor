@@ -162,7 +162,8 @@ insert into sql_file_catalog (file, run_order, fingerprint, check_fn, replaces) 
   ('quoted_hours.sql',      74, 'quoted_hours_save',       'check_quoted_hours',       '{}'),
   ('monday_status.sql',     75, 'monday_status_run',       'check_monday_status',      '{}'),
   ('holidays.sql',          76, 'tv_celebrations',         'check_holidays',           '{}'),
-  ('tv_more_pictures.sql',  77, 'add_tv_copy',             'check_tv_more_pictures',   '{tv_photos.sql}')
+  ('tv_more_pictures.sql',  77, 'add_tv_copy',             'check_tv_more_pictures',   '{tv_photos.sql}'),
+  ('tv_week.sql',           78, 'tv_week',                 'check_tv_week',            '{}')
 on conflict (file) do update set run_order = excluded.run_order, fingerprint = excluded.fingerprint, check_fn = excluded.check_fn, replaces = excluded.replaces;
 
 -- does the database already have this file's fingerprint?

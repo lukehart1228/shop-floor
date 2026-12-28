@@ -42,7 +42,7 @@
   .main{flex:1 1 auto; min-height:0; display:flex}
   .panel{background:#222941; border-radius:1.6rem}
 
-  /* the left column (20 Oct): the picture of finished work on top, and under it all work on the floor as one bar */
+  /* the left column (20 Oct): the picture of finished work on top; under it, the pieces finished this week (28 Dec; before tv_week.sql, one bar for all work on the floor) */
   .leftcol{flex:0 0 88rem; display:flex; flex-direction:column; min-height:0; min-width:0}
   .floor{flex:0 0 auto; padding:1.5rem 2.6rem 1.7rem; margin-top:1.8rem}
   .main.rows .leftcol{flex:0 0 56rem}
@@ -55,6 +55,12 @@
   .floor .bar i{position:absolute; top:0; bottom:0}
   .floor .fs{font-size:3rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .floor .fs span{color:#A3A9BC}
+  /* finished this week (28 Dec): a tile a working day, Turquoise once something is finished */
+  .floor .wk{display:flex; margin:1.3rem -.6rem 1.1rem}
+  .floor .wk div{flex:1 1 0; min-width:0; margin:0 .6rem; padding:0 1.6rem; height:5.6rem; line-height:5.6rem; border-radius:1rem; background:#39415C; color:#A3A9BC; font-size:3.2rem; font-weight:600; white-space:nowrap; overflow:hidden; display:flex}
+  .floor .wk b{margin-left:auto; font-size:4.4rem; font-weight:700}
+  .floor .wk .on{background:#00B4B2; color:#181D2E}
+  .floor .wk.many div{margin:0 .4rem; padding:0 .7rem; font-size:2rem} .floor .wk.many b{font-size:2.7rem} .floor .wk.many .now{flex-grow:1.25}
 
   /* in its new home: one site photo from a finished white glove delivery, 20 seconds each */
   .home{flex:1 1 auto; min-height:0; position:relative; overflow:hidden; display:flex; flex-direction:column}
@@ -125,6 +131,7 @@
   .b2 .home .cap .l2{display:none}
   .b1 .floor .pct, .b2 .floor .pct{font-size:5rem}
   .b1 .floor .bar, .b2 .floor .bar{height:3.6rem; margin:1rem 0 .8rem}
+  .b1 .floor .wk, .b2 .floor .wk{margin:1rem -.6rem .8rem} .b1 .floor .wk div, .b2 .floor .wk div{height:4.8rem; line-height:4.8rem}
   .b1 .band, .b2 .band{font-size:3.8rem; padding:1.1rem 2.4rem}
   .b2 .band span{-webkit-line-clamp:1; display:block; white-space:nowrap; text-overflow:ellipsis}
   .b2 .out{display:none}
@@ -270,14 +277,14 @@ function sfMarkPdf(PDFLib, doc) {
    link it shows nothing. This page makes one request to the database and needs no library, so it runs on
    older smart-TV browsers. Its second lock (the database says live or test) comes in that one request. */
 
-var TV_VERSION = "2026-12-26.5";
+var TV_VERSION = "2026-12-28.1";
 
 /* ===== ANIMATIONS (23 Dec 2026): every setting for the TV is here (the tablets have theirs at the top of index.html) =====
    Looks only: the numbers are on the screen first, and an older TV that can't do it shows them as before. */
 var TV_MOTION = {
   on: true,        // false: none
-  number: 700,     // the percent done, rolling up (thousandths of a second; 0: off)
-  bar: 1000,       // the floor's bar growing
+  number: 700,     // the pieces finished this week, rolling up (thousandths of a second; 0: off)
+  bar: 1000,       // the floor's bar growing (only before tv_week.sql)
   list: 1000,      // Coming up: a job leaving, the rest moving up
   truck: 6500,     // our truck crossing with the job's name, when a delivery is marked done
   finished: 5000,  // the table coming together, when a job's last piece is through the shop
@@ -456,7 +463,9 @@ function tvModel(s) {
   });
 
   var d = s.donut || { finished: 0, ready: 0, total: 0 };
+  var week = s.week && Object.prototype.toString.call(s.week.days) === "[object Array]" ? weekModel(s.week, today) : null;
   return {
+    week: week,              // tv_week.sql (28 Dec): the pieces finished this week. The older database sends none: the bar shows as before
     today: today,
     bands: bands,
     donut: { finished: d.finished, ready: d.ready, waiting: Math.max(d.total - d.finished - d.ready, 0), total: d.total,
@@ -478,6 +487,12 @@ function tvModel(s) {
     coming: (s.coming || []).map(function (c) { var q = s.qc && s.qc[c.project_id];        // qc_floor.sql (13 Dec): QC n of m, only while QC is on
       return { p: short(c.project_id), name: c.job_name, when: comingWords(c.delivery_date, today), qc: q && q.of ? "QC " + q.passed + " of " + q.of : "", qcDone: !!(q && q.of && q.passed >= q.of) }; }),
   };
+}
+
+/** Finished this week, for the screen: each day's name (Today for today) and whether it's still ahead. */
+function weekModel(w, today) {
+  return { total: +w.total || 0, last: +w.last || 0, days: w.days.map(function (x) {
+    return { name: x.day === today ? "Today" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(x.day + "T12:00:00Z").getUTCDay()], n: +x.n || 0, ahead: x.day > today }; }) };
 }
 
 /* ---- end core ---- */
@@ -591,7 +606,7 @@ if (typeof document !== "undefined") (function () {
         '<span class="clock cond">' + esc(c.t) + '</span><span class="date">' + esc(c.d) + '</span></div>' +
       bands.map(function (b) { return '<div class="band ' + b.cls + '"><b>' + esc(b.label) + '</b><span>' + esc(b.text) + '</span></div>'; }).join("") +
       '<div class="main' + (m.hasComing ? '' : ' rows') + '">' +      // an older database (no Coming up yet): the department rows, at their old width
-        '<div class="leftcol">' + homeHtml(m) + floorHtml(d, tot) +
+        '<div class="leftcol">' + homeHtml(m) + (m.week ? weekHtml(m.week) : floorHtml(d, tot)) +
         '</div>' +
         (m.hasComing ? comingHtml(m) :
         '<div class="panel depts">' +
@@ -643,12 +658,12 @@ if (typeof document !== "undefined") (function () {
   function moveOn(m) {
     var d = m.donut, tot = Math.max(d.total, 1), was = shown;
     var keys = m.coming.map(function (c) { return c.p + "|" + c.name; });
-    shown = { pct: d.pct, done: d.finished / tot, ready: d.ready / tot, keys: keys, html: [].slice.call(app.querySelectorAll(".coming .crow")).map(function (x) { return x.outerHTML; }) };
-    if (was) {
+    shown = { pct: m.week ? m.week.total : d.pct, week: !!m.week, done: d.finished / tot, ready: d.ready / tot, keys: keys, html: [].slice.call(app.querySelectorAll(".coming .crow")).map(function (x) { return x.outerHTML; }) };
+    if (was && was.week === shown.week) {
       if (was.pct !== shown.pct) (function (up) {
         begin("number", TV_MOTION.number, function (ms) { var b = app.querySelector(".floor .pct b"); return b ? [run(b, [{ transform: "translateY(" + 45 * up + "%)", opacity: 0 }, { transform: "none", opacity: 1 }], ms)] : []; });
       })(shown.pct > was.pct ? 1 : -1);
-      if (was.done !== shown.done || was.ready !== shown.ready) (function (o, n) {
+      if (!m.week && (was.done !== shown.done || was.ready !== shown.ready)) (function (o, n) {
         begin("bar", TV_MOTION.bar, function (ms) {
           var bar = app.querySelector(".floor .bar"), a = bar && bar.querySelector(".done"), b = bar && bar.querySelector(".ready"), w = bar ? bar.clientWidth : 0, out = [];
           if (a && n.done > 0) { a.style.transformOrigin = "0 50%"; out.push(run(a, [{ transform: "scaleX(" + o.done / n.done + ")" }, { transform: "none" }], ms)); }
@@ -682,7 +697,16 @@ if (typeof document !== "undefined") (function () {
     playing.forEach(function (x) { try { x.make(x.ms).forEach(function (a) { a.currentTime = now - x.at; }); } catch (e) {} });
   }
 
-  /** All work on the floor as one bar (20 Oct, in place of the donut): how much is done, and what can be worked on now.
+  /** Finished this week (28 Dec, Luke, in place of All work on the floor): the pieces, and a tile for each working day. It starts
+      again each Monday, and the first morning says how last week went. Turquoise = something finished; nothing marks a slow day. */
+  function weekHtml(w) {
+    return '<div class="panel floor week"><div class="ft"><h2>Finished this week</h2><span class="pct cond"><b>' + fmt(w.total) + '</b><small>' + (w.total === 1 ? 'piece' : 'pieces') + '</small></span></div>' +
+      '<div class="wk' + (w.days.length > 5 ? ' many' : '') + '">' + w.days.map(function (x) {
+        return '<div class="' + (x.n ? 'on' : '') + (x.name === "Today" ? ' now' : '') + '"><span>' + esc(x.name) + '</span><b class="cond">' + (x.ahead ? '' : fmt(x.n)) + '</b></div>'; }).join("") + '</div>' +
+      '<div class="fs">' + (w.total || !w.last ? 'Built, checked and ready to go out' : 'A new week. Last week we finished ' + fmt(w.last) + (w.last === 1 ? ' piece' : ' pieces')) + '</div></div>';
+  }
+
+  /** Before tv_week.sql: all work on the floor as one bar (20 Oct, in place of the donut): how much is done, and what can be worked on now.
       Turquoise = done, Purposeful Orange = ready to work on (the TV's one exception), the track = waiting on an earlier step. */
   function floorHtml(d, tot) {
     function pc(v) { return (Math.round(v / tot * 10000) / 100) + "%"; }

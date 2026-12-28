@@ -147,6 +147,7 @@ fi
 # 5. pages in Chromium, two sections
 if in_group browser1; then
 run test_office_sections   seed  OUT=$P $PW -- node test_office_sections.js
+run test_ops_order         seed  OUT=$P $PW -- node test_ops_order.js   # 28 Dec: Operations leads with handoffs and metal by days left, then Arrow, then supplies; Purchasing's number in the menu
 run test_office_link       seed  PAGE=$PAGE $PW -- node test_office_link.js
 run test_auto_update       seed  PAGE=$PAGE ROOT=$P $PW -- node test_auto_update.js
 run test_sw_assets         none  SW=$P/sw.js $PW -- node test_sw_assets.js
@@ -196,6 +197,7 @@ run test_monday_status_page seed OUT=$P $PW -- bash -c "node test_monday_status_
 run test_office_holidays  seed  OUT=$P SQL=$NEWSQL $PW -- node test_office_holidays.js   # 25 Dec: Setup › Holidays in the office: a switch each and one for all, See it; without holidays.sql and without the shared art
 run test_tv_more_pictures seed  OUT=$P SQL=$NEWSQL $PW -- node test_tv_more_pictures.js   # 25 Dec: pickups and dock to docks on the floor TV: the phone's small copy, never at the photo's cost, and the TV's words
 run test_tv_motion        none  OUT=$P $PW -- node test_tv_motion.js   # 23 Dec: the floor TV's animations
+run test_tv_week          seed  OUT=$P $PW -- node test_tv_week.js   # 28 Dec: Finished this week on the floor TV (tv_week.sql), and the bar before it
 run test_tv_holidays      none  OUT=$P $PW -- node test_tv_holidays.js   # 25 Dec: the floor TV on a holiday, the truck and the finished table
 run test_holidays_page    seed  OUT=$P SQL=$NEWSQL $PW -- node test_holidays_page.js   # 25 Dec: the holidays on the tablets
 run test_animations       seed  OUT=$P $PW -- node test_animations.js   # 23 Dec: the animations and celebrations on the tablets
