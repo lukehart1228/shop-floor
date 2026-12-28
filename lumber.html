@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="floor">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,216 +7,62 @@
 <title>Lumber · Production</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<!-- The lumber page (lumber pulls, build 1, 12 Dec 2026). The lumber tablet's page: every table is started here.
-     Its screens are the design prototype's (lumber-pulls-build-kit.zip, src/sam.js and extra.css), on the real data. -->
+<link rel="stylesheet" href="sf-look.css" onerror="var l=this;setTimeout(function(){l.replaceWith(l.cloneNode())},3000)">
 <style>
-:root{color-scheme:light;--midnight:#181D2E;--midnight2:#2C3348;--orange:#ED5E0F;--orange-ink:#B5420A;--bright:#F0A721;--teal:#00B4B2;--teal-ink:#00807E;--teal-bg:#DDF2F1;--sawdust:#FFF4D5;--gray:#C2BAA0;--paper:#EFEDE6;--line:#E4DFCF;--ink2:#575C6E;--warn:#8A4B00;--edge:#9B957E}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--paper);color:var(--midnight);font:18px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
-[hidden]{display:none!important}
-.n{font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
-.scroll{overflow-x:auto}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  /* The lumber page's own layout; everything else is sf-look.css's */
+  .pagehead,main{max-width:1240px; margin:0 auto} main{padding:0 28px 120px}
+  .pagehead .tabs button{font-size:var(--t4)} .pullerpick{display:flex; align-items:center; gap:10px; margin-left:auto; font-size:var(--t2); color:var(--sub); font-weight:600} .pullerpick select{min-height:var(--h); max-width:230px; padding:6px 12px; border:1px solid var(--navy); border-radius:var(--r2); background:var(--white); color:var(--ink); font-size:var(--t3); font-weight:700} .pullerpick.need select{border:2px solid var(--orange); background:var(--saw)}
+  .conn{padding:5px 12px; border-radius:var(--r3); background:var(--saw); font-size:var(--t2); font-weight:600} .conn:empty{display:none}
+  .pagehead .hrow{display:contents} .pagehead h1{order:1} .pagehead .tabs{order:2} .pullerpick{order:3} .conn{order:4} .fb{order:5}
+  /* inside the tablet app its name is in the app's own tabs, so its screens are a switch, not a second row of tabs */
+  .in-floor .pagehead h1{display:none} .in-floor .pagehead{gap:10px 30px; padding-top:10px; padding-bottom:12px} .in-floor .pagehead .tabs{flex:0 1 auto; align-self:center; gap:0; border:1px solid var(--navy); border-radius:var(--r2); background:var(--white)} .in-floor .pagehead .tabs button{min-height:calc(var(--h) - 2px); padding:0 18px; border:0; font-size:var(--t3)} .in-floor .pagehead .tabs button+button{border-left:1px solid var(--line)} .in-floor .pagehead .tabs button[aria-selected="true"]{background:var(--navy); color:var(--white)}
+  h2.sec:first-child{margin-top:4px} .sec+.sub{margin-top:-4px} .sub.up{margin-top:0} .err{color:var(--orange-ink); font-weight:700; font-size:var(--t2)} .hl{font-weight:400; color:var(--sub)}
+  /* the tables to start: due · what · its picture · how many */
+  .sh{display:grid; grid-template-columns:104px minmax(0,1fr) auto auto; align-items:center; gap:16px; width:100%; min-height:68px; padding:12px 16px; border:0; border-top:1px solid var(--line); background:none; text-align:left; cursor:pointer} .sh:first-child{border-top:0} .sh:hover{background:var(--cream)} .sh:disabled{cursor:default; background:none; color:var(--sub)}
+  .sh .due{display:grid; min-width:96px} .sh .due small,.sh .cnt small{font-size:var(--t1); font-weight:400; color:var(--sub)} .sh .due b{font-size:var(--t3); white-space:nowrap} .sh .meta{display:grid; gap:1px; font-size:var(--t2)} .jl{display:block; font-size:var(--t4)} .sh .meta small{font-size:var(--t2); color:var(--sub)} .jl+small b{color:var(--ink)} .sh .pills{display:flex; flex-wrap:wrap; gap:6px; margin-top:4px} .sh .pills:empty{display:none}
+  .sh .cnt{min-width:52px; font-size:var(--t5); font-weight:800; line-height:1.1; text-align:center} .sh .cnt small{display:block} .sh.pick{grid-template-columns:auto minmax(0,1fr) auto} .sh.pick input{width:26px; height:26px}
+  .snip{display:block; flex:none; width:136px; aspect-ratio:268/195; border:1px solid var(--line); border-radius:var(--r1); background:var(--white) center/100% 100% no-repeat; overflow:hidden} .snip.sm{width:84px} .snip.none{border-color:transparent; background:none}
+  .footbar{position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:12px; padding:12px 16px; border-top:1px solid var(--line); background:var(--white)}
+  /* one table in hand: its page beside its cut list */
+  .pullgrid{display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:16px; align-items:start; margin-top:14px} .jobhead{display:flex; gap:14px; align-items:center} .jobhead small{display:block; font-size:var(--t2); color:var(--sub)} .wohead+.wohead,.jobhead+.jobhead{margin-top:12px; padding-top:12px; border-top:1px solid var(--line)}
+  .wopage{display:block; width:100%; margin-top:10px; padding:0; border:1px solid var(--line); border-radius:var(--r2); background:var(--white); overflow:hidden; cursor:zoom-in} .wopage img{display:block; width:100%; height:auto} .wopage.none{cursor:default} .wofall{margin:0; padding:12px 14px; text-align:left} .wofall small{font-size:var(--t1); color:var(--sub)}
+  .bigpage{position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:12px; border:0; background:rgba(24,29,46,.92); color:var(--white); font-size:var(--t2); cursor:zoom-out} .bigpage img{max-width:100%; max-height:calc(100vh - 60px); border-radius:var(--r1); background:var(--white)}
+  .lh{display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px} .lh h2{font-size:calc(var(--t4) + 2px)} .lh span{font-size:var(--t2); color:var(--sub)} .forsheets{display:flex; flex-wrap:wrap; gap:8px 18px; margin:10px 0 2px} .fs{display:flex; align-items:center; gap:10px} .fs b{display:block; font-size:var(--t2)} .fs small{display:block; font-size:var(--t1); color:var(--sub)}
+  .pieces{display:flex; flex-wrap:wrap; gap:6px 18px; margin:10px 0 0; font-size:var(--t2)} .pieces i{display:inline-block; width:14px; height:14px; margin-right:6px; border-radius:var(--r1); vertical-align:-1px}
+  /* one line of the cut list: which board, the board drawn, what to pull, and Pulled */
+  .cl{margin-top:16px; padding-top:14px; border-top:1px solid var(--line)} .clh{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-bottom:6px} .clh b{font-size:calc(var(--t4) + 2px); font-weight:800} .clh .from{font-size:var(--t2); color:var(--sub)} .cl.fin .clh b{color:var(--sub)}
+  .sbar{display:flex; width:100%; height:44px; margin:4px 0 8px; border:1px solid var(--edge); border-radius:var(--r1); background:var(--cream); overflow:hidden} .sbar span{display:flex; align-items:center; justify-content:center; flex:none; font-size:var(--t1); font-weight:700; white-space:nowrap; overflow:hidden} .sbar span.pc{box-shadow:inset -2px 0 var(--white); color:var(--white)} .sbar span.pc.lt{color:var(--ink)} .sbar i{flex:none; background:var(--white)} .sbar .left{background:var(--cream); color:var(--sub)} .sbar .left.keep{background:var(--teal-bg); color:var(--ink)}
+  .sbar span.spare{flex:1 0 auto; background:repeating-linear-gradient(45deg,var(--line) 0 5px,var(--cream) 5px 10px)} .sbar span.spare b{padding:1px 6px; border-radius:var(--r1); background:var(--cream)} .spareline{margin:0 0 6px; font-size:var(--t2); color:var(--sub)} .spareline b{color:var(--ink)}
+  .pullrow{display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:10px} .pullrow label{font-weight:700} .pullrow input{width:116px; min-height:var(--h); padding:8px 10px; border:1px solid var(--navy); border-radius:var(--r2); background:var(--white); font-size:var(--t5); font-weight:700; text-align:right} .pullrow.target{margin-top:4px} .big2{font-size:var(--t5); font-weight:800}
+  .keepend,.lastof{display:flex; align-items:center; gap:10px; margin:8px 0; font-size:var(--t2); cursor:pointer} .keepend{padding:9px 12px; border-radius:var(--r2); background:var(--teal-bg)} .keepend input,.lastof input{flex:none; width:24px; height:24px} .lastof{color:var(--sub)}
+  .reasons{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; font-size:var(--t2)} .txt{min-height:var(--hs); padding:8px 10px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)}
+  .whybox{margin-top:6px; padding:12px 14px; border-radius:var(--r2); background:var(--cream); font-size:var(--t2)} .whybox p{margin:0 0 8px} .rules{margin:10px 0 0; padding-left:22px} .rules li{margin:4px 0}
+  .nums td:last-child,.nums th:last-child{text-align:left} .nums.why td{white-space:normal} .nums.why td:nth-child(-n+3),.nums.why th:nth-child(-n+3){text-align:left}
+  /* extra tops: the big number is the one on its label */
+  .usefirst{border:1.5px solid var(--navy); background:var(--saw)} .exrow{display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:14px; padding:10px 0; border-top:1px solid var(--line)} .exrow:first-of-type{border-top:0} .exrow b{display:block} .exrow small{display:block; font-size:var(--t2); color:var(--sub)} .bigid{padding:4px 12px; border:1.5px solid var(--navy); border-radius:var(--r2); background:var(--white); font-size:var(--t5); font-weight:800; white-space:nowrap} .labelcard .bigid{font-size:var(--t6)} .exbtn{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px}
+  .tally{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:8px} .tally span{display:grid; padding:10px 12px; border-radius:var(--r2); background:var(--cream); font-weight:600} .tally b{font-size:var(--t5); font-weight:800; line-height:1.15} .tally .lead b{font-size:var(--t6)} .tally small{font-weight:400; font-size:var(--t1); color:var(--sub)}
+  /* on hand, the rack, rules, names */
+  .handgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:12px; margin-bottom:12px} .handgrid .card{margin:0} .hand .nums td{font-size:var(--t4); font-weight:700} .hand .nums td,.hand .nums th{text-align:right!important; padding:6px 8px} .hold{margin:8px 0 0; font-size:var(--t2); color:var(--sub)} .hold.flag{padding:8px 12px; border-radius:var(--r2); background:var(--saw); color:var(--ink)}
+  .log .nums td{white-space:normal} .log .nums td,.log .nums th{text-align:left} .log td:first-child,.log .one{white-space:nowrap} .log tr.gone td{color:var(--sub); text-decoration:line-through} .log tr.gone td:last-child{text-decoration:none} .log tr.wait td{background:var(--saw)}
+  .rackt td,.rackt th{white-space:normal} .rackt small{display:block; font-weight:400; font-size:var(--t1); color:var(--sub)} .rackt td:last-child{min-width:130px} .meter{min-width:90px; height:12px; border-radius:var(--r3); background:var(--track); overflow:hidden} .meter i{display:block; height:100%; background:var(--teal)} .meter i.mid{background:var(--navy2)} .meter i.full{background:var(--edge)}
+  .rulerow{display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; padding:10px 0; border-top:1px solid var(--line)} .rulerow:first-child{border-top:0} .rulerow small{display:block; font-size:var(--t1); color:var(--sub)} .rulerow .set{display:flex; align-items:center; gap:8px} .rulerow input,.namerow input{width:96px; min-height:var(--hs); padding:6px 8px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); text-align:right} .rulerow .set>b{font-size:var(--t4)}
+  .namerow{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line)} .namerow:first-child{border-top:0} .namerow input{width:220px; text-align:left} .namerow .who{margin-right:auto; font-weight:700}
+  .form{grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); margin:12px 0} .form .wide{grid-column:1 / -1}
+  .foot{display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:28px; font-size:var(--t1); color:var(--sub)} .foot button{min-height:40px; padding:6px 0; border:0; background:none; color:inherit; text-decoration:underline}
+  @media (max-width:900px){.pullgrid{grid-template-columns:1fr}}
+  @media (max-width:600px){main{padding:0 14px 120px} .sh{grid-template-columns:minmax(0,1fr) auto; gap:6px 12px} .sh .due{grid-column:1 / -1; display:flex; align-items:baseline; gap:6px; min-width:0} .sh .cnt{display:none} .sh.pick{grid-template-columns:auto minmax(0,1fr) auto} .snip{width:96px} .snip.sm{width:64px} .exrow{grid-template-columns:auto minmax(0,1fr)} .exbtn{grid-column:1 / -1; justify-content:flex-start}}
 
-.top{background:var(--midnight);color:var(--sawdust);padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
-.top h1{margin:0;font-size:28px;line-height:1.1}
-.pullerpick{display:flex;align-items:center;gap:8px;font-size:15px;color:#AEB4C8;font-weight:600}
-.pullerpick select{background:var(--midnight2);color:#fff;border:2px solid var(--midnight2);border-radius:10px;padding:8px 12px;min-height:48px;font-size:19px;font-weight:700;max-width:230px}
-.pullerpick.need select{border-color:var(--bright);background:var(--sawdust);color:var(--midnight)}
-.conn{font-size:15px;background:var(--midnight2);border-radius:999px;padding:6px 12px;color:var(--sawdust)}
-.conn:empty{display:none}
-.top .fb{margin-left:auto}
-.tabs{display:flex;gap:4px;background:var(--midnight);padding:0 16px;overflow-x:auto}
-.tabs button{flex:none;background:none;border:0;color:#AEB4C8;font-weight:700;padding:12px 16px;min-height:48px;border-bottom:4px solid transparent;white-space:nowrap}
-.tabs button[aria-selected=true]{color:#fff;border-bottom-color:var(--bright)}
-main{max-width:1100px;margin:0 auto;padding:20px 16px 120px}
-
-.lbl{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink2);margin:20px 0 8px}
-.lbl:first-child{margin-top:0}
-.note{font-size:16px;color:var(--ink2);margin:6px 0 14px}
-.list{background:#fff;border-radius:12px;overflow:hidden}
-.sh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 16px;min-height:64px;border-top:1px solid var(--line);cursor:pointer}
-.sh:first-child{border-top:0}
-.sh input{width:28px;height:28px;accent-color:var(--midnight)}
-.sh b{font-size:20px}
-.sh small{display:block;color:var(--ink2);font-size:16px}
-.sh.fin{cursor:default;opacity:.75}
-.pill{border-radius:999px;padding:4px 12px;font-size:15px;font-weight:700;background:var(--paper);white-space:nowrap}
-.pill.ok{background:var(--teal);color:var(--midnight)}
-.pill.part{background:var(--sawdust);color:var(--warn)}
-.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 16px;display:flex;justify-content:center;gap:12px}
-.big{background:var(--midnight);color:var(--sawdust);border:0;border-radius:10px;padding:14px 24px;font-weight:700;min-height:56px;font-size:20px}
-.big:disabled{background:var(--gray);color:#fff;cursor:default}
-.ghost{background:#fff;border:1px solid var(--gray);border-radius:10px;padding:10px 16px;font-weight:700;min-height:48px}
-.ghost:disabled{opacity:.5;cursor:default}
-
-.line{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px}
-.lh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
-.lh h2{margin:0;font-size:24px;line-height:1.15}
-.lh span{color:var(--ink2);font-size:16px}
-.sug{margin:0 0 8px;font-size:19px}
-.sug .n{font-size:28px}
-.off{display:flex;align-items:center;gap:10px;background:var(--teal-bg);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:17px;cursor:pointer}
-.off input{width:24px;height:24px;flex:none;accent-color:var(--teal-ink)}
-.scrapnote{font-size:16px;color:var(--ink2);margin:6px 0}
-.reasons{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;font-size:16px}
-.chip{border:1.5px solid var(--gray);background:#fff;border-radius:999px;padding:8px 14px;min-height:44px;font-weight:600}
-.chip[aria-pressed=true]{background:var(--sawdust);border-color:var(--bright)}
-.txt{border:1.5px solid var(--edge);border-radius:8px;padding:8px 10px;min-height:44px;font-size:17px;background:#fff}
-.go{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
-.go label{font-weight:700}
-.go input{width:120px;border:1.5px solid var(--edge);border-radius:8px;padding:10px;font-size:22px;min-height:52px;text-align:right}
-.done{background:var(--teal);color:var(--midnight);border-radius:10px;padding:12px 14px;font-weight:700;margin-top:6px}
-.err{color:var(--orange-ink);font-weight:700;font-size:16px}
-.whyb{background:none;border:0;color:var(--orange-ink);font-weight:700;padding:10px 0;min-height:44px;text-decoration:underline}
-table{border-collapse:collapse;width:100%;font-size:16px}
-th,td{padding:7px 10px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
-th{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2);border-top:0}
-td:first-child,th:first-child,td:last-child,th:last-child{text-align:left}
-.warnbox{background:var(--sawdust);color:var(--warn);border-radius:10px;padding:12px 14px;font-weight:600}
-
-.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px}
-.card h2{margin:0 0 4px;font-size:22px}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:12px 0}
-.form label{display:grid;gap:4px;font-weight:700;font-size:16px}
-.form select,.form input{border:1.5px solid var(--edge);border-radius:8px;padding:10px;min-height:52px;font-size:18px;background:#fff}
-.hold{font-size:16px;margin:8px 0 0}
-.hand table{width:auto}.hand td,.hand th{min-width:72px;text-align:right}
-.hold.flag{background:var(--sawdust);color:var(--warn);border-radius:8px;padding:8px 12px}
-.log td{white-space:normal}
-.log tr.gone td{color:var(--edge);text-decoration:line-through}
-.log tr.gone td:last-child{text-decoration:none}
-.log tr.wait td{background:var(--sawdust)}
-.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--midnight);color:#fff;border-radius:12px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:14px;box-shadow:0 6px 20px #0004;max-width:calc(100% - 24px);z-index:50}
-.toast button{background:var(--bright);color:var(--midnight);border:0;border-radius:8px;font-weight:700;min-height:44px;padding:8px 14px}
-.banner{background:#fff;border-left:6px solid var(--bright);border-radius:10px;padding:12px 14px;margin:0 0 14px;font-size:17px}
-.banner.dark{background:var(--midnight);color:var(--sawdust);border-left-color:var(--bright)}
-.banner button{margin-left:8px}
-
-/* from the prototype's extra.css */
-.log td,.log th{text-align:left}
-.why td:nth-child(3),.why th:nth-child(3),.why td:nth-child(5),.why th:nth-child(5){text-align:left;white-space:normal}
-.sbar{display:flex;height:34px;border-radius:4px;overflow:hidden;background:var(--paper);border:1px solid var(--line)}
-.sbar span{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;flex:none}
-.sbar i{flex:none;background:#fff}
-.sbar .left{background:var(--paper);color:var(--ink2)}
-.sbar .left.keep{background:var(--teal-bg);color:var(--teal-ink)}
-.sbar .grip{background:repeating-linear-gradient(45deg,var(--gray) 0 4px,#fff 4px 8px);color:var(--midnight);flex:none}
-.sh{grid-template-columns:auto auto minmax(0,1fr) auto auto!important;gap:14px}
-.sh .meta{display:grid;gap:1px}.sh .meta b{font-size:19px}.sh .meta small{font-size:15px}.sh .meta .pill{justify-self:start;margin-top:4px}
-.sh .cnt{font-size:28px;text-align:center;line-height:1}.sh .cnt small{display:block;font:600 13px Barlow,sans-serif;color:var(--ink2)}
-.snip{display:block;flex:none;width:136px;aspect-ratio:268/195;background:#fff center/100% 100% no-repeat;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.snip.sm{width:84px}
-.snip.none{background:none;border-color:transparent}
-.forsheets{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 2px}
-.fs{display:flex;align-items:center;gap:10px}.fs b{display:block;font-size:16px}.fs small{display:block;font-size:14px;color:var(--ink2)}
-@media(max-width:600px){.sh{grid-template-columns:auto minmax(0,1fr) auto!important}.sh .cnt{display:none}.snip{width:96px}.snip.sm{width:64px}}
-.sh.pick{grid-template-columns:auto minmax(0,1fr) auto!important}
-.picklist{border:1px solid var(--line)}
-.umix{display:grid;gap:10px}
-.rulerow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.rulerow:first-child{border-top:0}
-.rulerow b{font-size:17px}.rulerow small{display:block;color:var(--ink2);font-size:14px}
-.rulerow .set{display:flex;align-items:center;gap:6px}
-.rulerow input,.namerow input{width:96px;border:1.5px solid var(--edge);border-radius:8px;padding:8px;min-height:44px;font-size:18px;text-align:right}
-.namerow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.namerow:first-child{border-top:0}
-.namerow input{width:220px;text-align:left}
-.namerow .who{font-size:19px;font-weight:700;margin-right:auto}
-.cl{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
-.cl.fin .clh b{color:var(--ink2)}
-.clh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.clh b{font-size:19px}
-.cl .sbar{margin:4px 0 8px}
-.cl .sug{margin:0 0 6px}
-.big2{font-size:28px}
-.pieces{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;font-size:16px}
-.pieces i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.whybox{background:var(--paper);border-radius:10px;padding:12px 14px;margin-top:6px;font-size:16px}
-.whybox p{margin:0 0 8px}
-.whybox .why td:nth-child(2),.whybox .why th:nth-child(2){text-align:left}
-.rules{margin:10px 0 0;padding-left:22px}.rules li{margin:4px 0}
-.meter{height:12px;border-radius:6px;background:var(--paper);overflow:hidden;min-width:90px}
-.meter i{display:block;height:100%;background:var(--teal)}.meter i.mid{background:var(--bright)}.meter i.full{background:var(--edge)}
-.rackt td,.rackt th{text-align:right;white-space:normal}.rackt td:first-child,.rackt th:first-child{text-align:left}
-.rackt small{display:block;color:var(--ink2);font-size:13px;font-weight:400;font-family:Barlow,sans-serif}
-.rackt td:last-child{text-align:left;min-width:130px}
-.cl .sbar span{color:#fff}.cl .sbar span.left{color:var(--ink2)}.cl .sbar span.left.keep{color:var(--teal-ink)}
-/* 14 Dec (Luke): a quieter cut list. The board at its own length; pieces split by a thin white line; the kept end teal; the spare hatched and named */
-.sbar{width:100%;height:44px}
-.sbar span.pc{box-shadow:inset -2px 0 #fff;font-size:15px}
-.sbar span.spare{flex:1 0 auto;background:repeating-linear-gradient(45deg,#D8D2C0 0 5px,#F4F1E8 5px 10px);color:var(--midnight)}
-.sbar span.spare b{background:#F4F1E8;border-radius:4px;padding:1px 6px;font-size:14px}
-.sbar span.left.keep{font-size:15px}
-.spareline{margin:0 0 6px;font-size:16px;color:var(--ink2)}.spareline b{color:var(--midnight)}
-.clh b{font-size:24px}.clh .from{color:var(--ink2);font-size:16px}
-.go.target{margin-top:4px;font-size:19px}.go.target .small{font-size:15px;color:var(--ink2)}
-/* the table in hand: its work order page beside the cut list on a wide screen, above it on a narrow one */
-.pullgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start;margin-top:14px}
-.pullgrid .cutside>.note:first-child{margin-top:0}
-.wohead+.wohead{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.wopage{display:block;width:100%;margin-top:10px;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;cursor:zoom-in}
-.wopage img{display:block;width:100%;height:auto}
-.wopage.none{cursor:default}
-.wofall{margin:0;padding:12px 14px;font-size:17px;text-align:left}.wofall small{color:var(--ink2);font-size:14px}
-.bigpage{position:fixed;inset:0;z-index:60;background:rgba(24,29,46,.92);border:0;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:zoom-out}
-.bigpage img{max-width:100%;max-height:calc(100vh - 60px);background:#fff;border-radius:6px}
-.bigpage span{color:#FFF4D5;font-size:15px}
-@media(max-width:900px){.pullgrid{grid-template-columns:1fr}}
-button.sh{width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:0;border-top:1px solid var(--line);grid-template-columns:auto minmax(0,1fr) auto auto!important}
-button.sh:first-child{border-top:0}
-button.sh:disabled{cursor:default}
-.sh .due{display:grid;min-width:92px}.sh .due small{font-size:13px}.sh .due b{font-size:18px;white-space:nowrap}
-.sh .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.sh .pills:empty{display:none}
-.jobhead{display:flex;gap:14px;align-items:center}.jobhead+.jobhead{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.jobhead b{display:block;font-size:22px}.jobhead small{display:block;color:var(--ink2);font-size:16px}
-.lastof{display:flex;align-items:center;gap:10px;font-size:16px;color:var(--ink2);margin:8px 0 0;cursor:pointer}.lastof input{width:22px;height:22px;accent-color:var(--midnight)}
-@media(max-width:600px){button.sh{grid-template-columns:minmax(0,1fr) auto!important;gap:6px 12px}.sh .due{grid-column:1/-1;display:flex;gap:6px;align-items:baseline;min-width:0}.sh .due small{display:inline;font-size:15px}.sh .due b{font-size:17px}}
-/* extra tops (build 3, 13 Dec): Use first above the cut list; the managers' Extra tops tab */
-.usefirst{border:2px solid var(--midnight);background:var(--sawdust)}
-.exrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.exrow:first-of-type{border-top:0}
-.exrow b{display:block;font-size:19px}.exrow small{display:block;color:var(--ink2);font-size:15px}
-.bigid{font-size:30px;font-weight:700;background:#fff;border:1.5px solid var(--midnight);border-radius:10px;padding:6px 12px;white-space:nowrap}
-.exbtn{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:8px}
-.tally span{display:grid;background:var(--paper);border-radius:10px;padding:10px 12px;font-weight:600}.tally b{font-size:30px;line-height:1.1}.tally .lead b{font-size:42px}.tally small{font-weight:400;color:var(--ink2);font-size:13px}
-.labelcard .bigid{font-size:46px}
-.form .wide{grid-column:1/-1}
-td.l,th.l{text-align:left;white-space:normal}
-@media(max-width:600px){.exrow{grid-template-columns:auto minmax(0,1fr)}.exbtn{grid-column:1/-1;justify-content:flex-start}}
-@media(max-width:600px){body{font-size:17px}.top{padding:12px 16px}main{padding:16px 12px 120px}.lh h2{font-size:21px}}
-
-.ovl{position:fixed;inset:0;z-index:60;background:rgba(24,29,46,.55);display:flex;align-items:center;justify-content:center;padding:16px}
-.dlg{background:#fff;border-radius:14px;width:100%;max-width:520px;padding:20px;box-shadow:0 10px 40px rgba(24,29,46,.3)}
-.dlg h3{margin:0 0 6px;font-size:22px}
-.dlg p{margin:0 0 12px;color:var(--ink2)}
-.dlg .btns{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
-.signin{max-width:440px;margin:40px auto;background:#fff;border-radius:14px;padding:24px}
-.signin h2{margin:0 0 6px}
-.signin label{display:block;font-weight:700;margin:14px 0 4px}
-.signin input{width:100%;border:1.5px solid var(--edge);border-radius:8px;padding:10px 12px;min-height:52px;font-size:18px}
-.signin .big{width:100%;margin-top:18px}
-.handgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px;margin-bottom:12px}
-.handgrid .card{margin:0}.handgrid .card h2{font-size:20px}
-.handgrid .hand td,.handgrid .hand th{min-width:0;padding:6px 7px}.handgrid .hand td.n{font-size:20px!important}
-.log td:first-child{white-space:nowrap}
-.log .ghost{min-height:44px;padding:8px 12px;font-size:16px;white-space:nowrap}
-.foot{margin-top:28px;font-size:14px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
-.foot button{background:none;border:0;color:var(--ink2);text-decoration:underline;padding:6px 0;min-height:40px}
+  /* beside five screens there's room for the drawing only */
+  /* made in code: sf-fb-btn (the Feedback button, from sf-common.js) */
+  #fbMount .sf-fb-btn span{display:none} #fbMount .sf-fb-btn{padding:4px 11px}
 </style>
 </head>
 <body>
-<header class="top">
-  <h1>Lumber</h1>
+<header class="pagehead top">
+  <div class="hrow"><h1>Lumber</h1>
   <label class="pullerpick" id="pullerBox" hidden><span>Pulling wood</span><select id="puller" aria-label="Who's pulling wood"></select></label>
   <span class="conn" id="conn" role="status"></span>
-  <span class="fb" id="fbMount"></span>
-</header>
+  <span class="fb alone" id="fbMount"></span></div>
 <nav class="tabs" role="tablist" id="tabs" hidden>
   <button role="tab" data-tab="start" aria-selected="true">Start tables</button>
   <button role="tab" data-tab="free" aria-selected="false">Full Custom</button>
@@ -225,16 +71,19 @@ td.l,th.l{text-align:left;white-space:normal}
   <button role="tab" data-tab="hand" aria-selected="false">On hand</button>
   <button role="tab" data-tab="today" aria-selected="false">Today <span id="todayN"></span></button>
 </nav>
-<main id="app"><p class="note">Opening…</p></main>
+</header>
+<main id="app"><p class="sub">Opening…</p></main>
 <div id="toast" class="toast" hidden></div>
 <div id="modal"></div>
 
 <!-- the Supabase library, checked: the browser refuses it if even one byte differs from the published file -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="sf-common-2026-11-17.1.js"></script>
+<script src="sf-look.js"></script>
+<script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
+<script src="sf-common.js"></script>
 <script src="sf-lumber.js"></script>
 <script>
-const PAGE_VERSION = "2026-12-14.2";        // this page's version: bump it with every change (it shows in select * from devices();)
+const PAGE_VERSION = "2026-12-27.2";        // this page's version: bump it with every change (it shows in select * from devices();)
 try { window.PAGE_VERSION = PAGE_VERSION; } catch (e) {}   // 13 Dec: the office reads it when this page is open inside it (☰ Lumber)
 
 /* The lumber page (lumber pulls, build 1; Lumber pulls tab in the build spec). Every table is started here: the list of tables
@@ -256,12 +105,12 @@ if (typeof document !== "undefined") (function () {
   const half = (n) => String(Math.ceil(Math.round(Number(n) * 200) / 100) / 2);      // up to the next half inch
   const roundHalf = (n) => Math.round(Number(n) * 2) / 2;
   const WORD = ["", "one", "two", "three", "four", "five", "six"];
-  const SIZECOL = ["#2C3348", "#9B957E", "#575C6E", "#00807E", "#C2BAA0", "#5FB7B5"];   // the sizes in a cut list; none is a flag colour
+  const SIZECOL = ["var(--navy2)", "var(--edge)", "var(--sub)", "var(--gray)", "var(--navy3)", "var(--track)"], SIZELIGHT = [1, 3, 5];   // the sizes in a cut list; none is a flag colour, none is turquoise (that's the end to keep). SIZELIGHT: dark numbers
   const EPSW = 0.05;
   const readNum = (v, max) => { const w = parseFloat(String(v == null ? "" : v).replace(",", ".")); return w > 0 && w <= max ? Math.round(w * 100) / 100 : 0; };
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const fmtDue = (d) => { if (!d) return "No date"; const x = new Date(String(d).slice(0, 10) + "T12:00:00"); return `${DAYS[x.getDay()]} ${x.getDate()} ${MONS[x.getMonth()]}`; };
-  const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const fmtDue = (d) => { if (!d) return "No date"; const x = new Date(String(d).slice(0, 10) + "T12:00:00"); return `${DAYS[x.getDay()]} ${MONS[x.getMonth()]} ${x.getDate()}`; };
+  const fmtTime = (t) => SFLook.time(t);
   const localDay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const LP = window.SFLumber;
 
@@ -299,7 +148,7 @@ if (typeof document !== "undefined") (function () {
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   sfGuardDatabase(db);                          // once someone signs in, the database must be the one this address means
   sfTestBar();                                  // on test only: TEST, not the real floor
-  sfEmbed("header.top h1, #fbMount");          // 13 Dec: inside the office (☰ Lumber, managers) the office's header and Feedback are above
+  sfEmbed(".alone");          // 13 Dec: inside the office (☰ Lumber, managers) the office's header and Feedback are above
   if (!SF_EMBEDDED) sfFeedbackSetup({ db, page: "lumber", version: PAGE_VERSION, mount: "#fbMount" });
   const store = {
     get(k, d) { try { const v = localStorage.getItem(sfName("sfl_" + k)); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -393,13 +242,14 @@ if (typeof document !== "undefined") (function () {
     return ps.length > 0 && isPart(k) && ps.every(p => needOf(k, p) <= EPSW);
   }
   const topsCount = (s) => (s.tops || []).reduce((a, t) => a + (Number(t.qty) || 0), 0) || Number(s.qty) || 0;
-  const clean = (v) => String(v == null ? "" : v).replace(/["”″]/g, "").trim();
+  const clean = (v) => { const t = String(v == null ? "" : v).replace(/["”″]/g, "").trim(); return /^[—–-]$/.test(t) ? "" : t; };      // a lone dash: not on the order (27 Dec)
   function descOf(s) {
     const w = clean(s.width), l = clean(s.length), t = clean(s.thickness);
     const size = w && l ? `${w} × ${l}${t ? ` × ${t}"` : '"'}` : "";
-    return [s.species, s.shape, size].filter(Boolean).join(" · ");
+    return [clean(s.species), clean(s.shape), size].filter(Boolean).join(" · ");
   }
-  const label = (s) => s ? `${s.item_code || "Sheet " + s.sheet_number} · ${s.project_id}` : "";
+  const label = (s) => s ? `${s.project_id} · ${s.item_code || "Sheet " + s.sheet_number}` : "";
+  const jobLine = (s) => `<span class="jl"><span class="pid">${esc(s.project_id)}</span>${s.job_name ? ` <span class="jname">${esc(s.job_name)}</span>` : ""}</span>`, itemLine = (s) => `${s.item_code ? `<b>${esc(s.item_code)}</b> · ` : ""}sheet ${s.sheet_number}`;
 
   // ---------- extra tops (build 3): the ones that fit a sheet, by sf-lumber.js's fit rule (lumber_extra_fit() in the database) ----------
   const exLabel = (x) => x.label || `S-${String(x.number).padStart(3, "0")}`;
@@ -460,10 +310,8 @@ if (typeof document !== "undefined") (function () {
     markDone(); saveStarted();
   }
 
-  // ---------- the drawing, cut from the work order page as the tablets do (22 Oct) ----------
-  const SNIP = { x: 483 / 792, y: 136 / 612, w: 268 / 792, h: 195 / 612 }, SNIP_PX = 480;
-  const snipRect = (w, h) => { const x = Math.round(SNIP.x * w), y = Math.round(SNIP.y * h);
-    return { x, y, w: Math.max(1, Math.min(w - x, Math.round(SNIP.w * w))), h: Math.max(1, Math.min(h - y, Math.round(SNIP.h * h))) }; };
+  // ---------- the drawing, cut from the work order page as the tablets do (22 Oct): where it sits is in sf-look.js ----------
+  const SNIP_PX = 480;
   const snipUrls = new Map(), snipFailed = new Map();
   let snipBusy = false;
   async function pageBlob(path) {
@@ -476,14 +324,14 @@ if (typeof document !== "undefined") (function () {
   }
   async function snipImage(path) {
     if (snipUrls.has(path)) return snipUrls.get(path);
-    const key = "caches" in window ? new Request(location.origin + "/__sheet-snips__/" + encodeURIComponent(path)) : null;
+    const key = "caches" in window ? new Request(location.origin + SFLook.snipAt(path)) : null;
     const cache = key ? await caches.open(sfName("sheet-pages-v1")) : null;
     const hit = cache ? await cache.match(key) : null;
     let blob = hit ? await hit.blob() : null;
     if (!blob) {
       const img = new Image(), url = URL.createObjectURL(await pageBlob(path));
       img.src = url; await img.decode();
-      const r = snipRect(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas");
+      const r = SFLook.snipRect(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas");
       c.width = SNIP_PX; c.height = Math.round(SNIP_PX * r.h / r.w);
       const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high";
       g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
@@ -697,8 +545,8 @@ if (typeof document !== "undefined") (function () {
   const spareOf = (l, R) => (l.credit && l.save ? 0 : Math.max(0, l.R)) + (l.kind === "bundle" ? R.trim : 0);
   function boardBar(P, l, R) {
     const len = l.len > 0 ? l.len : 1, pct = (x) => `${Math.max(0, x / len * 100)}%`, fits = (x, f) => x / len > f;
-    const col = (k) => SIZECOL[Math.max(0, P.items.findIndex(it => it.key === k)) % SIZECOL.length];
-    const segs = l.cut.flatMap(c => Array.from({ length: c.n }, () => `<span class="pc" style="width:${pct(c.start)};background:${col(c.key)}">${fits(c.start, 0.09) ? num(c.start) + '"' : ""}</span>`)).join("");
+    const colNo = (k) => Math.max(0, P.items.findIndex(it => it.key === k)) % SIZECOL.length, col = (k) => SIZECOL[colNo(k)];
+    const segs = l.cut.flatMap(c => Array.from({ length: c.n }, () => `<span class="pc${SIZELIGHT.includes(colNo(c.key)) ? " lt" : ""}" style="width:${pct(c.start)};background:${col(c.key)}">${fits(c.start, 0.09) ? num(c.start) + '"' : ""}</span>`)).join("");
     const keep = l.credit && l.save && l.R > 0.5, spare = spareOf(l, R), rr = (x) => num(Math.round(x * 10) / 10);
     const kept = keep ? `<span class="left keep" style="width:${pct(l.R)}">${fits(l.R, 0.14) ? `Keep ${rr(l.R)}"` : fits(l.R, 0.07) ? rr(l.R) + '"' : ""}</span>` : "";
     const sp = spare > 0.25 ? `<span class="spare" style="width:${pct(spare)}">${fits(spare, 0.16) ? `<b>${rr(spare)}" spare</b>` : fits(spare, 0.06) ? `<b>${rr(spare)}"</b>` : ""}</span>` : "";
@@ -722,32 +570,32 @@ if (typeof document !== "undefined") (function () {
   }
   function vLine(P, l, L) {
     const R = L.RULES, rack = l.kind === "rack", ctxt = cutTxt(l), uw = useWords(P, l, L);
-    const pills = `${l.planed ? `<span class="pill part">plane down to ${esc(LP.GROUP_WORDS[P.g])}</span>` : ""}${l.held ? '<span class="pill part">held stock, for a long top</span>' : released(P, l, L) ? '<span class="pill part">held stock, released by a lead</span>' : ""}`;
+    const pills = `${l.planed ? `<span class="tag warn">plane down to ${esc(LP.GROUP_WORDS[P.g])}</span>` : ""}${l.held ? '<span class="tag warn">held stock, for a long top</span>' : released(P, l, L) ? '<span class="tag warn">held stock, released by a lead</span>' : ""}`;
     const src = `<div class="clh"><b>${esc(uw.use)}</b><span class="from">${esc(uw.from)}</span>${pills}</div>`;
     const dsrc = esc(sourceLabel(P, l, L));
     if (l.done) {
       const v = l.doneView || {};
-      return `<div class="cl fin" data-line="${l.lid}" data-src="${dsrc}">${src}<div class="done">Pulled ${num(v.width)}" · cut ${esc(ctxt)} · ${r1(v.bf)} bd ft${v.end ? ` · ${num(v.end)}" end saved` : ""}${waitingList(l.done) ? " · waiting to send" : ""}</div></div>`;
+      return `<div class="cl fin" data-line="${l.lid}" data-src="${dsrc}">${src}<div class="good">Pulled ${num(v.width)}" · cut ${esc(ctxt)} · ${r1(v.bf)} bd ft${v.end ? ` · ${num(v.end)}" end saved` : ""}${waitingList(l.done) ? " · waiting to send" : ""}</div></div>`;
     }
     const pl = L.planner, h = l.credit && pl.allHomes().find(x => pl.homeId(x) === l.credit.id), Rtxt = num(Math.round(l.R * 10) / 10);
     let keep = "";
     if (!rack && l.credit && h) {
       const w = l.credit.queue && h.waiting.length ? h.waiting[0] : null;
-      keep = `<label class="off"><input type="checkbox" data-off="${l.lid}" ${l.save ? "checked" : ""}> Keep the ${Rtxt}" end${l.cut.length > 1 || (l.cut[0] && l.cut[0].n > 1) ? "s" : ""}${w ? ` for ${esc(w.proj)}` : " for the rack"}</label>`;
+      keep = `<label class="keepend"><input type="checkbox" data-off="${l.lid}" ${l.save ? "checked" : ""}> Keep the ${Rtxt}" end${l.cut.length > 1 || (l.cut[0] && l.cut[0].n > 1) ? "s" : ""}${w ? ` for ${esc(w.proj)}` : " for the rack"}</label>`;
     }
     const single = !rack && L.BUNDLES[l.id] && L.BUNDLES[l.id][0] === L.BUNDLES[l.id][1];
     const reasons = [["out", `Out of ${single ? l.id : l.ft + "' boards"}`], ["bad", "Bad boards"], ["other", "Other"]];
     const cant = !rack && l.cant ? `<div class="reasons"><span>Why?</span>${reasons.map(([k, t]) => `<button class="chip" data-act="cant-r" data-l="${l.lid}" data-r="${k}" aria-pressed="${l.reason === k}">${esc(t)}</button>`).join("")}
         ${l.reason === "other" ? `<input class="txt" data-cnote="${l.lid}" placeholder="A few words" maxlength="300" value="${esc(l.note)}">` : ""}
-        <button class="ghost" data-act="cant-go" data-l="${l.lid}">Plan again without them</button></div>` : "";
+        <button class="btn" data-act="cant-go" data-l="${l.lid}">Plan again without them</button></div>` : "";
     return `<div class="cl" data-line="${l.lid}" data-src="${dsrc}">${src}
       ${boardBar(P, l, R)}
       ${spareWords(l, R)}
       ${keep}
-      <div class="go target"><span>Pull <span class="n big2">${half(l.w)}"</span> of width</span>${rack ? `<span class="small">The rack should hold about ${half(l.lot.width)}" of these.</span>` : ""}</div>
-      <div class="go"><label for="w${l.lid}">Width pulled</label><input id="w${l.lid}" data-w="${l.lid}" inputmode="decimal" autocomplete="off" value="${esc(l.width)}"><span>in</span>
-        <button class="big" data-act="pulled" data-l="${l.lid}">Pulled</button>
-        ${rack ? `<button class="ghost" data-act="nothere" data-l="${l.lid}">Not there</button>` : `<button class="whyb" data-act="cant" data-l="${l.lid}">${l.cant ? "Never mind" : "Can't use these"}</button>`}
+      <div class="pullrow target"><span>Pull <span class="n big2">${half(l.w)}"</span> of width</span>${rack ? `<span class="fine">The rack should hold about ${half(l.lot.width)}" of these.</span>` : ""}</div>
+      <div class="pullrow"><label for="w${l.lid}">Width pulled</label><input id="w${l.lid}" data-w="${l.lid}" inputmode="decimal" autocomplete="off" value="${esc(l.width)}"><span>in</span>
+        <button class="go" data-act="pulled" data-l="${l.lid}">Pulled</button>
+        ${rack ? `<button class="btn" data-act="nothere" data-l="${l.lid}">Not there</button>` : `<button class="link" data-act="cant" data-l="${l.lid}">${l.cant ? "Never mind" : "Can't use these"}</button>`}
         ${l.err ? `<span class="err">${esc(l.err)}</span>` : ""}</div>
       ${rack ? `<label class="lastof"><input type="checkbox" data-last="${l.lid}" ${l.last ? "checked" : ""}> That's all there was of these</label>` : ""}${cant}</div>`;
   }
@@ -757,7 +605,7 @@ if (typeof document !== "undefined") (function () {
     const lost = P.boardIn ? Math.round((1 - P.pieceIn / P.boardIn) * 100) : 0, prem = R.prem;
     return `<div class="whybox">
       <p><b>This plan takes ${r1(P.bf)} bd ft from the bundles${P.rackBf > 0.05 ? ` and ${r1(P.rackBf)} from the offcut rack` : ""}.</b> ${P.oneBf != null && open.length ? `Cutting one size per board, with nothing from the rack, would take ${r1(P.oneBf)}.` : ""} ${P.boardIn ? `${lost}% of the board length pulled doesn't end up in today's pieces${open.some(l => l.credit) ? ", saved ends included" : ""}.` : ""}</p>
-      <div class="scroll"><table class="why"><tr><th>From</th><th>Each board</th><th>Left</th><th>Width</th><th>The end</th></tr>${rows}</table></div>
+      <div class="scroll"><table class="nums why"><tr><th>From</th><th>Each board</th><th>Left</th><th>Width</th><th>The end</th></tr>${rows}</table></div>
       <ol class="rules">
         <li>An extra top that fits comes before any lumber (Use first, above the cut list): the same wood, at least as thick, and each way the same size or at least ${num(R.extraTrim)}" bigger. A big top can make one smaller table or several.</li>
         <li>Offcuts on the rack come next: a good fit costs half, and the part wasted costs full price.</li>
@@ -770,12 +618,12 @@ if (typeof document !== "undefined") (function () {
   /** Use first: an extra top that fits shows above the cut list, with its number, and Use it, Won't work, Not there */
   function vExtraCard(k, s, L) {
     const ex = extrasOf(k, s, L.RULES, L.eff).slice(0, 2); if (!ex.length) return "";
-    return `<div class="card usefirst" data-usefirst="${esc(k)}"><p class="lbl" style="margin:0 0 4px">Use first: an extra top fits ${esc(s.item_code || "sheet " + s.sheet_number)}</p>${ex.map(m => {
+    return `<div class="card usefirst" data-usefirst="${esc(k)}"><h2 class="sec" style="margin:0 0 4px">Use first: an extra top fits ${esc(s.item_code || "sheet " + s.sheet_number)}</h2>${ex.map(m => {
       const q = Number(m.top.qty) || 0, from = m.x.from_project ? ` · from ${esc(m.x.from_project)}${m.x.from_item_code ? " " + esc(m.x.from_item_code) : ""}` : "";
       return `<div class="exrow"><span class="bigid n">${esc(exLabel(m.x))}</span><span><b>${esc(m.x.species)} · ${esc(exSize(m.x))}</b>
         <small>${esc(m.x.why_words || "")}${m.x.note ? ": " + esc(m.x.note) : ""} · on the extra-tops rack since ${esc(fmtDue(localDay(m.x.logged_at)))}${from}</small>
         <small>Makes ${m.n} of this sheet's ${q} top${q === 1 ? "" : "s"} (${esc(exWhat(m))}). Use it, and the cut list pulls lumber only for the rest.</small></span>
-        <span class="exbtn"><button class="big" data-act="ex-use" data-x="${esc(m.x.id)}" data-k="${esc(k)}">Use it</button><button class="ghost" data-act="ex-no" data-x="${esc(m.x.id)}" data-k="${esc(k)}">Won't work</button><button class="ghost" data-act="ex-gone" data-x="${esc(m.x.id)}" data-k="${esc(k)}">Not there</button></span></div>`;
+        <span class="exbtn"><button class="go" data-act="ex-use" data-x="${esc(m.x.id)}" data-k="${esc(k)}">Use it</button><button class="btn" data-act="ex-no" data-x="${esc(m.x.id)}" data-k="${esc(k)}">Won't work</button><button class="btn" data-act="ex-gone" data-x="${esc(m.x.id)}" data-k="${esc(k)}">Not there</button></span></div>`;
     }).join("")}${S.exErr && S.exErr.k === k ? `<p class="err" style="margin:6px 0 0">${esc(S.exErr.t)}</p>` : ""}</div>`;
   }
   function vPull(L) {
@@ -784,36 +632,36 @@ if (typeof document !== "undefined") (function () {
     const heads = cur.map(([k, s]) => {
       const sk = piecesOf(s, R).skipped, part = isPart(k) && !isDone(s, R);
       const skipTxt = sk.length ? `<small>Not planned here: ${esc([...new Set(sk.map(x => x.why))].join("; "))}. Tell the office.</small>` : "";
-      return `<div class="wohead"><div class="jobhead"><span style="flex:1"><b>${esc(s.item_code || "Sheet " + s.sheet_number)}</b><small>${esc(s.project_id)} · sheet ${s.sheet_number} · finish by ${esc(fmtDue(s.finish_by))}</small>${skipTxt}</span>
-        ${part ? `<button class="ghost" data-act="finish" data-k="${esc(k)}">Finished with this table</button>` : ""}</div>${pageHtml(s)}</div>`;
+      return `<div class="wohead"><div class="jobhead"><span style="flex:1">${jobLine(s)}<small>${itemLine(s)} · done by ${esc(fmtDue(s.finish_by))}</small>${skipTxt}</span>
+        ${part ? `<button class="btn" data-act="finish" data-k="${esc(k)}">Finished with this table</button>` : ""}</div>${pageHtml(s)}</div>`;
     }).join("");
     const cards = S.plans.map((P, pi) => {
       const tops = P.items.reduce((a, it) => a + it.tops, 0), lums = [...LP.GROUP_OWN[P.g], ...(LP.GROUP_ALSO[P.g] || [])].filter(l => L.STOCK[`${P.sp}|${l}`]);
       const head = `<div class="lh"><h2>${esc(spName(P.sp))} · ${esc(LP.GROUP_WORDS[P.g])} tops</h2><span>${tops} top${tops === 1 ? "" : "s"} · from ${esc(lums.join(" or ") || LP.GROUP_OWN[P.g][0])}</span></div>
-        ${P.sheets.length > 1 ? `<div class="forsheets">${P.sheets.map(k => { const s = sheetOf(k); return `<span class="fs">${snipHtml(s.png_path, s.pages_ready, true)}<span><b>${esc(s.item_code || "Sheet " + s.sheet_number)}</b><small>${esc(s.project_id)} · ${esc(descOf(s))}</small></span></span>`; }).join("")}</div>` : ""}
+        ${P.sheets.length > 1 ? `<div class="forsheets">${P.sheets.map(k => { const s = sheetOf(k); return `<span class="fs">${snipHtml(s.png_path, s.pages_ready, true)}<span><b>${esc(label(s))}</b><small>${esc(descOf(s))}</small></span></span>`; }).join("")}</div>` : ""}
         <div class="pieces">${P.items.map((it, i) => `<span><i style="background:${SIZECOL[i % SIZECOL.length]}"></i>${num(it.start)}" pieces · ${it.need > EPSW ? `${half(it.need)}" of width still to pull` : "covered"}</span>`).join("")}</div>`;
-      const unmet = (P.unmet || []).map(u => `<p class="warnbox">${u.fits ? `Not enough on hand for the ${num(u.start)}" pieces: ${half(u.need)}" of width short.` : `No stock fits the ${num(u.start)}" pieces. Split or special order.`} Tell the office.</p>`).join("");
-      const notes = (P.tight ? '<p class="warnbox" style="margin-top:8px">Stock is short, so this list takes boards a waiting job was counting on. The office is told when you pull.</p>' : "")
-        + (P.notes || []).map(n => `<p class="note" style="margin:6px 0 0">Kept back for a waiting job: about ${half(n.w)}" of ${esc(n.label)}${n.sheet ? ` for ${esc(n.sheet)}` : ""}.</p>`).join("");
+      const unmet = (P.unmet || []).map(u => `<p class="bad">${u.fits ? `Not enough on hand for the ${num(u.start)}" pieces: ${half(u.need)}" of width short.` : `No stock fits the ${num(u.start)}" pieces. Split or special order.`} Tell the office.</p>`).join("");
+      const notes = (P.tight ? '<p class="bad" style="margin-top:8px">Stock is short, so this list takes boards a waiting job was counting on. The office is told when you pull.</p>' : "")
+        + (P.notes || []).map(n => `<p class="sub" style="margin:6px 0 0">Kept back for a waiting job: about ${half(n.w)}" of ${esc(n.label)}${n.sheet ? ` for ${esc(n.sheet)}` : ""}.</p>`).join("");
       const hold = P.heldBack ? (P.askHold
         ? `<div class="reasons"><input class="txt" data-holdlead="${pi}" placeholder="Lead's name" maxlength="40" value="${esc(P.holdLead)}"><input class="txt" data-holdwhy="${pi}" placeholder="Why it's needed" maxlength="300" value="${esc(P.holdWhy)}" style="flex:1;min-width:200px">
-             <button class="ghost" data-act="hold-go" data-p="${pi}">Use the held stock</button><button class="whyb" data-act="hold" data-p="${pi}">Never mind</button>${P.holdErr ? `<span class="err">${esc(P.holdErr)}</span>` : ""}</div>`
-        : `<p class="note" style="margin:6px 0 0">13' and longer is at its minimum, so it is held for long tops (over ${num(R.longPiece)}"). <button class="whyb" style="padding:0" data-act="hold" data-p="${pi}">A lead can release it</button></p>`)
-        : (P.overrideHold ? `<p class="note" style="margin:6px 0 0">Held stock released: ${esc(P.overrideHold)}</p>` : "");
+             <button class="btn" data-act="hold-go" data-p="${pi}">Use the held stock</button><button class="link" data-act="hold" data-p="${pi}">Never mind</button>${P.holdErr ? `<span class="err">${esc(P.holdErr)}</span>` : ""}</div>`
+        : `<p class="sub" style="margin:6px 0 0">13' and longer is at its minimum, so it is held for long tops (over ${num(R.longPiece)}"). <button class="link" style="padding:0" data-act="hold" data-p="${pi}">A lead can release it</button></p>`)
+        : (P.overrideHold ? `<p class="sub" style="margin:6px 0 0">Held stock released: ${esc(P.overrideHold)}</p>` : "");
       const left = P.lines.some(l => !l.done);
       return `<div class="line" data-plan="${esc(P.gk)}">${head}${unmet}
         ${P.lines.map(l => vLine(P, l, L)).join("")}
-        ${!left && !(P.unmet || []).length ? '<p class="done" style="margin-top:12px">All pulled.</p>' : ""}
+        ${!left && !(P.unmet || []).length ? '<p class="good" style="margin-top:12px">All pulled.</p>' : ""}
         ${notes}${hold}
-        <button class="whyb" data-act="why" data-p="${pi}">${P.why ? "Hide the working" : "Why this plan?"}</button>${P.why ? vWhy(P, L) : ""}</div>`;
+        <button class="link" data-act="why" data-p="${pi}">${P.why ? "Hide the working" : "Why this plan?"}</button>${P.why ? vWhy(P, L) : ""}</div>`;
     }).join("");
     const left = S.plans.some(P => P.lines.some(l => !l.done));
-    return `<button class="ghost" data-act="back">‹ Back to the list</button>
+    return `<button class="back" data-act="back">${SFLook.icon("left")}Back to the list</button>
       <div class="pullgrid"><div class="woside"><div class="card">${heads}</div></div>
       <div class="cutside">${cur.map(([k, s]) => vExtraCard(k, s, L)).join("")}
-      <p class="note">Widths include the ${Math.round(R.allow * 100)}% allowance. Type the width you pulled.</p>
-      ${cards || (cur.some(([, s]) => !piecesOf(s, R).pieces.length) ? '<p class="warnbox">Nothing on this table can be planned here. Tell the office.</p>' : '<p class="done">Nothing left to pull for this table.</p>')}
-      ${left ? "" : '<div class="bar"><button class="big" data-act="back">Back to the list</button></div>'}</div></div>`;
+      <p class="sub">Widths include the ${Math.round(R.allow * 100)}% allowance. Type the width you pulled.</p>
+      ${cards || (cur.some(([, s]) => !piecesOf(s, R).pieces.length) ? '<p class="bad">Nothing on this table can be planned here. Tell the office.</p>' : '<p class="good">Nothing left to pull for this table.</p>')}
+      ${left ? "" : '<div class="footbar"><button class="go" data-act="back">Back to the list</button></div>'}</div></div>`;
   }
   function vStart(L) {
     const R = L.RULES, m = sheetMap(), today = localDay(Date.now()), F = (s) => s.finish_by || "9999-12-31";
@@ -824,19 +672,19 @@ if (typeof document !== "undefined") (function () {
     const row = ({ k, s }) => {
       const fin = isDone(s, R), pp = piecesOf(s, R), tops = topsCount(s), ex = fin ? [] : extrasOf(k, s, R, L.eff);
       const waiting = S.outbox.some(e => (e.alloc || []).some(a => a[0] === k));
-      const pill = (fin ? '<span class="pill ok">Pulled</span>' : isPart(k) ? '<span class="pill part">Part pulled</span>' : "")
-        + (ex.length ? `<span class="pill part">Extra top may fit: ${esc(exLabel(ex[0].x))}</span>` : "")
-        + (waiting ? '<span class="pill">Waiting to send</span>' : "")
-        + (pp.skipped.length ? `<span class="pill part">${pp.pieces.length ? "Some tops not planned" : "Can't be planned"}: tell the office</span>` : "");
+      const pill = (fin ? '<span class="tag ok">Pulled</span>' : isPart(k) ? '<span class="tag warn">Part pulled</span>' : "")
+        + (ex.length ? `<span class="tag warn">Extra top may fit: ${esc(exLabel(ex[0].x))}</span>` : "")
+        + (waiting ? '<span class="tag">Waiting to send</span>' : "")
+        + (pp.skipped.length ? `<span class="tag warn">${pp.pieces.length ? "Some tops not planned" : "Can't be planned"}: tell the office</span>` : "");
       return `<button class="sh${fin ? " fin" : ""}" data-act="open" data-k="${esc(k)}" ${fin ? "disabled" : ""}>
-        <span class="due"><small>Finish by</small><b>${esc(fmtDue(s.finish_by))}</b></span>
-        <span class="meta"><b>${esc(s.item_code || "Sheet " + s.sheet_number)}</b><small>${esc(descOf(s))}</small><small>${esc(s.project_id)} · sheet ${s.sheet_number}</small><span class="pills">${pill}</span></span>
+        <span class="due"><small>Done by</small><b>${esc(fmtDue(s.finish_by))}</b></span>
+        <span class="meta">${jobLine(s)}<small>${itemLine(s)}</small><small>${esc(descOf(s))}</small><span class="pills">${pill}</span></span>
         ${snipHtml(s.png_path, s.pages_ready)}<span class="cnt n">${tops}<small>top${tops === 1 ? "" : "s"}</small></span></button>`;
     };
-    return `<p class="lbl">Tables to start, next due first</p>
-      <p class="note">Tap the table you're starting. Its cut list looks at every job waiting, the extra tops, the offcut rack and the bundles on hand before it sends you to a bundle.</p>
-      <div class="list" id="sheetList">${open.map(row).join("") || '<p class="note" style="padding:14px 16px;margin:0">Nothing is waiting for lumber.</p>'}</div>
-      ${done.length ? `<p class="lbl" style="margin-top:18px">Pulled today</p><div class="list">${done.map(row).join("")}</div>` : ""}`;
+    return `<h2 class="sec">Tables to start, next due first</h2>
+      <p class="sub">Tap the table you're starting. Its cut list looks at every job waiting, the extra tops, the offcut rack and the bundles on hand before it sends you to a bundle.</p>
+      <div class="list" id="sheetList">${open.map(row).join("") || '<p class="sub" style="padding:14px 16px;margin:0">Nothing is waiting for lumber.</p>'}</div>
+      ${done.length ? `<h2 class="sec" style="margin-top:18px">Pulled today</h2><div class="list">${done.map(row).join("")}</div>` : ""}`;
   }
 
   // ---------- Full Custom ----------
@@ -849,12 +697,12 @@ if (typeof document !== "undefined") (function () {
     const rg = rangeOf(f.range), fts = rg ? (rg.long_ft === rg.short_ft ? [rg.long_ft] : [rg.short_ft, rg.long_ft]) : [];
     if (!fts.includes(Number(f.ft))) f.ft = fts.length ? String(fts[fts.length - 1]) : "";
     const row = (s) => `<label class="sh pick"><input type="radio" name="ffsheet" data-ffsheet="${esc(skey(s))}" ${f.sheet === skey(s) ? "checked" : ""}>
-        <span class="meta"><b>${esc(s.item_code || "Sheet " + s.sheet_number)}</b><small>${esc(descOf(s))}</small><small>${esc(s.project_id)} · sheet ${s.sheet_number}</small></span>${snipHtml(s.png_path, s.pages_ready, true)}</label>`;
+        <span class="meta">${jobLine(s)}<small>${itemLine(s)}</small><small>${esc(descOf(s))}</small></span>${snipHtml(s.png_path, s.pages_ready, true)}</label>`;
     return `<div class="card"><h2>Full Custom</h2>
-      <p class="note">Pull lumber for Full Custom solid wood and case parts. It comes off on hand like any pull, with no cut list, and is kept out of Milling's scrap rate.</p>
-      <p class="lbl">For</p>
-      <div class="list picklist">${fc.map(row).join("") || '<p class="note" style="padding:12px 16px;margin:0">No Full Custom sheets in production.</p>'}${f.others ? other.map(row).join("") : ""}</div>
-      <button class="whyb" data-act="ffothers">${f.others ? "Only Full Custom sheets" : "Another department's sheet"}</button>
+      <p class="sub">Pull lumber for Full Custom solid wood and case parts. It comes off on hand like any pull, with no cut list, and is kept out of Milling's scrap rate.</p>
+      <h2 class="sec">For</h2>
+      <div class="list picklist">${fc.map(row).join("") || '<p class="sub" style="padding:12px 16px;margin:0">No Full Custom sheets in production.</p>'}${f.others ? other.map(row).join("") : ""}</div>
+      <button class="link" data-act="ffothers">${f.others ? "Only Full Custom sheets" : "Another department's sheet"}</button>
       <div class="form">
         <label>Wood<select data-ff="item">${woods.map(i => `<option value="${i.id}" ${i.id === f.item ? "selected" : ""}>${esc(i.name)}</option>`).join("")}</select></label>
         <label>Bundle<select data-ff="range">${ranges.map(r => `<option value="${esc(r.key)}" ${r.key === f.range ? "selected" : ""}>${esc(r.key)} · ${Math.round(onHandNow(L.eff, f.item, r.key)).toLocaleString()} bd ft</option>`).join("")}</select></label>
@@ -862,7 +710,7 @@ if (typeof document !== "undefined") (function () {
         <label>Boards taken (if counted)<input data-ff="boards" inputmode="numeric" autocomplete="off" value="${esc(f.boards)}"></label>
         <label>Width pulled, in<input data-ff="width" inputmode="decimal" autocomplete="off" value="${esc(f.width)}"></label>
       </div>
-      <button class="big" data-act="free">Pulled</button> ${f.err ? `<span class="err">${esc(f.err)}</span>` : ""}</div>`;
+      <button class="go" data-act="free">Pulled</button> ${f.err ? `<span class="err">${esc(f.err)}</span>` : ""}</div>`;
   }
 
   // ---------- the offcut rack ----------
@@ -883,28 +731,28 @@ if (typeof document !== "undefined") (function () {
       }).join("");
       if (!rows) return "";
       const from = g === '1"' ? "6/4 or 8/4 offcuts, planed down" : g === '1.5"' ? "7/4 or 8/4 offcuts" : "6/4 offcuts; small sizes also from 8/4, planed down";
-      return `<div class="card"><h2>${esc(spName(sp))} · ${esc(LP.GROUP_WORDS[g])}</h2><p class="note" style="margin-top:0">From ${from}.</p>
-        <div class="scroll"><table class="rackt"><tr><th>Size</th><th>On the rack</th><th>Worth keeping</th><th></th></tr>${rows}</table></div></div>`;
+      return `<div class="card"><h2>${esc(spName(sp))} · ${esc(LP.GROUP_WORDS[g])}</h2><p class="sub" style="margin-top:0">From ${from}.</p>
+        <div class="scroll"><table class="nums rackt"><tr><th>Size</th><th>On the rack</th><th>Worth keeping</th><th></th></tr>${rows}</table></div></div>`;
     }).join("");
     const lots = L.RACK.filter(l => l.width > 0.25).map(l => {
       const it = itemById(l.item_id), b = pl.bestHome(l.key, l.len);
-      return `<tr><td>${esc(it ? it.name : l.key)}</td><td class="n">${num(l.len)}"</td><td class="n">${num(Math.round(l.width * 10) / 10)}"</td><td>${l.homeName ? esc(l.homeName) : b ? esc(b.h.name) + (b.h.q > 0 ? ` · ${esc(b.h.waiting[0].proj)} is waiting` : "") : "no regular size; use it on a small job or scrap it"}</td><td><button class="ghost" data-act="rack-gone" data-item="${l.item_id}" data-len="${l.len}">Gone</button></td></tr>`;
+      return `<tr><td>${esc(it ? it.name : l.key)}</td><td class="n">${num(l.len)}"</td><td class="n">${num(Math.round(l.width * 10) / 10)}"</td><td>${l.homeName ? esc(l.homeName) : b ? esc(b.h.name) + (b.h.q > 0 ? ` · ${esc(b.h.waiting[0].proj)} is waiting` : "") : "no regular size; use it on a small job or scrap it"}</td><td><button class="btn" data-act="rack-gone" data-item="${l.item_id}" data-len="${l.len}">Gone</button></td></tr>`;
     }).join("");
     const woods = (D().items || []).filter(i => LP.NOM[i.stock]);
     if (!woods.some(i => i.id === S.ra.item)) S.ra.item = (woods.find(i => /6\/4/.test(i.stock)) || woods[0] || {}).id || null;
-    return `<p class="lbl">Offcut rack</p>
-      <p class="note">An end is worth saving when a job waiting in production needs that size, or when it is a size the shop makes often and the rack holds less than about ${num(R.keepWeeks)} weeks of it. Widths are inches of top width; "about" is how many tops or boards that makes.</p>
+    return `<h2 class="sec">Offcut rack</h2>
+      <p class="sub">An end is worth saving when a job waiting in production needs that size, or when it is a size the shop makes often and the rack holds less than about ${num(R.keepWeeks)} weeks of it. Widths are inches of top width; "about" is how many tops or boards that makes.</p>
       <div class="card"><h2>What the rack should hold</h2>
-        <p class="note" style="margin-top:0">This is the app's count: ends saved with a pull, minus what cut lists have used. Tap Gone when an offcut isn't there, and add what the count is missing.</p>
-        <div class="scroll log"><table><tr><th>Wood</th><th>Length</th><th>Width</th><th>Filed for</th><th></th></tr>${lots || '<tr><td colspan="5">Nothing on the rack.</td></tr>'}</table></div>
-        <p class="lbl">Add an offcut</p>
+        <p class="sub" style="margin-top:0">This is the app's count: ends saved with a pull, minus what cut lists have used. Tap Gone when an offcut isn't there, and add what the count is missing.</p>
+        <div class="scroll log"><table class="nums"><tr><th>Wood</th><th>Length</th><th>Width</th><th>Filed for</th><th></th></tr>${lots || '<tr><td colspan="5">Nothing on the rack.</td></tr>'}</table></div>
+        <h2 class="sec">Add an offcut</h2>
         <div class="form" style="margin-top:0">
           <label>Wood<select data-ra="item">${woods.map(i => `<option value="${i.id}" ${i.id === S.ra.item ? "selected" : ""}>${esc(i.name)}</option>`).join("")}</select></label>
           <label>Length, in<input data-ra="len" inputmode="decimal" autocomplete="off" value="${esc(S.ra.len)}"></label>
           <label>Total width, in<input data-ra="width" inputmode="decimal" autocomplete="off" value="${esc(S.ra.width)}"></label>
-        </div><button class="big" data-act="rack-add">Add to the rack</button> ${S.ra.err ? `<span class="err">${esc(S.ra.err)}</span>` : ""}</div>
+        </div><button class="go" data-act="rack-add">Add to the rack</button> ${S.ra.err ? `<span class="err">${esc(S.ra.err)}</span>` : ""}</div>
       ${cards}
-      <button class="whyb" data-act="homes-all">${S.showAllHomes ? "Only the main sizes" : `Show every size${hidden ? ` (${hidden} more)` : ""}`}</button>`;
+      <button class="link" data-act="homes-all">${S.showAllHomes ? "Only the main sizes" : `Show every size${hidden ? ` (${hidden} more)` : ""}`}</button>`;
   }
 
   // ---------- on hand, and the settings ----------
@@ -921,19 +769,19 @@ if (typeof document !== "undefined") (function () {
     const F = (s) => s.finish_by || "9999-12-31", fits = {};
     const waiting = [...sheetMap().entries()].filter(([, s]) => !s.held).sort((a, b) => F(a[1]) < F(b[1]) ? -1 : F(a[1]) > F(b[1]) ? 1 : 0);
     for (const [k, s] of waiting) { if (isDone(s, R)) continue; for (const e of extrasOf(k, s, R, eff)) if (!fits[e.x.id]) fits[e.x.id] = { s, e }; }
-    const labelCard = S.exNew ? `<div class="card usefirst labelcard" id="exLabel"><p class="lbl" style="margin:0">Label it and put it on the rack</p>
+    const labelCard = S.exNew ? `<div class="card usefirst labelcard" id="exLabel"><h2 class="sec" style="margin:0">Label it and put it on the rack</h2>
       <div class="exrow"><span class="bigid n">${esc(S.exNew.label)}</span><span><b>Write ${esc(S.exNew.label)} on the underside.</b><small>Then put it on the extra-tops rack.</small>
-        <small>${esc(S.exNew.text)}</small></span><span class="exbtn"><button class="big" data-act="ex-ok">Done</button></span></div></div>` : "";
+        <small>${esc(S.exNew.text)}</small></span><span class="exbtn"><button class="go" data-act="ex-ok">Done</button></span></div></div>` : "";
     const rows = xs.map(x => { const ft = fits[x.id];
       return `<div class="exrow" data-rackx="${esc(x.id)}"><span class="bigid n">${esc(exLabel(x))}</span><span><b>${esc(x.species)} · ${esc(exSize(x))}</b>
         <small>${esc(x.why_words || "")}${x.note ? ": " + esc(x.note) : ""} · logged ${esc(fmtDue(localDay(x.logged_at)))}${x.by_name ? " by " + esc(x.by_name) : ""}${x.from_project ? " · from " + esc(x.from_project) + (x.from_item_code ? " " + esc(x.from_item_code) : "") : ""}</small>
-        <small>${ft ? `Fits ${esc(ft.s.item_code || "sheet " + ft.s.sheet_number)} (${esc(ft.s.project_id)}), finish by ${esc(fmtDue(ft.s.finish_by))}: makes ${ft.e.n} of its tops (${esc(exWhat(ft.e))})` : "Nothing waiting fits it yet"}</small></span>
-        <span class="exbtn"><button class="ghost" data-act="ex-toss" data-x="${esc(x.id)}">Thrown out</button></span></div>`; }).join("");
+        <small>${ft ? `Fits ${esc(label(ft.s))}, done by ${esc(fmtDue(ft.s.finish_by))}: makes ${ft.e.n} of its tops (${esc(exWhat(ft.e))})` : "Nothing waiting fits it yet"}</small></span>
+        <span class="exbtn"><button class="btn" data-act="ex-toss" data-x="${esc(x.id)}">Thrown out</button></span></div>`; }).join("");
     const sheets = [...(D().sheets || [])].sort((a, b) => String(a.project_id).localeCompare(String(b.project_id)) || a.sheet_number - b.sheet_number);
     const woods = [...new Set((D().items || []).map(i => i.species).filter(Boolean))].sort();
     const opt = (v, t, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? "selected" : ""}>${esc(t)}</option>`;
     const form = `<div class="card" id="exForm"><h2>Log a top</h2>
-      <p class="note" style="margin-top:0">A top that failed or was left over. Measure what's usable: length runs with the grain. It gets the next number; then write it on the underside and put it on the rack. A record only: a remake is made as before.</p>
+      <p class="sub" style="margin-top:0">A top that failed or was left over. Measure what's usable: length runs with the grain. It gets the next number; then write it on the underside and put it on the rack. A record only: a remake is made as before.</p>
       <div class="form">
         <label>Why<select data-exf="why">${opt("", "Pick why", f.why)}${whys.map(w => opt(w.key, w.words, f.why)).join("")}</select></label>
         <label>From<select data-exf="sheet">${opt("", "Not on this list", f.sheet)}${sheets.map(x => opt(skey(x), `${x.project_id} · ${x.item_code || "sheet " + x.sheet_number} · sheet ${x.sheet_number}`, f.sheet)).join("")}</select></label>
@@ -943,10 +791,10 @@ if (typeof document !== "undefined") (function () {
         <label>Thickness it will clean up to, in<input data-exf="th" inputmode="decimal" autocomplete="off" value="${esc(f.th)}"></label>
         <label class="wide">Note${f.why === "other" ? " (a few words: needed for Other)" : " (if you like)"}<input data-exf="note" maxlength="300" autocomplete="off" value="${esc(f.note)}"></label>
       </div>
-      <button class="big" data-act="ex-log" ${f.busy ? "disabled" : ""}>${f.busy ? "Giving it a number…" : "Give it a number"}</button> <span class="note">Logged by ${esc(who.name || "")}</span> ${f.err ? `<span class="err">${esc(f.err)}</span>` : ""}</div>`;
+      <button class="go" data-act="ex-log" ${f.busy ? "disabled" : ""}>${f.busy ? "Giving it a number…" : "Give it a number"}</button> <span class="sub">Logged by ${esc(who.name || "")}</span> ${f.err ? `<span class="err">${esc(f.err)}</span>` : ""}</div>`;
     let tally;
-    if (!T) tally = `<div class="card" id="exTally"><h2>The count</h2><p class="note">Reading the count…</p></div>`;
-    else if (T.error) tally = `<div class="card" id="exTally"><h2>The count</h2><p class="warnbox">${esc(T.error)}</p></div>`;
+    if (!T) tally = `<div class="card" id="exTally"><h2>The count</h2><p class="sub">Reading the count…</p></div>`;
+    else if (T.error) tally = `<div class="card" id="exTally"><h2>The count</h2><p class="bad">${esc(T.error)}</p></div>`;
     else {
       const years = (T.years || []).length > 1 ? `<select data-exyear aria-label="Year">${T.years.map(y => opt(y, y, T.year)).join("")}</select>` : "";
       const bf = (v) => Math.round(Number(v) || 0).toLocaleString();
@@ -954,20 +802,20 @@ if (typeof document !== "undefined") (function () {
         : r.status === "rack" ? "On the rack" : `${EXGONE[r.status]}, ${esc(fmtDue(localDay(r.gone_at)))}${r.gone_by ? " (" + esc(r.gone_by) + ")" : ""}${r.gone_note ? ": " + esc(r.gone_note) : ""}`;
       const rec = (T.record || []).map(r => `<tr><td class="n">${esc(r.label)}</td><td class="l">${esc(r.species)} ${esc(exSize(r))}</td><td class="l">${esc(r.why_words || "")}${r.note ? ": " + esc(r.note) : ""}</td>
         <td class="l">${esc(fmtDue(localDay(r.logged_at)))}${r.by_name ? " · " + esc(r.by_name) : ""}${r.from_project ? " · from " + esc(r.from_project) + (r.from_item_code ? " " + esc(r.from_item_code) : "") : ""}</td><td class="l">${done(r)}</td>
-        <td><button class="ghost" data-act="ex-rec" data-id="${esc(r.id)}">Entered by mistake</button></td></tr>`).join("");
+        <td><button class="btn" data-act="ex-rec" data-id="${esc(r.id)}">Entered by mistake</button></td></tr>`).join("");
       tally = `<div class="card" id="exTally"><h2>${esc(T.year)} so far ${years}</h2>
         <div class="tally"><span class="lead"><b class="n">${T.reclaimed_pct == null ? "–" : T.reclaimed_pct + "%"}</b>reclaimed<small>${bf(T.reclaimed_bf)} of ${bf(T.logged_bf)} bd ft went back into a table</small></span>
           <span><b class="n">${T.logged}</b>tops logged<small>failed and extra together · ${bf(T.logged_bf)} bd ft</small></span>
           <span><b class="n">${T.reused}</b>reused<small>${bf(T.reclaimed_bf)} bd ft reclaimed</small></span>
           <span><b class="n">${T.lost}</b>thrown out or lost<small>${bf(T.lost_bf)} bd ft${T.not_there ? ` · ${T.not_there} not there` : ""}</small></span>
           <span><b class="n">${T.rack}</b>on the rack<small>${bf(T.rack_bf)} bd ft, not yet reclaimed</small></span></div>
-        <p class="note" style="margin:8px 0 0">Reclaimed is the board feet of the tables extra tops went into, over the board feet of every top logged in ${esc(T.year)}, at the lumber thickness each is made from. A top cut down to a smaller table reclaims only the smaller table. Labour isn't counted.</p>
-        ${rec ? `<div class="scroll log" style="margin-top:8px"><table id="exRecord"><tr><th>No.</th><th class="l">Top</th><th class="l">Why</th><th class="l">Logged</th><th class="l">What happened</th><th></th></tr>${rec}</table></div>` : '<p class="note">Nothing logged this year yet.</p>'}</div>`;
+        <p class="sub" style="margin:8px 0 0">Reclaimed is the board feet of the tables extra tops went into, over the board feet of every top logged in ${esc(T.year)}, at the lumber thickness each is made from. A top cut down to a smaller table reclaims only the smaller table. Labour isn't counted.</p>
+        ${rec ? `<div class="scroll log" style="margin-top:8px"><table class="nums" id="exRecord"><tr><th>No.</th><th class="l">Top</th><th class="l">Why</th><th class="l">Logged</th><th class="l">What happened</th><th></th></tr>${rec}</table></div>` : '<p class="sub">Nothing logged this year yet.</p>'}</div>`;
     }
-    return `${S.exMsg ? `<div class="banner">${esc(S.exMsg)} <button class="whyb" data-act="exmsg-ok">OK</button></div>` : ""}${labelCard}
-      <p class="lbl">Extra tops</p>
-      <p class="note">A top that failed or was left over gets a number, a label and a place on the extra-tops rack. When a table it fits is started, the lumber page offers it first: the same wood, at least as thick, each way the same size or at least ${num(R.extraTrim)}" bigger (On hand, Rules). Only the managers log tops and clear the rack; the lumber tablet uses them.</p>
-      <div class="card" id="exRack"><h2>On the rack <span class="n" style="font-size:22px;color:var(--ink2)">${xs.length}</span></h2>${rows || '<p class="note">No extra tops on the rack.</p>'}</div>
+    return `${S.exMsg ? `<div class="banner">${esc(S.exMsg)} <button class="link" data-act="exmsg-ok">OK</button></div>` : ""}${labelCard}
+      <h2 class="sec">Extra tops</h2>
+      <p class="sub">A top that failed or was left over gets a number, a label and a place on the extra-tops rack. When a table it fits is started, the lumber page offers it first: the same wood, at least as thick, each way the same size or at least ${num(R.extraTrim)}" bigger (On hand, Rules). Only the managers log tops and clear the rack; the lumber tablet uses them.</p>
+      <div class="card" id="exRack"><h2>On the rack <span class="n hl">${xs.length}</span></h2>${rows || '<p class="sub">No extra tops on the rack.</p>'}</div>
       ${form}${tally}`;
   }
   async function loadTally() {
@@ -1017,32 +865,32 @@ if (typeof document !== "undefined") (function () {
       const ids = Object.keys(st.r).sort((a, b) => (order[a] ?? 99) - (order[b] ?? 99)), h = L.planner.heldNow(st), tot = ids.reduce((a, id) => a + st.r[id], 0);
       const noRange = L.eff.on_hand.filter(o => o.item_id === st.item_id && !o.range_key && o.board_feet > 0.5).reduce((a, o) => a + o.board_feet, 0);
       const fl = outs.filter(p => p.item_id === st.item_id);
-      return `<div class="card"><h2>${esc(st.name)} <span class="n" style="font-size:22px;color:var(--ink2)">${Math.round(tot).toLocaleString()} bd ft</span></h2>
-        <div class="scroll hand"><table><tr>${ids.map(id => `<th>${esc(id)}</th>`).join("")}</tr><tr>${ids.map(id => `<td class="n" style="font-size:22px">${Math.round(st.r[id]).toLocaleString()}</td>`).join("")}</tr></table></div>
+      return `<div class="card"><h2>${esc(st.name)} <span class="n hl">${Math.round(tot).toLocaleString()} bd ft</span></h2>
+        <div class="scroll hand"><table class="nums"><tr>${ids.map(id => `<th>${esc(id)}</th>`).join("")}</tr><tr>${ids.map(id => `<td class="n">${Math.round(st.r[id]).toLocaleString()}</td>`).join("")}</tr></table></div>
         ${st.min ? `<p class="hold${h.held ? " flag" : ""}">13' and longer: ${Math.round(h.long)} bd ft, minimum ${Math.round(st.min)}. ${h.held ? "Held for long tops; Purchasing is flagged to reorder." : "Above the minimum."}</p>` : ""}
         ${noRange ? `<p class="hold flag">${Math.round(noRange)} bd ft delivered with no bundle range: on hand, but the cut list can't plan with it until the office gives it one.</p>` : ""}
         ${fl.map(p => `<p class="hold flag">Marked out of ${esc(p.range_key || "")} by ${esc(p.puller_name || p.by_name)} at ${esc(fmtTime(p.pulled_at))}; the office is told.</p>`).join("")}</div>`;
     }).join("");
     const pullers = D().pullers || [];
     const names = `<div class="card" id="namesCard"><h2>Who pulls wood</h2>
-      <p class="note" style="margin-top:0">The names in the list at the top. Every pull and rack entry is signed with the name picked there.${mgr ? "" : " A manager keeps this list."}</p>
-      ${pullers.map(p => mgr ? `<div class="namerow"><input data-pname="${p.id}" maxlength="40" value="${esc(p.name)}" aria-label="Name"><button class="ghost" data-act="pname-save" data-id="${p.id}">Save</button><button class="ghost" data-act="pname-off" data-id="${p.id}">Take off the list</button></div>`
-                             : `<div class="namerow"><span class="who">${esc(p.name)}</span></div>`).join("") || '<p class="note">Nobody yet.</p>'}
-      ${mgr ? `<div class="namerow"><input data-pname="new" maxlength="40" placeholder="A new name" aria-label="A new name"><button class="big" data-act="pname-add">Add</button></div>` : ""}</div>`;
+      <p class="sub" style="margin-top:0">The names in the list at the top. Every pull and rack entry is signed with the name picked there.${mgr ? "" : " A manager keeps this list."}</p>
+      ${pullers.map(p => mgr ? `<div class="namerow"><input data-pname="${p.id}" maxlength="40" value="${esc(p.name)}" aria-label="Name"><button class="btn" data-act="pname-save" data-id="${p.id}">Save</button><button class="btn" data-act="pname-off" data-id="${p.id}">Take off the list</button></div>`
+                             : `<div class="namerow"><span class="who">${esc(p.name)}</span></div>`).join("") || '<p class="sub">Nobody yet.</p>'}
+      ${mgr ? `<div class="namerow"><input data-pname="new" maxlength="40" placeholder="A new name" aria-label="A new name"><button class="go" data-act="pname-add">Add</button></div>` : ""}</div>`;
     const rf = S.rulesFull || [], byKey = Object.fromEntries(rf.map(r => [r.key, r]));
     const rules = `<div class="card" id="rulesCard"><h2>Rules the cut list follows</h2>
-      <p class="note" style="margin-top:0">Starting values to tune from the pull log.${mgr ? "" : " A manager changes them."}</p>
+      <p class="sub" style="margin-top:0">Starting values to tune from the pull log.${mgr ? "" : " A manager changes them."}</p>
       <div class="umix">${(rf.length ? RULE_ORDER.filter(k => byKey[k]) : []).map(k => { const r = byKey[k], [unit, sc] = RULE_SHOW[k] || ["", 1], v = num(Math.round(Number(r.value) * sc * 100) / 100);
         return `<div class="rulerow"><span><b>${esc(String(r.words).replace(/\s*\(0\.\d+ = \d+%\)/, ""))}</b><small>${Number(r.changes) > 0 ? `Set by ${esc(r.set_by_name)}, ${esc(fmtDue(localDay(r.set_at)))}` : "Starting value"}${Number(r.value) !== Number(r.starting) ? ` · started at ${num(Math.round(Number(r.starting) * sc * 100) / 100)}${unit === "%" ? "%" : " " + unit}` : ""}</small></span>
-          <span class="set">${mgr ? `<input data-rule="${k}" inputmode="decimal" value="${v}" aria-label="${esc(r.words)}"><span>${unit}</span><button class="ghost" data-act="rule-save" data-k="${k}">Save</button>` : `<b class="n" style="font-size:22px">${v}${unit === "%" ? "%" : " " + unit}</b>`}</span></div>`; }).join("") || '<p class="note">Reading the rules…</p>'}</div></div>`;
+          <span class="set">${mgr ? `<input data-rule="${k}" inputmode="decimal" value="${v}" aria-label="${esc(r.words)}"><span>${unit}</span><button class="btn" data-act="rule-save" data-k="${k}">Save</button>` : `<b class="n">${v}${unit === "%" ? "%" : " " + unit}</b>`}</span></div>`; }).join("") || '<p class="sub">Reading the rules…</p>'}</div></div>`;
     const mins = `<div class="card" id="minsCard"><h2>13' and longer to hold back</h2>
-      <p class="note" style="margin-top:0">At or below its minimum, a wood's 13'+ goes only to pieces over ${num(L.RULES.longPiece)}" until a lead releases it, and Purchasing is flagged to reorder. 0 for none.</p>
+      <p class="sub" style="margin-top:0">At or below its minimum, a wood's 13'+ goes only to pieces over ${num(L.RULES.longPiece)}" until a lead releases it, and Purchasing is flagged to reorder. 0 for none.</p>
       ${Object.values(L.STOCK).filter(st => L.LONGS.some(id => st.r[id] > 0) || st.min).map(st => `<div class="rulerow"><span><b>${esc(st.name)}</b><small>13'+ on hand: ${Math.round(L.planner.heldNow(st).long).toLocaleString()} bd ft</small></span>
-        <span class="set">${mgr ? `<input data-min="${st.item_id}" inputmode="decimal" value="${num(st.min || 0)}" aria-label="${esc(st.name)} minimum"><span>bd ft</span><button class="ghost" data-act="min-save" data-id="${st.item_id}">Save</button>` : `<b class="n" style="font-size:22px">${num(st.min || 0)} bd ft</b>`}</span></div>`).join("") || '<p class="note">No 13\'+ on hand.</p>'}</div>`;
-    return `${S.settingsMsg ? `<div class="banner">${esc(S.settingsMsg)}</div>` : ""}<p class="lbl">On hand by bundle</p>
-      <p class="note">${base.as_of ? `The ${esc(fmtDue(base.as_of))} count${base.source === "start" ? " (the count file)" : ""}, plus deliveries since, minus pulls` : "Deliveries and pulls"}, in board feet. A mixed bundle is taken as about ${Math.round((1 - L.RULES.short) * 100)}% its longer length. Deliveries are entered by bundle on the office's Inventory page; the month-end count resets these numbers.</p>
-      ${cards ? `<div class="handgrid">${cards}</div>` : '<p class="note">Nothing on hand yet.</p>'}
-      <p class="lbl">Settings</p>${names}${rules}${mins}`;
+        <span class="set">${mgr ? `<input data-min="${st.item_id}" inputmode="decimal" value="${num(st.min || 0)}" aria-label="${esc(st.name)} minimum"><span>bd ft</span><button class="btn" data-act="min-save" data-id="${st.item_id}">Save</button>` : `<b class="n">${num(st.min || 0)} bd ft</b>`}</span></div>`).join("") || '<p class="sub">No 13\'+ on hand.</p>'}</div>`;
+    return `${S.settingsMsg ? `<div class="banner">${esc(S.settingsMsg)}</div>` : ""}<h2 class="sec">On hand by bundle</h2>
+      <p class="sub">${base.as_of ? `The ${esc(fmtDue(base.as_of))} count${base.source === "start" ? " (the count file)" : ""}, plus deliveries since, minus pulls` : "Deliveries and pulls"}, in board feet. A mixed bundle is taken as about ${Math.round((1 - L.RULES.short) * 100)}% its longer length. Deliveries are entered by bundle on the office's Inventory page; the month-end count resets these numbers.</p>
+      ${cards ? `<div class="handgrid">${cards}</div>` : '<p class="sub">Nothing on hand yet.</p>'}
+      <h2 class="sec">Settings</h2>${names}${rules}${mins}`;
   }
 
   // ---------- today ----------
@@ -1059,7 +907,7 @@ if (typeof document !== "undefined") (function () {
     for (const p of t.pulls || []) {
       if (p.source === "extra") {           // an extra top used (build 3)
         const gone = !!p.voided_at || pending.has(p.id) || undone.has(p.list_id);
-        rows.push({ at: p.pulled_at, who: p.puller_name || p.by_name, for: (p.sheets || []).map(s => `${s.item_code || "sheet " + s.sheet_number} · ${s.project_id}`).join("; "),
+        rows.push({ at: p.pulled_at, who: p.puller_name || p.by_name, for: (p.sheets || []).map(s => `${s.project_id} · ${s.item_code || "sheet " + s.sheet_number}`).join("; "),
           from: `Extra top ${p.extra_label || ""}`, cut: (p.cut || []).map(c => `${c.n} × ${c.round ? num(c.w) + '" round' : num(c.w) + " × " + num(c.l)}`).join(" + "), width: null, bf: null,
           note: `${r1(p.reclaimed_bf || 0)} bd ft reclaimed`, state: gone ? (p.void_kind === "undo" || undone.has(p.list_id) ? "undone" : "gone") : "", mistake: gone ? null : { what: "line", id: p.id, row: p } });
         continue;
@@ -1069,7 +917,7 @@ if (typeof document !== "undefined") (function () {
         : p.end_action === "saved" ? `${num(p.end_len_in)}" end saved${p.end_for ? " for " + p.end_for : ""}` : p.end_action === "scrap" ? `${num(p.leftover_in || p.end_len_in || 0)}" end scrap`
         : allGone.has(p.id) ? "That was all there was" : "";
       const gone = !!p.voided_at || pending.has(p.id) || undone.has(p.list_id);
-      rows.push({ at: p.pulled_at, who: p.puller_name || p.by_name, for: (p.sheets || []).map(s => `${s.item_code || "sheet " + s.sheet_number} · ${s.project_id}`).join("; "), from,
+      rows.push({ at: p.pulled_at, who: p.puller_name || p.by_name, for: (p.sheets || []).map(s => `${s.project_id} · ${s.item_code || "sheet " + s.sheet_number}`).join("; "), from,
         cut: (p.cut || []).map(c => Array.from({ length: c.n || 1 }, () => `${num(c.start)}"`).join(" + ")).join(" + "), width: p.kind === "skip" ? null : Number(p.width_in), bf: p.kind === "skip" ? null : Number(p.board_feet),
         note, state: gone ? (p.void_kind === "undo" || undone.has(p.list_id) ? "undone" : "gone") : "", mistake: gone ? null : { what: "line", id: p.id, row: p } });
     }
@@ -1083,27 +931,27 @@ if (typeof document !== "undefined") (function () {
     const EK = { wont_work: "Won't work for this table", not_there: "Not on the extra-tops rack", tossed: "Thrown out (a manager)" };
     for (const e of t.extras || []) {
       const gone = !!e.voided_at || pending.has(e.id);
-      rows.push({ at: e.at, who: e.puller_name || e.by_name, for: e.project_id ? `${e.item_code || "sheet " + e.sheet_number} · ${e.project_id}` : "", from: `Extra top ${e.label}`, cut: "",
+      rows.push({ at: e.at, who: e.puller_name || e.by_name, for: e.project_id ? `${e.project_id} · ${e.item_code || "sheet " + e.sheet_number}` : "", from: `Extra top ${e.label}`, cut: "",
         width: null, bf: null, note: EK[e.kind] + (e.note ? ": " + e.note : ""), state: gone ? "gone" : "",
         mistake: gone || (e.kind === "tossed" && !mgr) ? null : { what: "extra", id: e.id, row: e } });
     }
     rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
     todayRows = rows;
-    const act = (x, i) => x.state === "wait" ? "Waiting to send" : x.state === "failed" ? `Couldn't send: ${esc(x.failed.reason)} <button class="ghost" data-act="retry" data-id="${x.failed.id}">Try again</button> <button class="ghost" data-act="dismiss" data-id="${x.failed.id}">Dismiss</button>`
-      : x.state === "undone" ? "Undone" : x.state === "gone" ? "Entered by mistake" : x.mistake ? `<button class="ghost" data-act="mistake" data-i="${i}">Entered by mistake</button>` : "";
-    const body = rows.map((x, i) => `<tr class="${x.state === "gone" || x.state === "undone" ? "gone" : x.state === "wait" || x.state === "failed" ? "wait" : ""}"><td>${esc(fmtTime(x.at))}</td><td>${esc(x.who || "")}</td><td>${esc(x.for || "")}</td><td>${esc(x.from || "")}</td><td>${esc(x.cut || "")}</td>
+    const act = (x, i) => x.state === "wait" ? "Waiting to send" : x.state === "failed" ? `Couldn't send: ${esc(x.failed.reason)} <button class="btn" data-act="retry" data-id="${x.failed.id}">Try again</button> <button class="btn" data-act="dismiss" data-id="${x.failed.id}">Dismiss</button>`
+      : x.state === "undone" ? "Undone" : x.state === "gone" ? "Entered by mistake" : x.mistake ? `<button class="btn" data-act="mistake" data-i="${i}">Entered by mistake</button>` : "";
+    const body = rows.map((x, i) => `<tr class="${x.state === "gone" || x.state === "undone" ? "gone" : x.state === "wait" || x.state === "failed" ? "wait" : ""}"><td>${esc(fmtTime(x.at))}</td><td>${esc(x.who || "")}</td><td>${esc(x.for || "").split("; ").map(f => `<span class="one">${f}</span>`).join("<br>")}</td><td>${esc(x.from || "")}</td><td>${esc(x.cut || "")}</td>
       <td class="n">${x.width == null ? "–" : num(x.width) + '"'}</td><td class="n">${x.bf == null ? "–" : r1(x.bf)}</td><td>${esc(x.note || "")}</td><td>${act(x, i)}</td></tr>`).join("");
-    return `<p class="lbl">Today</p><p class="note">Every pull is its own entry, from the last 24 hours. Nothing is deleted: a wrong one is marked, its board feet go back on hand, and any end it saved comes off the rack.</p>
-      ${rows.length ? `<div class="card scroll log"><table id="todayTable"><tr><th>Time</th><th>Who</th><th>For</th><th>From</th><th>Cut</th><th>Width</th><th>Bd ft</th><th>Note</th><th></th></tr>${body}</table></div>` : '<p class="note">No pulls yet today.</p>'}`;
+    return `<h2 class="sec">Today</h2><p class="sub">Every pull is its own entry, from the last 24 hours. Nothing is deleted: a wrong one is marked, its board feet go back on hand, and any end it saved comes off the rack.</p>
+      ${rows.length ? `<div class="card scroll log"><table class="nums" id="todayTable"><tr><th>Time</th><th>Who</th><th>For</th><th>From</th><th>Cut</th><th>Width</th><th>Bd ft</th><th>Note</th><th></th></tr>${body}</table></div>` : '<p class="sub">No pulls yet today.</p>'}`;
   }
 
   // ---------- around every screen ----------
   function vBanners() {
     const out = [];
-    if (S.offline) out.push(`<div class="banner dark">No signal. Pulls are saved on this tablet and send when the connection is back${S.data ? `; the list is what this tablet last had at ${esc(fmtTime(S.askedAt))}` : ""}.</div>`);
+    if (S.offline) out.push(`<div class="banner info">No signal. Pulls are saved on this tablet and send when the connection is back${S.data ? `; the list is what this tablet last had at ${esc(fmtTime(S.askedAt))}` : ""}.</div>`);
     else if (S.held) out.push(`<div class="banner">Saved on this tablet; the database couldn't take it just now and it will try again: ${esc(S.held)}</div>`);
-    if (S.failed.length) out.push(`<div class="banner">${S.failed.length} couldn't send. They're on the Today tab with what they were. <button class="ghost" data-act="tab" data-tab2="today">Today</button></div>`);
-    if (S.notice) out.push(`<div class="banner">${esc(S.notice)} <button class="whyb" data-act="notice-ok">OK</button></div>`);
+    if (S.failed.length) out.push(`<div class="banner">${S.failed.length} couldn't send. They're on the Today tab with what they were. <button class="btn" data-act="tab" data-tab2="today">Today</button></div>`);
+    if (S.notice) out.push(`<div class="banner">${esc(S.notice)} <button class="link" data-act="notice-ok">OK</button></div>`);
     if (S.data && !(D().pullers || []).length) out.push(`<div class="banner">Nobody is on the list of who pulls wood yet. A manager adds the names on On hand, under Who pulls wood.</div>`);
     return out.join("");
   }
@@ -1114,14 +962,14 @@ if (typeof document !== "undefined") (function () {
   function vProblem() {
     return `<div class="card"><h2>${S.problem.refused ? "This login can't open the lumber page" : "The lumber page can't open"}</h2>
       <p>${S.problem.refused ? "The lumber page is for the Lumber login, the logins given a Lumber tab and the managers. Sign out, then sign in with the Lumber login, or open the tablet app." : esc(S.problem.words)}</p>
-      <p><a href="index.html">Open the tablet app</a></p><button class="ghost" data-act="signout">Sign out</button></div>`;
+      <p><a href="index.html">Open the tablet app</a></p><button class="btn" data-act="signout">Sign out</button></div>`;
   }
   function signInView(msg) {
     $("tabs").hidden = true; $("pullerBox").hidden = true; $("conn").textContent = "";
-    app.innerHTML = `<form class="signin" id="sform"><h2>Sign in</h2><p class="note" style="margin:0">The lumber tablet signs in once and remembers it.</p>
+    app.innerHTML = `<form class="signin" id="sform"><h2>Sign in</h2><p class="sub" style="margin:0">The lumber tablet signs in once and remembers it.</p>
       <label for="sem">Email</label><input id="sem" type="email" autocomplete="username" required>
       <label for="spw">Password</label><input id="spw" type="password" autocomplete="current-password" required>
-      <button class="big" id="sgo">Sign in</button><p class="err" id="serr" ${msg ? "" : "hidden"}>${esc(msg || "")}</p></form>`;
+      <button class="go" id="sgo">Sign in</button><p class="err" id="serr" ${msg ? "" : "hidden"}>${esc(msg || "")}</p></form>`;
     $("sform").onsubmit = async (ev) => {
       ev.preventDefault(); const g = $("sgo"); g.disabled = true;
       let r; try { r = await db.auth.signInWithPassword({ email: $("sem").value.trim(), password: $("spw").value }); } catch (e) { r = { error: e }; }
@@ -1150,10 +998,10 @@ if (typeof document !== "undefined") (function () {
     const mgrTab = ready && !!(D().who && D().who.manager);
     $("tabExtras").hidden = !mgrTab;
     if (S.tab === "extras" && !mgrTab && ready) S.tab = "start";
-    document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
+    document.querySelectorAll("[data-tab]").forEach(b => { b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)); b.setAttribute("aria-current", String(b.dataset.tab === S.tab)); });
     chrome();
     if (S.problem && (S.problem.refused || !S.data)) { app.innerHTML = vProblem(); return; }
-    if (!S.data) { app.innerHTML = vBanners() + `<p class="note">${S.offline ? "No signal, and this tablet has no list saved yet. It opens once the tablet has signal." : "Opening…"}</p>` + vFoot(); return; }
+    if (!S.data) { app.innerHTML = vBanners() + `<p class="sub">${S.offline ? "No signal, and this tablet has no list saved yet. It opens once the tablet has signal." : "Opening…"}</p>` + vFoot(); return; }
     const L = buildL();
     const body = S.tab === "start" ? (S.mode === "pull" ? vPull(L) : vStart(L)) : S.tab === "free" ? vFree(L) : S.tab === "rack" ? vRack(L) : S.tab === "hand" ? vHand(L)
       : S.tab === "extras" ? vExtras(L) : vToday();
@@ -1174,9 +1022,9 @@ if (typeof document !== "undefined") (function () {
   function drawModal() {
     const el = $("modal"), m = S.modal;
     if (!m) { el.innerHTML = ""; return; }
-    el.innerHTML = `<div class="ovl"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mdlH"><h3 id="mdlH">${esc(m.title)}</h3><p>${esc(m.text)}</p>
+    el.innerHTML = `<div class="ovl"><div class="mdl" role="dialog" aria-modal="true" aria-labelledby="mdlH"><h3 id="mdlH">${esc(m.title)}</h3><p>${esc(m.text)}</p>
       ${m.ask ? `<input class="txt" id="mdlText" style="width:100%" placeholder="${esc(m.ask)}" maxlength="300">` : ""}
-      <div class="btns"><button class="ghost" data-act="mdl-no">Cancel</button><button class="big" data-act="mdl-yes">${esc(m.yes)}</button></div></div></div>`;
+      <div class="mdl-btns"><button class="btn" data-act="mdl-no">Cancel</button><button class="go" data-act="mdl-yes">${esc(m.yes)}</button></div></div></div>`;
   }
   const ask = (m) => { S.modal = m; drawModal(); };
 

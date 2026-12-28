@@ -49,6 +49,7 @@
   .floor .ft{display:flex; align-items:baseline; white-space:nowrap}
   .floor h2{margin:0; font-size:3.2rem; font-weight:600; color:#C2BAA0}
   .floor .pct{margin-left:auto; font-size:6rem; font-weight:700; line-height:1}
+  .floor .pct b{display:inline-block; font-weight:inherit}
   .floor .pct small{font-size:.5em; font-weight:600; margin-left:.6rem}
   .floor .bar{position:relative; height:4.6rem; background:#39415C; border-radius:1rem; overflow:hidden; margin:1.3rem 0 1.1rem}
   .floor .bar i{position:absolute; top:0; bottom:0}
@@ -92,7 +93,7 @@
   .keyline{display:inline-block; width:.6rem; height:3rem; background:#C2BAA0; border-radius:.3rem; vertical-align:-.6rem; margin:0 .8rem 0 1.6rem}
 
   /* coming up (tv_coming.sql, 20 Oct): the next 10 jobs on the floor by Monday's delivery date. Words only, no colour. */
-  .coming{flex:1 1 auto; margin-left:2rem; padding:1.6rem 2.8rem 1.2rem; display:flex; flex-direction:column; min-width:0; min-height:0}
+  .coming{position:relative; overflow:hidden; flex:1 1 auto; margin-left:2rem; padding:1.6rem 2.8rem 1.2rem; display:flex; flex-direction:column; min-width:0; min-height:0}
   .coming .ch{display:flex; align-items:baseline; white-space:nowrap; padding-bottom:1rem; border-bottom:.2rem solid #39415C}
   .coming .ch h2{margin:0; font-size:3.4rem; font-weight:600; color:#C2BAA0}
   .coming .ch span{margin-left:auto; font-size:2.8rem; color:#A3A9BC}
@@ -135,6 +136,7 @@
 </head>
 <body>
 <div id="app"></div>
+<script src="sf-holidays.js"></script>
 <button class="full" id="full" hidden>Full screen</button>
 
 <script>
@@ -268,7 +270,21 @@ function sfMarkPdf(PDFLib, doc) {
    link it shows nothing. This page makes one request to the database and needs no library, so it runs on
    older smart-TV browsers. Its second lock (the database says live or test) comes in that one request. */
 
-var TV_VERSION = "2026-12-13.1";
+var TV_VERSION = "2026-12-26.5";
+
+/* ===== ANIMATIONS (23 Dec 2026): every setting for the TV is here (the tablets have theirs at the top of index.html) =====
+   Looks only: the numbers are on the screen first, and an older TV that can't do it shows them as before. */
+var TV_MOTION = {
+  on: true,        // false: none
+  number: 700,     // the percent done, rolling up (thousandths of a second; 0: off)
+  bar: 1000,       // the floor's bar growing
+  list: 1000,      // Coming up: a job leaving, the rest moving up
+  truck: 6500,     // our truck crossing with the job's name, when a delivery is marked done
+  finished: 5000,  // the table coming together, when a job's last piece is through the shop
+  fall: 15000,     // on a holiday: snow, leaves, hearts… behind the words
+  fallEvery: 10    // …once every this many minutes
+};
+
 var REFRESH_SECONDS = 30;     // how often the numbers are fetched
 var HIDE_AFTER_SECONDS = 90;  // with no connection this long, the numbers are hidden rather than shown stale
 var PICTURE_SECONDS = 20;     // in its new home: how long each picture stays
@@ -359,8 +375,10 @@ function tripText(t, todayIso) {
 }
 
 var DAYNAME = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-/** "Delivered today", "Delivered yesterday", "Delivered Tuesday" (inside a week), then "Delivered Oct 2". */
-function deliveredWords(iso, todayIso) {
+/** "Delivered today", "Delivered yesterday", "Delivered Tuesday" (inside a week), then "Delivered Oct 2"; "Picked up ..." for a pickup. */
+function isPickup(kind) { return kind === "shipping" || kind === "customer_pickup"; }
+function deliveredWords(iso, todayIso, kind) {
+  if (isPickup(kind)) return deliveredWords(iso, todayIso).replace("Delivered", "Picked up");
   if (!iso) return "Delivered";
   var n = Math.round(dayNumber(todayIso) - dayNumber(iso));
   var p = String(iso).slice(0, 10).split("-");
@@ -600,6 +618,68 @@ if (typeof document !== "undefined") (function () {
           || '<span class="trip"><span class="p">Nothing scheduled in the next 7 days</span></span>') +
         '</div><span class="more" id="more"></span></div>' : "");
     fit();
+    try { moveOn(m); } catch (e) {}          // animations: always last, and never an error
+    dressUp();
+  }
+
+  /* ---- Animations: how they work (settings: TV_MOTION, at the top of this script) ----
+     The screen is redrawn every 10 seconds and whenever a picture comes in, so what is playing is kept here with the time it
+     started and picked up again on the new screen. Each one compares what is on screen with what was there before. */
+  var shown = null, playing = [];
+  function canMove(ms) {
+    if (!TV_MOTION.on || !(ms > 0) || typeof Element.prototype.animate !== "function" || document.hidden) return false;
+    try { return !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return true; }
+  }
+  function begin(kind, ms, make) {
+    if (!canMove(ms)) return;
+    playing = playing.filter(function (x) { return x.kind !== kind; });
+    playing.push({ kind: kind, ms: ms, at: Date.now(), make: make });
+  }
+  function run(el, frames, ms, ease, after) {
+    var a = el.animate(frames, { duration: ms, easing: ease || "cubic-bezier(.2,.7,.3,1)", fill: after ? "both" : "backwards" });
+    if (after) a.onfinish = after;
+    return a;
+  }
+  function moveOn(m) {
+    var d = m.donut, tot = Math.max(d.total, 1), was = shown;
+    var keys = m.coming.map(function (c) { return c.p + "|" + c.name; });
+    shown = { pct: d.pct, done: d.finished / tot, ready: d.ready / tot, keys: keys, html: [].slice.call(app.querySelectorAll(".coming .crow")).map(function (x) { return x.outerHTML; }) };
+    if (was) {
+      if (was.pct !== shown.pct) (function (up) {
+        begin("number", TV_MOTION.number, function (ms) { var b = app.querySelector(".floor .pct b"); return b ? [run(b, [{ transform: "translateY(" + 45 * up + "%)", opacity: 0 }, { transform: "none", opacity: 1 }], ms)] : []; });
+      })(shown.pct > was.pct ? 1 : -1);
+      if (was.done !== shown.done || was.ready !== shown.ready) (function (o, n) {
+        begin("bar", TV_MOTION.bar, function (ms) {
+          var bar = app.querySelector(".floor .bar"), a = bar && bar.querySelector(".done"), b = bar && bar.querySelector(".ready"), w = bar ? bar.clientWidth : 0, out = [];
+          if (a && n.done > 0) { a.style.transformOrigin = "0 50%"; out.push(run(a, [{ transform: "scaleX(" + o.done / n.done + ")" }, { transform: "none" }], ms)); }
+          if (b && n.ready > 0) { b.style.transformOrigin = "0 50%"; out.push(run(b, [{ transform: "translateX(" + (o.done - n.done) * w + "px) scaleX(" + o.ready / n.ready + ")" }, { transform: "none" }], ms)); }
+          return out;
+        });
+      })(was, shown);
+      var gone = was.keys.filter(function (k) { return keys.indexOf(k) < 0; }), came = keys.filter(function (k) { return was.keys.indexOf(k) < 0; });
+      if ((gone.length || came.length) && gone.length <= 2 && came.length <= 2) (function (o, n) {      // a new day changes most of the list: no show
+        begin("list", TV_MOTION.list, function (ms) {
+          var box = app.querySelector(".coming"), rows = box ? [].slice.call(box.querySelectorAll(".crow")) : [], out = [];
+          if (!rows.length) return out;
+          var h = rows[0].offsetHeight, top0 = rows[0].offsetTop;
+          rows.forEach(function (row, i) {
+            var at = o.keys.indexOf(n.keys[i]);
+            if (at < 0) out.push(run(row, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .4 }, { opacity: 1, offset: 1 }], ms));
+            else if (at !== i) out.push(run(row, [{ transform: "translateY(" + (at - i) * h + "px)", offset: 0 }, { transform: "translateY(" + (at - i) * h + "px)", offset: .35 }, { transform: "none", offset: 1 }], ms));
+          });
+          gone.forEach(function (k) {
+            var at = o.keys.indexOf(k), g = document.createElement("div"); g.innerHTML = o.html[at] || ""; g = g.firstChild; if (!g) return;
+            g.setAttribute("aria-hidden", "true"); g.style.position = "absolute"; g.style.top = top0 + at * h + "px"; g.style.height = h + "px"; g.style.left = rows[0].offsetLeft + "px"; g.style.width = rows[0].offsetWidth + "px"; g.style.maxHeight = "none";
+            box.appendChild(g);
+            out.push(run(g, [{ transform: "none", opacity: 1 }, { transform: "translateX(70%)", opacity: 0 }], ms * .5, "cubic-bezier(.5,0,.8,.4)", function () { if (g.parentNode) g.parentNode.removeChild(g); }));
+          });
+          return out;
+        });
+      })(was, shown);
+    }
+    var now = Date.now();
+    playing = playing.filter(function (x) { return now - x.at < x.ms; });
+    playing.forEach(function (x) { try { x.make(x.ms).forEach(function (a) { a.currentTime = now - x.at; }); } catch (e) {} });
   }
 
   /** All work on the floor as one bar (20 Oct, in place of the donut): how much is done, and what can be worked on now.
@@ -607,7 +687,7 @@ if (typeof document !== "undefined") (function () {
   function floorHtml(d, tot) {
     function pc(v) { return (Math.round(v / tot * 10000) / 100) + "%"; }
     if (!d.total) return '<div class="panel floor"><div class="ft"><h2>All work on the floor</h2></div><div class="bar"></div><div class="fs"><span>Nothing on the floor right now</span></div></div>';
-    return '<div class="panel floor"><div class="ft"><h2>All work on the floor</h2><span class="pct cond">' + d.pct + '%<small>done</small></span></div>' +
+    return '<div class="panel floor"><div class="ft"><h2>All work on the floor</h2><span class="pct cond"><b>' + d.pct + '%</b><small>done</small></span></div>' +
       '<div class="bar" role="img" aria-label="' + d.pct + ' percent done"><i class="done" style="left:0;width:' + pc(d.finished) + ';background:#00B4B2"></i>' +
         '<i class="ready" style="left:' + pc(d.finished) + ';width:' + pc(d.ready) + ';background:#ED5E0F"></i></div>' +
       '<div class="fs">' + fmt(d.ready) + (d.ready === 1 ? ' piece' : ' pieces') + ' ready to work on now <span>· ' + fmt(d.waiting) + ' waiting on an earlier step</span></div></div>';
@@ -627,18 +707,18 @@ if (typeof document !== "undefined") (function () {
     var h = homePick(m.home, pics, Date.now(), PICTURE_SECONDS);
     var body, cap;
     if (!h) {
-      body = '<div class="waiting">Pictures of finished work appear here after the first white glove delivery</div>';
-      cap = '<div class="l1"><span class="w">White glove deliveries, last 14 days</span></div>';
+      body = '<div class="waiting">Pictures of finished work appear here after the next delivery or pickup</div>';
+      cap = '<div class="l1"><span class="w">Deliveries and pickups, last 14 days</span></div>';
     } else if (!h.loaded) {
       body = '<div class="waiting">Loading a picture…</div>';
-      cap = '<div class="l1"><span class="p cond">' + esc(short(h.item.project_id)) + '</span><span class="w">' + esc(deliveredWords(h.item.delivered_on, m.today)) + '</span></div>';
+      cap = '<div class="l1"><span class="p cond">' + esc(short(h.item.project_id)) + '</span><span class="w">' + esc(deliveredWords(h.item.delivered_on, m.today, h.item.kind)) + '</span></div>';
     } else {
-      body = '<div class="img' + (tall[h.item.id] ? ' tall' : '') + '" role="img" aria-label="A table delivered on ' + esc(h.item.project_id) + '" style="background-image:url(data:image/jpeg;base64,' + pics[h.item.id] + ')"></div>';
-      cap = '<div class="l1"><span class="p cond">' + esc(short(h.item.project_id)) + '</span><span class="w">' + esc(deliveredWords(h.item.delivered_on, m.today)) + '</span></div>' +
-            '<div class="l2"><span>' + (h.item.tables ? h.item.tables + (h.item.tables === 1 ? ' table delivered' : ' tables delivered') : '') + '</span>' +
+      body = '<div class="img' + (tall[h.item.id] ? ' tall' : '') + '" role="img" aria-label="A table that went out on ' + esc(h.item.project_id) + '" style="background-image:url(data:image/jpeg;base64,' + pics[h.item.id] + ')"></div>';
+      cap = '<div class="l1"><span class="p cond">' + esc(short(h.item.project_id)) + '</span><span class="w">' + esc(deliveredWords(h.item.delivered_on, m.today, h.item.kind)) + '</span></div>' +
+            '<div class="l2"><span>' + (h.item.tables ? h.item.tables + (h.item.tables === 1 ? ' table ' : ' tables ') + (isPickup(h.item.kind) ? 'picked up' : 'delivered') : '') + '</span>' +
             '<span class="n">' + (h.index + 1) + ' of ' + m.home.length + '</span></div>';
     }
-    return '<div class="panel home"><div class="pic">' + body + '</div><div class="tag">In its new home</div><div class="cap">' + cap + '</div></div>';
+    return '<div class="panel home"><div class="pic">' + body + '</div><div class="tag">' + (!h || !h.item.kind || h.item.kind === 'delivery' ? 'In its new home' : 'On its way to a new home') + '</div><div class="cap">' + cap + '</div></div>';
   }
 
   // department names and big numbers shrink to fit; trips that don't fit whole become "and n more"
@@ -675,11 +755,60 @@ if (typeof document !== "undefined") (function () {
       if (data.ok === false) { store.set("key", null); return msg("This TV link doesn't work any more", data.reason); }
       var wrong = sfDatabaseProblem(data.site || "missing");     // a database from before 17 Nov sends no site: it can only be live
       if (wrong) { stopped = true; snap = null; return msg("Stop: wrong database", wrong); }
-      snap = data; lastOkAt = Date.now(); failing = false;
+      var was = snap; snap = data; lastOkAt = Date.now(); failing = false;
       for (var id in pics) if (pics[id] === null) delete pics[id];     // a refused picture gets one more try per snapshot, inside the hour's budget
+      rollTrucks(was, data);
       draw();
       fetchPictures();
+      fetchCelebrations();
     });
+  }
+
+  /* ---- Celebrations (25 Dec): which holiday is on and which jobs have just finished (tv_celebrations, holidays.sql). sf-holidays.js draws.
+     Without that file, or on a database without holidays.sql, the TV is its everyday self. Nothing comes up over the page while a
+     critical flag or a work-stopped notice is showing. ---- */
+  var cel = null, celAt = 0, celBusy = false, celWait = 0, done = null, fellAt = 0;
+  function art() { return typeof SFHolidays === "undefined" ? null : SFHolidays.tv; }
+  function quietNow() { var m = snap ? tvModel(snap) : null; return !m || m.bands.length > 0 || document.hidden || (cel && cel.all === false); }
+  function holidayNow() { var c = cel; return c && c.all !== false && c.holiday && String(c.until) >= isoToday() ? c.holiday : null; }
+  function isoToday() { var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
+  function fetchCelebrations() {
+    if (celBusy || Date.now() < celWait || !art()) return; celBusy = true;
+    var x = new XMLHttpRequest();
+    x.open("POST", SUPABASE_URL + "/rest/v1/rpc/tv_celebrations", true);
+    x.setRequestHeader("Content-Type", "application/json");
+    x.setRequestHeader("apikey", SUPABASE_KEY);
+    x.timeout = 20000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return; celBusy = false;
+      var d = null; try { d = x.status === 200 ? JSON.parse(x.responseText) : null; } catch (e) {}
+      if (!d || !d.ok) { if (x.status >= 400 && x.status < 500) { cel = null; celWait = Date.now() + 600000; } return; }      // not there yet: ask again in 10 minutes
+      cel = d;
+      var list = d.finished || [], first = !done, i; if (first) done = {};
+      for (i = 0; i < list.length; i++) if (!done[list[i].project_id]) { done[list[i].project_id] = true; if (!first && !quietNow()) try { art().finished(app, short(list[i].project_id), list[i].job_name, TV_MOTION.on ? TV_MOTION.finished : 0); } catch (e) {} }
+      dressUp(true);
+    };
+    x.send(JSON.stringify({ p_key: key }));
+  }
+  /** The holiday on the page, after every redraw. changed: only look whether it's a different one, and redraw if so. */
+  function dressUp(changed) {
+    try {
+      var a = art(); if (!a) return;
+      var h = holidayNow(), other = a.now() !== h && a.set(app, h);
+      if (changed) { if (other) { fellAt = 0; if (snap) draw(); } return; }
+      a.dress();
+      if (h && TV_MOTION.on && !quietNow() && Date.now() - fellAt > TV_MOTION.fallEvery * 60000) { fellAt = Date.now(); a.fall(TV_MOTION.fall); }
+    } catch (e) {}
+  }
+  /** A white glove or dock to dock delivery that is done now and wasn't at the last look: the truck. Pickups leave on someone else's. */
+  function rollTrucks(was, now) {
+    try {
+      if (!was || !was.trips || !now.trips || !art() || !TV_MOTION.on || quietNow()) return;
+      var id = function (t) { return [t.project_id, t.kind, t.done_at].join("|"); }, before = {}, n = 0, i, t;
+      for (i = 0; i < was.trips.length; i++) if (was.trips[i].done_at) before[id(was.trips[i])] = true;
+      for (i = 0; i < now.trips.length; i++) { t = now.trips[i];
+        if (t.done_at && !before[id(t)] && t.kind !== "customer_pickup" && t.kind !== "shipping" && ++n <= 2) art().truck(app, "Delivered", t.job_name || short(t.project_id), TV_MOTION.truck); }
+    } catch (e) {}
   }
 
   var shift = 0;   // burn-in: shift everything a few pixels every few minutes

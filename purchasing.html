@@ -1,215 +1,66 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#181D2E">
 <title>Purchasing · Production</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="sf-look.css" onerror="var l=this;setTimeout(function(){l.replaceWith(l.cloneNode())},3000)">
 <style>
-
-  :root{
-    --midnight:#181D2E; --orange:#ED5E0F; --bright:#F0A721; --teal:#00B4B2;
-    --teal-ink:#00807E; --teal-bg:#DDF2F1; --sawdust:#FFF4D5; --gray:#C2BAA0;
-    --paper:#EFEDE6; --line:#E4DFCF; --ink2:#6B7082; --warn:#8A4B00;
-  }
-  *{box-sizing:border-box}
-  body{margin:0; background:var(--paper); color:var(--midnight);
-    font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:17px; line-height:1.45}
-  button,input,select,textarea{font:inherit; color:inherit}
-  button{cursor:pointer}
-  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--bright); outline-offset:2px}
-  [hidden]{display:none!important}
-  .num{font-family:'Barlow Condensed',sans-serif; font-variant-numeric:tabular-nums}
-  header{background:var(--midnight); color:var(--sawdust); padding:0 16px; position:sticky; top:0; z-index:10}
-  .hrow{display:flex; align-items:center; gap:14px; min-height:52px; flex-wrap:wrap}
-  .brand{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.14em; color:var(--orange); white-space:nowrap}
-  header h1{margin:0; font-size:19px; font-weight:600}
-  .me{margin-left:auto; color:var(--gray); font-size:15px; white-space:nowrap}
-  .me a,.me button{color:var(--sawdust); background:none; border:none; padding:0; text-decoration:underline; font-weight:500}
-  nav.tabs{display:flex; gap:2px; overflow-x:auto; scrollbar-width:none}
-  nav.tabs button{background:none; border:none; color:#9AA0B4; padding:0 12px; min-height:48px; font-weight:600; white-space:nowrap;
-                  border-bottom:4px solid transparent; border-radius:0}
-  nav.tabs button[aria-current="true"]{color:var(--sawdust); border-bottom-color:var(--orange)}
-  main{max-width:1180px; margin:0 auto; padding:16px 14px 90px}
-  h2{font-size:25px; margin:4px 2px 2px}
-  h3{font-size:17px; color:var(--ink2); margin:24px 2px 10px}
-  .sub{color:var(--ink2); margin:0 2px 16px}
-  .card{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px}
-  .btn{background:var(--midnight); color:var(--sawdust); border:none; border-radius:10px; padding:10px 18px; font-weight:700; min-height:46px}
-  .btn.ghost{background:#fff; color:var(--midnight); border:1px solid var(--gray)}
-  .btn.or{background:var(--orange); color:#fff}
-  .btn:disabled{opacity:.4; cursor:default}
-  .link{background:none; border:none; color:var(--orange); font-weight:700; padding:6px 2px}
-  .muted{color:var(--ink2)} .small{font-size:14px}
-  .banner{border-radius:10px; padding:12px 16px; margin-bottom:14px; font-weight:600; background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright)}
-  .banner.ok{background:var(--teal-bg); color:var(--teal-ink); border-left-color:var(--teal)}
-  .banner small{display:block; font-weight:500}
-  .alarm{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:20px}
-  .alarm h2{color:var(--bright)}
-  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px}
-  .stat{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px}
-  .stat .o{color:var(--ink2); font-size:14px; font-weight:600}
-  .stat .t{font-weight:700; font-size:26px; line-height:1.2}
-  .stat .s{color:var(--ink2); font-size:14px; margin-top:4px}
-  .stat.big{background:var(--midnight); color:var(--sawdust); border-color:var(--midnight)}
-  .stat.big .o,.stat.big .s{color:var(--gray)}
-  .tw{overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:12px}
-  table{border-collapse:collapse; width:100%; min-width:640px}
-  th,td{padding:9px 11px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap}
-  th{font-size:14px; color:var(--ink2); font-weight:700; background:#fff}
-  th:first-child,td:first-child,.l{text-align:left}
-  td.wrap{white-space:normal; min-width:220px}
-  tr.subtot td{font-weight:700; background:var(--paper)}
-  tr.off td{color:var(--ink2); text-decoration:line-through}
-  tr.click{cursor:pointer}
-  tr.click:hover td{background:var(--paper)}
-  tr.open td{background:var(--sawdust)}
-  .tag{display:inline-block; font-size:12px; font-weight:700; padding:2px 7px; border-radius:5px; border:1.5px solid var(--ink2); color:var(--ink2); white-space:nowrap}
-  .tag.done{border-color:var(--teal); background:var(--teal); color:#fff}
-  .tag.flag{border-color:var(--bright); background:var(--bright); color:var(--midnight)}
-  .form{display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; align-items:end}
-  .form label{display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--ink2); font-weight:600}
-  .form input,.form select,.form textarea,td input,td select{min-height:42px; border:1px solid var(--gray); border-radius:8px; padding:6px 9px; background:#fff; font-size:16px}
-  .form textarea{min-height:84px}
-  td input,td select{width:100%}
-  td input.n{text-align:right; font-family:'Barlow Condensed',sans-serif}
-  .note{font-size:14px; color:var(--ink2)}
-  .seg{display:flex; border:2px solid var(--midnight); border-radius:10px; overflow:hidden; width:max-content; margin:4px 2px 14px}
-  .seg button{background:#fff; border:none; padding:8px 18px; min-height:44px; font-weight:700}
-  .seg button[aria-current="true"]{background:var(--midnight); color:var(--sawdust)}
-  .titlerow{display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap; margin-bottom:10px}
-  .titlerow .grow{flex:1 1 300px}
-  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
-  .detail{padding:14px 16px; background:var(--paper)}
-  .detail .tw{margin:10px 0}
-  table.edit td{padding:6px 6px; vertical-align:middle}
-  table.edit td:first-child{width:34px; color:var(--ink2)}
-  .x{background:none; border:none; color:var(--ink2); font-size:22px; padding:0 8px; min-height:40px}
-  @media (max-width:700px){ .brand{display:none} h2{font-size:22px} .stat .t{font-size:22px} }
-  /* 10 Nov: the simpler page */
-  nav.tabs .setupbtn{margin-left:auto; font-size:15px}
-  .list{background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden}
-  .r{display:flex; align-items:center; gap:12px; padding:11px 14px; border-top:1px solid var(--line); flex-wrap:wrap}
-  .r:first-child{border-top:0}
-  .r .rc{width:26px; flex:none; display:flex}
-  .r .grow{flex:1 1 220px; min-width:0}
-  .r small{display:block; color:var(--ink2); font-size:14px}
-  .in{min-height:42px; border:1px solid var(--gray); border-radius:8px; padding:6px 9px; background:#fff; flex:1 1 220px}
-  .row.end{justify-content:flex-end}
-  .yearrow{display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap}
-  .say{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:clamp(30px,5.2vw,46px); line-height:1.08; margin:6px 2px 2px; flex:1 1 300px; text-wrap:balance}
-  .yearrow + .sub{margin-top:4px}
-  .hero{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 12px 10px; margin:10px 0 4px}
-  .hero svg{display:block; width:100%; touch-action:pan-y}
-  .c-area{fill:var(--teal); opacity:.2}
-  .c-line{fill:none; stroke:var(--teal-ink); stroke-width:3; stroke-linejoin:round; stroke-linecap:round}
-  .c-grid{stroke:var(--line); stroke-width:1}
-  .c-axis{stroke:var(--gray); stroke-width:1.5}
-  .c-txt{fill:var(--ink2); font:500 13px 'Barlow',sans-serif}
-  .c-end{fill:var(--midnight); font:700 16px 'Barlow',sans-serif}
-  .c-dot{fill:var(--teal-ink)}
-  .c-guide{stroke:var(--ink2); stroke-width:1; stroke-dasharray:3 4}
-  .c-hit{fill:transparent; cursor:pointer}
-  .readout{font-size:16px; margin:8px 4px 2px; min-height:24px}
-  .two{display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; margin-top:18px}
-  .two h2, main > h2{font-size:22px}
-  @media (max-width:760px){ .two{grid-template-columns:1fr} }
-  .panel{background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 16px 10px; margin-top:8px}
-  .b{display:grid; grid-template-columns:minmax(96px,30%) 1fr minmax(64px,auto); gap:10px; align-items:center; padding:7px 0; border:0; border-top:1px solid var(--line); width:100%; background:none; text-align:left; border-radius:0}
-  .b:first-child{border-top:0}
-  button.b:hover{background:var(--paper)}
-  .b .nm{font-weight:600; overflow-wrap:anywhere}
-  .b .v{text-align:right; font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap}
-  .b .v.lo{font-weight:500; color:var(--ink2)}
-  .link.sm{font-size:14px; font-weight:600; padding:0 0 0 6px}
-  .trk{position:relative; height:18px; display:block}
-  .trk i{position:absolute; top:0; bottom:0; border-radius:3px; background:var(--teal)}
-  .trk i.more{background:var(--orange)}
-  .trk .zero{position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--gray)}
-  .trk .mark{position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--midnight)}
-  .trk.out{border:1px dashed var(--gray); border-radius:3px}
-  .key{font-size:14px; color:var(--ink2); margin:8px 0 0}
-  .sw{display:inline-block; width:12px; height:12px; border-radius:2px; background:var(--teal); vertical-align:-1px; margin-right:4px}
-  .sw.more{background:var(--orange)}
-  .look{background:#fff; border:1px solid var(--line); border-left:8px solid var(--orange); border-radius:12px; padding:4px 16px; margin:0 0 6px}
-  .look p{margin:10px 0; max-width:76ch}
-  .chips{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 10px}
-  .chip{border:1px solid var(--gray); background:#fff; border-radius:20px; padding:6px 14px; font-weight:600; min-height:40px}
-  .chip[aria-pressed="true"]{background:var(--midnight); border-color:var(--midnight); color:var(--sawdust)}
-  table.five{min-width:520px}
-  .banner.ask{color:var(--midnight)}
-  .banner.filed{font-weight:500}
-  .banner.filed b{font-weight:700}
-  .scrim{position:fixed; inset:0; background:rgba(24,29,46,.55); z-index:30; display:flex; align-items:flex-start; justify-content:center; padding:70px 14px 20px; overflow:auto}
-  .sheet{background:#fff; border-radius:14px; max-width:600px; width:100%; padding:18px 18px 16px}
-  .sheet h3{margin:0 0 4px; font-size:21px; color:var(--midnight)}
-  .sheet select{width:100%; min-height:44px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; background:#fff}
-  .sheet .r select{width:auto; flex:0 1 190px}
-  .r.gone{opacity:.6}
-  /* 13 Dec: the lumber estimate's load mix */
-  .estmix{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
-  .estmix input{text-align:right}
-  .logsheet{max-width:720px}
-  .logsheet input, .logsheet select{width:100%; min-height:42px; border:1px solid var(--gray); border-radius:8px; padding:6px 9px; background:#fff}
-  .lab{display:block; font-size:13px; font-weight:600; color:var(--ink2); margin-bottom:2px}
+  /* Purchasing's own layout; everything else is sf-look.css's */
+  main{max-width:1240px; padding:4px 28px 48px}
+  h2{margin:4px 0 2px} h3{margin:22px 0 8px; color:var(--sub)} .mdl h3{margin:0 0 4px; color:var(--ink)}
+  .r{display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:10px 14px} .r .rc{display:flex; flex:none; width:26px} .r small{display:block; font-size:var(--t1); color:var(--sub)} .r .in{width:auto; flex:1 1 220px} .r.gone{opacity:.6}
+  .detail{padding:14px 16px; background:var(--cream)} .detail .tw{margin:10px 0}
+  .edit td{padding:5px 6px} .edit td:first-child{width:34px; color:var(--sub)}
+  .x,.lgx{min-height:38px; padding:0 8px; border:0; background:none; color:var(--sub); font-size:var(--t5)}
+  .yearrow{display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px}
+  .headline{flex:1 1 300px; margin:4px 0 2px; font-size:var(--t6); font-weight:800; line-height:1.15; letter-spacing:-.5px; text-wrap:balance}
+  .hero{margin:10px 0 4px; padding:14px 12px 10px; border:1px solid var(--line); border-radius:var(--r2); background:var(--white)} .hero svg{display:block; width:100%; touch-action:pan-y}
+  .c-area{fill:var(--teal); opacity:.18} .c-line{fill:none; stroke:var(--teal-ink); stroke-width:3; stroke-linejoin:round; stroke-linecap:round} .c-dot{fill:var(--teal-ink)}
+  .c-grid{stroke:var(--line); stroke-width:1} .c-axis{stroke:var(--gray); stroke-width:1.5} .c-guide{stroke:var(--sub); stroke-width:1; stroke-dasharray:3 4} .c-hit{fill:transparent; cursor:pointer}
+  .c-txt{fill:var(--sub); font:500 13px var(--font)} .c-end{fill:var(--ink); font:700 16px var(--font)}
+  .readout{min-height:24px; margin:8px 4px 2px}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; margin-top:18px}
+  .b{display:grid; grid-template-columns:minmax(96px,30%) 1fr minmax(64px,auto); gap:10px; align-items:center; width:100%; padding:7px 0; border:0; border-top:1px solid var(--line); background:none; text-align:left} .b:first-child{border-top:0} button.b:hover{background:var(--cream)}
+  .b .nm{font-weight:600; overflow-wrap:anywhere} .b .v{font-weight:600; text-align:right; white-space:nowrap} .b .v.lo{font-weight:400; color:var(--sub)}
+  .trk{position:relative; display:block; height:16px} .trk i{position:absolute; top:0; bottom:0; border-radius:var(--r1); background:var(--teal)} .trk i.more{background:var(--navy)} .trk .zero{position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--gray)} .trk .mark{position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--navy)} .trk.out{border:1px dashed var(--gray); border-radius:var(--r1)}
+  .key{margin:8px 0 0; font-size:var(--t1); color:var(--sub)} .sw{display:inline-block; width:12px; height:12px; margin-right:4px; border-radius:var(--r1); background:var(--teal); vertical-align:-1px} .sw.more{background:var(--navy)}
+  .look{margin:0 0 6px; padding:4px 16px; border-radius:var(--r2); background:var(--saw)} .look p{margin:10px 0; max-width:76ch}
+  .up{font-weight:700} .down{color:var(--teal-ink); font-weight:700}
+  .lab{display:block; margin-bottom:3px; font-size:var(--t1); font-weight:600; color:var(--sub)}
+  .mdl .r select{width:auto; flex:0 1 190px} .mdl select,.mdl input:not([type=checkbox]),.findrow input{width:100%; min-height:40px; padding:6px 9px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)} .findrow{margin:0 0 8px} .findrow input{max-width:520px}
+  .logsheet{max-width:880px}
   .lgtop{display:grid; grid-template-columns:1fr 160px 1fr; gap:8px; margin:0 0 8px}
-  .logsheet{max-width:860px}
-  .lgline{border-top:1px solid var(--line); padding-top:8px; margin-top:8px}
-  .lgline:first-of-type{border-top:0}
-  .lgrow{display:grid; grid-template-columns:minmax(0,1fr) 60px 88px 64px 124px 76px 30px; gap:8px; align-items:end; margin:6px 0 0}
-  .lgpp input{background:var(--paper); color:var(--ink2); border-color:var(--line); font-variant-numeric:tabular-nums}
-  .lglink{margin:6px 0 0; display:flex; align-items:center; gap:8px}
-  .lglink .lab{margin:0; white-space:nowrap}
-  .lglast{font-size:13px; color:var(--ink2); margin:4px 2px 0}
-  .lglast:empty{display:none}
-  .lglast a, .r small a, .detail td a{color:var(--teal-ink); font-weight:600}
-  .findrow{margin:0 0 8px}
-  .findrow input{width:100%; max-width:520px; min-height:42px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; background:#fff}
-  .lgamt{text-align:right; font-weight:600; padding-bottom:10px}
-  .lgx{border:0; background:none; color:var(--ink2); font-size:22px; padding:0 0 6px; min-height:40px}
-  .lgnew{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0 0 0; padding:8px 10px; background:var(--paper); border-radius:8px}
-  .lgnew[hidden], .lgnew [hidden]{display:none}
-  .lgnew select{width:auto; flex:0 1 170px} .lgnew input{width:auto; flex:1 1 180px}
-  .lgasked{font-size:13px; color:var(--ink2); margin:3px 2px 0}
-  /* 22 Dec: what's missing is said inside the form, above Log it, and its boxes marked (warning colours, never red) */
-  .logsheet .miss{border-color:var(--warn) !important; background:var(--warn-bg) !important; box-shadow:0 0 0 1px var(--warn)}
-  .lgmiss{margin:12px 0 0; padding:10px 14px; border-radius:10px; background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright); font-weight:600}
-  .lgmiss[hidden]{display:none}
-  .lgmiss ul{margin:4px 0 0; padding-left:20px; font-weight:500}
-  /* 22 Dec: bought before, for a request's words or a new name typed */
-  .lgbb{font-size:13px; color:var(--ink2); margin:4px 2px 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center}
-  .lgbb:empty{display:none}
-  .bbchip{border:1px solid var(--teal); background:var(--teal-bg); color:var(--teal-ink); border-radius:16px; padding:4px 10px; font-weight:600; font-size:13px; min-height:32px}
-  .bb{display:block; margin-top:3px; font-size:13px; color:var(--ink2)}
-  .bb b{color:var(--midnight); font-weight:600}
-  .bb a{color:var(--teal-ink); font-weight:600}
-  @media (max-width:600px){ .lgtop{grid-template-columns:1fr} .lgrow{grid-template-columns:1fr 1fr 30px} .lgrow .lgamt{display:none} .lgrow .lgi{grid-column:1 / -1} .lgrow .lgpp{grid-column:1 / 3} .lgrow .lab{white-space:nowrap} }
-  .drop{display:block; cursor:pointer; border:2px dashed var(--gray); border-radius:12px; background:#fff; padding:22px; text-align:center; margin-bottom:6px}
-  .drop.over{border-color:var(--orange); background:var(--sawdust)}
-  .chk{width:22px; height:22px; accent-color:var(--midnight)}
-  td.chkc{width:44px; text-align:center}
-  .dept{font-weight:700; margin:18px 2px 6px}
-  .pill{display:inline-block; font-size:13px; font-weight:600; padding:1px 8px; border-radius:20px; background:var(--paper); color:var(--ink2)}
-  .up{color:var(--warn); font-weight:700}
-  .down{color:var(--teal-ink); font-weight:700}
-  details.fold>summary{cursor:pointer; font-weight:700; color:var(--ink2); margin:18px 2px 8px; min-height:32px}
+  .lgline{margin-top:8px; padding-top:8px; border-top:1px solid var(--line)} .lgline:first-of-type{border-top:0}
+  .lgrow{display:grid; grid-template-columns:minmax(0,1fr) 60px 88px 64px 124px 76px 30px; gap:8px; align-items:end; margin:6px 0 0} .lgpp input{background:var(--cream); color:var(--sub); border-color:var(--line)} .lgamt{padding-bottom:10px; font-weight:600; text-align:right}
+  .lglink{display:flex; align-items:center; gap:8px; margin:6px 0 0} .lglink .lab{margin:0; white-space:nowrap}
+  .lglast,.lgasked{margin:4px 2px 0; font-size:var(--t1); color:var(--sub)} .lglast:empty{display:none} .lglast a,.r small a,.detail td a{font-weight:600}
+  .lgnew{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0 0; padding:8px 10px; border-radius:var(--r2); background:var(--sand)} .lgnew select{width:auto; flex:0 1 170px} .lgnew input{width:auto; flex:1 1 180px}
+  .lgbb{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:4px 2px 0} .lgbb:empty{display:none} .bb{display:block; margin-top:3px} .bb b{color:var(--ink)} .bb a{font-weight:600}      /* bought before: for a request's words, or a new name typed */
+  .estmix{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))} .estmix input{text-align:right}
+  .tick{width:20px; height:20px}
+  .dept{margin:16px 0 6px; font-weight:700}
+  details.fold>summary{margin:16px 0 8px; font-weight:600; color:var(--sub); cursor:pointer}
+  @media (max-width:899px){main{padding:4px 14px 30px} .two{grid-template-columns:1fr}}
+  @media (max-width:600px){.lgtop{grid-template-columns:1fr} .lgrow{grid-template-columns:1fr 1fr 1fr 30px} .lgrow .lgamt{display:none} .lgrow .lgi{grid-column:1 / -1} .lgrow .lgpp{grid-column:1 / 4} .lgrow .lab{white-space:nowrap}}
 </style>
 </head>
 <body>
-<header>
-  <div class="hrow"><div class="brand">PURPOSEFUL</div><h1>Purchasing</h1><div class="me" id="me"></div></div>
+<header class="pagehead">
+  <div class="hrow"><a class="back alone" href="office.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Office</a><h1>Purchasing</h1><div class="me alone" id="me"></div></div>
   <nav class="tabs" id="tabs" hidden></nav>
 </header>
 <div id="app"></div>
 <!-- the Supabase library, checked: the browser refuses it if even one byte differs from the published file -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="sf-common-2026-11-17.1.js"></script>
+<script src="sf-look.js"></script>
+<script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
+<script src="sf-common.js"></script>
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
-   Feedback button are in the shared file loaded above, sf-common-2026-11-17.1.js.
+   Feedback button are in the shared file loaded above, sf-common.js.
    Purchasing (7 Nov; simpler 10 Nov. Design: the spec's Purchasing tab, "A simpler page"). Three tabs, by what the office
    comes to do, and Setup as a button:
      Buy      what the departments asked for on their tablets (it left Operations 10 Nov), then the POs: PO 00001 on and
@@ -221,7 +72,7 @@
    the data comes in from now on). A Purchases file is for loading past buys: it asks nothing, its new item names become
    items as it's added, and the page says so afterwards. Managers only.
    What's entered is the truth: PO lines, and buys with no PO from the Purchases file. */
-var PAGE_VERSION = "2026-12-22.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 const SCRAP_ALLOWANCE = 1.7;                 // the workbook's allowance: 1.7 bd ft bought for each bd ft in a top
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -1170,7 +1021,7 @@ if (typeof document !== "undefined") (function () {
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   sfGuardDatabase(db);                          // 17 Nov: once someone signs in, the database must be the one this address means
   sfTestBar();                                  // on test only: TEST, not the real floor
-  sfEmbed("header .hrow");
+  sfEmbed(".alone");
   if (!SF_EMBEDDED) sfFeedbackSetup({ db, page: "purchasing", version: PAGE_VERSION, mount: "header .hrow" });
   sfReportDevice(db, "purchasing", PAGE_VERSION);
   // 10 Nov (Luke: seven tabs were too many): Buy, Savings, Prices, and Setup as a button. The old tabs' bookmarks land on the new one that holds them.
@@ -1367,7 +1218,7 @@ if (typeof document !== "undefined") (function () {
   // ---------- screens ----------
   function render() {
     if (!S.me) return;
-    meEl.innerHTML = `<a href="office.html">← Office</a> · ${esc(S.me.name)} · <button id="so">Sign out</button>`;
+    meEl.innerHTML = `${esc(S.me.name)} · <button id="so">Sign out</button>`;
     document.getElementById("so").onclick = async () => { await db.auth.signOut(); location.reload(); };
     if (S.me.role !== "manager" && S.me.role !== "admin") {
       tabsEl.hidden = true;
@@ -1392,9 +1243,9 @@ if (typeof document !== "undefined") (function () {
   const matchCount = () => { const n = matchGroups(S.data).reduce((a, g) => a + g.ids.length, 0); return n ? ` <span class="pill">${n}</span>` : ""; };
   function yearPicker() {
     const ys = yearsAvailable();
-    return ys.length < 2 ? "" : `<label class="muted small">Year <select data-year style="min-height:40px;border:1px solid var(--gray);border-radius:8px;padding:4px 8px">${ys.map(y => `<option ${y === S.year ? "selected" : ""}>${y}</option>`).join("")}</select></label>`;
+    return ys.length < 2 ? "" : `<label class="fine">Year <select data-year class="pickbox">${ys.map(y => `<option ${y === S.year ? "selected" : ""}>${y}</option>`).join("")}</select></label>`;
   }
-  const when = (ts) => ts ? new Date(ts).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const when = (ts) => ts ? `${SFLook.day(ts)}, ${SFLook.time(ts)}` : "", sday = (d) => SFLook.day(String(d || "").slice(0, 10));
 
   // ---------- To buy: the tablets' supply requests, as on Operations ----------
   function poForRequest(id) {
@@ -1405,20 +1256,20 @@ if (typeof document !== "undefined") (function () {
   function bbLine(r) {
     const bb = boughtBefore(S.data, r.item, allReqs(), 3); if (!bb.length) return "";
     const one = (x) => { const L = boughtLast(S.data, x.item.id), link = L && L.link && safeUrl(L.link.url);
-      return `<b>${esc(x.item.name)}</b>${L ? `, ${price(L.price)}${L.pack !== 1 ? ` for ${n0(L.pack)}` : ""} at ${esc(L.supplier)}, ${esc(mdy(L.on))}` : ""}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">The link</a>` : ""}`; };
+      return `<b>${esc(x.item.name)}</b>${L ? `, ${price(L.price)}${L.pack !== 1 ? ` for ${n0(L.pack)}` : ""} at ${esc(L.supplier)}, ${esc(sday(L.on))}` : ""}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">The link</a>` : ""}`; };
     const sure = bb[0].score >= BB_SURE;
-    return `<span class="bb" data-bb="${esc(r.id)}">${sure ? "Bought before: " + one(bb[0]) : "Maybe: " + bb.slice(0, 2).map(one).join("; or ")}</span>`;
+    return `<span class="fine bb" data-bb="${esc(r.id)}">${sure ? "Bought before: " + one(bb[0]) : "Maybe: " + bb.slice(0, 2).map(one).join("; or ")}</span>`;
   }
   function viewBuy() {
     const asked = S.reqs.filter(r => r.state === "requested"), ordered = S.reqs.filter(r => r.state === "ordered"), n = S.ticked.size;
     const line = (r) => { const po = r.state === "ordered" ? poForRequest(r.id) : null;
-      return `<div class="r"><span class="rc">${r.state === "requested" ? `<input type="checkbox" class="chk" data-tick="${esc(r.id)}" ${S.ticked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.item)}">` : ""}</span>
+      return `<div class="r"><span class="rc">${r.state === "requested" ? `<input type="checkbox" class="tick" data-tick="${esc(r.id)}" ${S.ticked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.item)}">` : ""}</span>
         <div class="grow"><b>${r.is_test ? `<span class="tag">TEST</span> ` : ""}${esc(r.qty)} × ${esc(r.item)}</b>
           <small>${esc(r.department_name)}, ${esc(r.requested_by_name || "")}, ${esc(when(r.requested_at))}${r.note ? `. ${esc(r.note)}` : ""}</small>
           ${r.state === "requested" ? bbLine(r) : ""}
           ${S.notOrdering === r.id ? `<span class="row" style="margin-top:6px"><input data-noreason class="in" placeholder="Why not? The department sees this." aria-label="Why not ordering">
-            <button class="btn ghost" data-nosave="${esc(r.id)}">Save</button><button class="link" data-nocancel>Cancel</button></span>` : ""}</div>
-        ${r.state === "ordered" ? `<span class="tag done">Ordered${po ? ` on ${esc(po.name)}` : ""}</span><button class="link" data-received="${esc(r.id)}">Received</button>`
+            <button class="btn" data-nosave="${esc(r.id)}">Save</button><button class="link" data-nocancel>Cancel</button></span>` : ""}</div>
+        ${r.state === "ordered" ? `<span class="tag ok">Ordered${po ? ` on ${esc(po.name)}` : ""}</span><button class="link" data-received="${esc(r.id)}">Received</button>`
           : S.notOrdering === r.id ? "" : `<button class="link" data-noorder="${esc(r.id)}">Not ordering</button>`}</div>`; };
     const closed = S.closedReqs.map(r => `<div class="r"><div class="grow"><b>${esc(r.qty)} × ${esc(r.item)}</b>
         <small>${esc(r.department_name)}. ${r.state === "received" ? `Received${r.received_by_name ? ` by ${esc(r.received_by_name)}` : ""}` : r.not_ordering_reason ? `Not ordered: ${esc(r.not_ordering_reason)}` : esc(String(r.state).replace(/_/g, " "))}, ${esc(when(r.updated_at))}</small></div></div>`).join("");
@@ -1427,18 +1278,18 @@ if (typeof document !== "undefined") (function () {
     return `${reorder.length ? `<div class="banner" id="reorder">Reorder long stock<small>${reorder.map(r => esc(r.text)).join("<br>")}</small></div>` : ""}
       <h2>Needs buying</h2><p class="sub">What the departments asked for on their tablets, oldest first.</p>
       <div class="row" style="margin:0 2px 12px">
-        ${S.logsReady ? `<button class="btn or" data-logopen>${n ? `Log a purchase for ${n} ticked` : "Log a purchase"}</button>
-          <button class="btn ghost" data-reqpo ${n ? "" : "disabled"}>Put ${n ? n + " ticked" : "ticked"} on a PO</button>`
-        : `<button class="btn or" data-reqpo ${n ? "" : "disabled"}>Put ${n ? n + " ticked" : "ticked"} on a PO</button>
-          <button class="btn ghost" data-reqorder ${n ? "" : "disabled"}>Mark ${n ? n + " ticked" : "ticked"} as ordered</button>`}
+        ${S.logsReady ? `<button class="go" data-logopen>${n ? `Log a purchase for ${n} ticked` : "Log a purchase"}</button>
+          <button class="btn" data-reqpo ${n ? "" : "disabled"}>Put ${n ? n + " ticked" : "ticked"} on a PO</button>`
+        : `<button class="go" data-reqpo ${n ? "" : "disabled"}>Put ${n ? n + " ticked" : "ticked"} on a PO</button>
+          <button class="btn" data-reqorder ${n ? "" : "disabled"}>Mark ${n ? n + " ticked" : "ticked"} as ordered</button>`}
         <span style="flex:1"></span>${S.adding ? "" : `<button class="link" data-addreq>Add something to buy</button>`}</div>
       ${S.adding ? `<div class="card"><div class="form">
           <label>For<select id="adDept">${deptOpts}</select></label><label>What<input id="adItem" placeholder="Titebond III, 1 gallon"></label>
           <label>Quantity<input id="adQty" class="n" inputmode="numeric" value="1"></label><label>Note<input id="adNote"></label>
-          <button class="btn" data-addsave ${S.busy ? "disabled" : ""}>Add it</button><button class="link" data-addcancel>Cancel</button></div></div>` : ""}
+          <button class="btn dark" data-addsave ${S.busy ? "disabled" : ""}>Add it</button><button class="link" data-addcancel>Cancel</button></div></div>` : ""}
       ${asked.length ? `<div class="list">${asked.map(line).join("")}</div>` : `<p class="muted" style="margin:12px 2px">Nothing waiting to be bought.</p>`}
       ${ordered.length ? `<details class="fold" data-keep="ordered" ${S.keep.has("ordered") ? "open" : ""}><summary>Ordered, not received (${ordered.length})</summary><div class="list">${ordered.map(line).join("")}</div>
-        <p class="note" style="margin:6px 2px">The department taps Received on its tablet when it's in hand; Received here does the same.</p></details>` : ""}
+        <p class="fine" style="margin:6px 2px">The department taps Received on its tablet when it's in hand; Received here does the same.</p></details>` : ""}
       ${closed ? `<details class="fold" data-keep="closed" ${S.keep.has("closed") ? "open" : ""}><summary>Closed in the last 60 days (${S.closedReqs.length})</summary><div class="list">${closed}</div></details>` : ""}
       ${loggedSection()}
       ${estSection()}
@@ -1452,14 +1303,14 @@ if (typeof document !== "undefined") (function () {
     const cards = (S.est.groups || []).map(estCardHtml).join("");
     return `<details class="fold" data-keep="lumberest" ${S.keep.has("lumberest") ? "open" : ""}><summary>Lumber: what the loads you get are worth <span class="tag">Estimate</span></summary>
       <p class="sub" style="max-width:80ch">Long lengths are rare, and the best price comes with a semi load that runs short. This starts from the load you usually get and asks how much of it ends up in tops, and when a sorted bundle on top pays for itself. It sharpens once deliveries are entered by bundle range and two or three months of pulls are logged.</p>
-      <p class="note" style="margin:0 2px 12px">Sizes come from the table history, ${esc(mdy(h.from))} to ${esc(mdy(h.to))}, with cutting boards left out. What was bought and the latest random-length price paid come from Purchasing's buys, the last 12 months. The load, the price and a quote can be changed here; the changes stay on this computer only. Ash 5/4 isn't here: it's bought only for a job with several larger 1" tops.</p>
+      <p class="fine" style="margin:0 2px 12px">Sizes come from the table history, ${esc(sday(h.from))} to ${esc(sday(h.to))}, with cutting boards left out. What was bought and the latest random-length price paid come from Purchasing's buys, the last 12 months. The load, the price and a quote can be changed here; the changes stay on this computer only. Ash 5/4 isn't here: it's bought only for a job with several larger 1" tops.</p>
       ${cards || `<p class="muted">No wood has enough table history or buying yet to work out.</p>`}</details>`;
   }
   function estCardHtml(g) {
     const c = estCard(g, S.estEdit[estKey(g)], S.est.rules, S.est.bought_days), k = esc(c.key), oh = g.on_hand || {};
     const src = c.edited ? "Your own numbers, on this computer." : c.usual.source === "deliveries" ? `From the ${n0(c.usual.bf)} bd ft delivered in the last 12 months, entered by bundle range.`
       : c.usual.source === "bills" ? "From Frank Miller's bills by length." : "A placeholder: a random semi load, heavier on short lengths. Type what your supplier really sends.";
-    const priceWords = g.price ? `Latest random-length price paid: ${price(g.price.price)}, ${esc(g.price.supplier)}, ${esc(mdy(g.price.on))}.` : "No random-length price on record: type the usual price.";
+    const priceWords = g.price ? `Latest random-length price paid: ${price(g.price.price)}, ${esc(g.price.supplier)}, ${esc(sday(g.price.on))}.` : "No random-length price on record: type the usual price.";
     const rows = c.rows.map(x => x.bought < 1e-6 ? `<tr><td>${esc(x.id)}</td><td>0%</td><td>–</td><td>–</td><td class="l">–</td></tr>`
       : `<tr><td>${esc(x.id)}</td><td>${pct(x.share)}</td><td>${x.used > 1e-6 ? pct(x.tops / x.used / c.A) : "–"}</td><td>${pct(x.left / x.bought)}</td><td class="l">${x.feeds.length ? x.feeds.map(L => L + '"').join(", ") + " tables" : "–"}</td></tr>`).join("");
     const pay = c.pay.map(p => { if (p.ratio == null) return `<tr><td>${esc(p.id)}</td><td>–</td><td></td></tr>`;
@@ -1472,64 +1323,64 @@ if (typeof document !== "undefined") (function () {
       c.weak ? `${esc(c.weak.id)} does worst: ${pct(c.weak.tops / c.weak.used / c.A)} of it ends up in tops.` : ""].filter(Boolean).join(" ");
     const months = c.months != null ? `about ${c.months.toFixed(1)} months at the last 12 months' buying rate` : "no buying rate to say how long that lasts";
     return `<div class="card est" data-est="${k}">
-      <div class="titlerow" style="margin:0 0 4px"><div class="grow"><h2 style="font-size:21px;margin:0">${esc(c.title)}</h2></div>
-        <span class="note">${Number(g.bought_bf) > 0 ? `${n0(g.bought_bf)} bd ft bought in the last 12 months` : "No buys of it in the last 12 months"}</span></div>
-      ${c.covered != null && c.covered < 0.5 ? `<p class="note"><span class="tag flag">Check</span> The table history accounts for only about ${pct(c.covered)} of what was bought, so the size mix here may not match what this lumber really becomes.</p>` : ""}
+      <div class="titlerow" style="margin:0 0 4px"><div class="grow"><h2 style="margin:0">${esc(c.title)}</h2></div>
+        <span class="fine">${Number(g.bought_bf) > 0 ? `${n0(g.bought_bf)} bd ft bought in the last 12 months` : "No buys of it in the last 12 months"}</span></div>
+      ${c.covered != null && c.covered < 0.5 ? `<p class="fine"><span class="tag warn">Check</span> The table history accounts for only about ${pct(c.covered)} of what was bought, so the size mix here may not match what this lumber really becomes.</p>` : ""}
       <h3 style="margin:10px 2px 6px">The load you usually get</h3>
       <div class="form estmix">${EST_RANGES.map(([id], i) => `<label>${esc(id)}<input class="n" inputmode="decimal" data-estmix="${k}|${i}" value="${c.mixPct[i]}" aria-label="${esc(c.title)}: share of the load in ${esc(id)}, percent"></label>`).join("")}
         <label>Price per bd ft<input class="n" inputmode="decimal" data-estprice="${k}" value="${c.price ? price(c.price).slice(1) : ""}" placeholder="0.00" aria-label="${esc(c.title)}: usual price per bd ft"></label></div>
-      <p class="note" style="margin:6px 2px 0">${src}${c.mixSum !== 100 ? ` These add up to ${c.mixSum}%, so each is taken as its share of that.` : ""} ${priceWords}${c.edited ? ` <button class="link sm" data-estreset="${k}">Back to the usual</button>` : ""}</p>
+      <p class="fine" style="margin:6px 2px 0">${src}${c.mixSum !== 100 ? ` These add up to ${c.mixSum}%, so each is taken as its share of that.` : ""} ${priceWords}${c.edited ? ` <button class="link sm" data-estreset="${k}">Back to the usual</button>` : ""}</p>
       <p style="margin:12px 2px 6px">Of every 1,000 bd ft of these loads, about <b>${n0(c.intoTops)}</b> ends up in tops${c.leftShare > 0.02 ? ` and <b>${n0(c.leftPer)}</b> is left on the rack` : ""}: a top takes about <b>${c.factor ? c.factor.toFixed(2) : "–"}</b> times its own board feet.</p>
-      <div class="tw"><table class="five"><thead><tr><th>Bundle</th><th>Share of the load</th><th>Into tops</th><th>Left on the rack</th><th class="l">Mostly feeds</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="note" style="margin:6px 2px 0">${notes} One size per board with every end scrapped and the ${Math.round(c.allow * 100)}% width allowance taken off; the cut list on the lumber page does better by mixing sizes and using the offcut rack.</p>
+      <div class="tw"><table class="nums five"><thead><tr><th>Bundle</th><th>Share of the load</th><th>Into tops</th><th>Left on the rack</th><th class="l">Mostly feeds</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="fine" style="margin:6px 2px 0">${notes} One size per board with every end scrapped and the ${Math.round(c.allow * 100)}% width allowance taken off; the cut list on the lumber page does better by mixing sizes and using the offcut rack.</p>
       <h3 style="margin:14px 2px 6px">Paying more for one sorted bundle</h3>
-      <div class="tw"><table class="five" style="min-width:420px"><thead><tr><th>Bundle</th><th>Break-even, about</th><th>Against the usual</th></tr></thead><tbody>${pay}</tbody></table></div>
-      <div class="row" style="margin:10px 2px 0"><span class="note">A quote:</span>
-        <select data-estqr="${k}" style="min-height:42px;border:1px solid var(--gray);border-radius:8px;padding:4px 8px" aria-label="${esc(c.title)}: the quote's bundle">${c.pay.filter(x => x.ratio != null).map(x => `<option ${x.id === c.q.range ? "selected" : ""}>${esc(x.id)}</option>`).join("")}</select>
-        <span class="note">at $</span><input class="in n" style="flex:0 1 120px" inputmode="decimal" data-estqp="${k}" value="${c.q.price || ""}" placeholder="0.00" aria-label="${esc(c.title)}: quoted price per bd ft"><span class="note">per bd ft</span></div>
-      ${qv ? `<p style="margin:8px 2px 0;font-weight:700">${esc(qv)}</p>` : !c.price && c.q.price ? `<p class="note" style="margin:8px 2px 0">Type the usual price above to judge a quote.</p>` : ""}
-      <p class="note" style="margin:6px 2px 0">It swaps a fifth of the usual load for that bundle and asks how much less board a year of tops needs. Treat it as within about ${Math.round(EST_BAND * 100)}% either way.</p>
+      <div class="tw"><table class="nums five" style="min-width:420px"><thead><tr><th>Bundle</th><th>Break-even, about</th><th>Against the usual</th></tr></thead><tbody>${pay}</tbody></table></div>
+      <div class="row" style="margin:10px 2px 0"><span class="fine">A quote:</span>
+        <select data-estqr="${k}" class="pickbox" aria-label="${esc(c.title)}: the quote's bundle">${c.pay.filter(x => x.ratio != null).map(x => `<option ${x.id === c.q.range ? "selected" : ""}>${esc(x.id)}</option>`).join("")}</select>
+        <span class="fine">at $</span><input class="in n" style="flex:0 1 120px" inputmode="decimal" data-estqp="${k}" value="${c.q.price || ""}" placeholder="0.00" aria-label="${esc(c.title)}: quoted price per bd ft"><span class="fine">per bd ft</span></div>
+      ${qv ? `<p style="margin:8px 2px 0;font-weight:700">${esc(qv)}</p>` : !c.price && c.q.price ? `<p class="fine" style="margin:8px 2px 0">Type the usual price above to judge a quote.</p>` : ""}
+      <p class="fine" style="margin:6px 2px 0">It swaps a fifth of the usual load for that bundle and asks how much less board a year of tops needs. Treat it as within about ${Math.round(EST_BAND * 100)}% either way.</p>
       <h3 style="margin:14px 2px 6px">What the shop makes most</h3>
       <div class="list">${c.top.map(t => `<div class="r"><div class="grow"><b>${n0(t.L)}" tables · ${Math.round(t.share)}%</b>
         <small>${t.best.length ? `Least waste from ${t.best.map((x, i) => `${i ? "then " : ""}${x.ft}' (${x.pieces} per board, ${Math.round(x.leftover * 10) / 10}" left)`).join(", ")}` : "Longer than any board"}</small></div></div>`).join("")}</div>
-      <p class="note" style="margin:10px 2px 0">On hand ${n0(oh.bf)} bd ft: ${months}. 13'+ on hand ${n0(oh.long_bf)} bd ft${Number(g.minimum) > 0 ? `, held at its minimum of ${n0(g.minimum)} bd ft` : "; no 13'+ minimum set (the lumber page's On hand tab)"}.</p></div>`;
+      <p class="fine" style="margin:10px 2px 0">On hand ${n0(oh.bf)} bd ft: ${months}. 13'+ on hand ${n0(oh.long_bf)} bd ft${Number(g.minimum) > 0 ? `, held at its minimum of ${n0(g.minimum)} bd ft` : "; no 13'+ minimum set (the lumber page's On hand tab)"}.</p></div>`;
   }
   /** the purchases logged in the last 60 days, newest first: a line each, with Change and It was a mistake */
   function loggedSection() {
     if (!S.logsReady) return "";
     const since = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
     const list = (S.data.logs || []).filter(g => String(g.on).slice(0, 10) >= since);
-    if (!list.length) return `<p class="note" style="margin:14px 2px 0">A buy with a PO is logged by its PO. Log a purchase is for everything else: Amazon, a card, a store run, an invoice.</p>`;
+    if (!list.length) return `<p class="fine" style="margin:14px 2px 0">A buy with a PO is logged by its PO. Log a purchase is for everything else: Amazon, a card, a store run, an invoice.</p>`;
     const total = (g) => (g.lines || []).reduce((a, l) => a + Number(l.amount), 0);
     return `<h2 style="margin-top:26px">Logged lately</h2>
       <div class="list">${list.slice(0, 15).map(g => `<div class="r${g.cancelled ? " gone" : ""}"><div class="grow"><b>${esc(g.supplier)}</b>
-          <small>${esc(mdy(g.on))}${g.doc ? `, ${esc(g.doc)}` : ""}. ${(g.lines || []).map(l => `${esc(l.item)} × ${n0(l.qty)}${Number(l.pack) > 1 ? ` (${n0(l.pack)} in each)` : ""}${/^https?:\/\//i.test(l.url || "") ? ` <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">link</a>` : ""}`).join(", ")}${g.logged_by_name ? `. Logged by ${esc(g.logged_by_name)}` : ""}
+          <small>${esc(sday(g.on))}${g.doc ? `, ${esc(g.doc)}` : ""}. ${(g.lines || []).map(l => `${esc(l.item)} × ${n0(l.qty)}${Number(l.pack) > 1 ? ` (${n0(l.pack)} in each)` : ""}${/^https?:\/\//i.test(l.url || "") ? ` <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">link</a>` : ""}`).join(", ")}${g.logged_by_name ? `. Logged by ${esc(g.logged_by_name)}` : ""}
           ${g.cancelled ? `. <b>A mistake</b>${g.cancel_reason ? `: ${esc(g.cancel_reason)}` : ""}, not counted` : ""}</small></div>
         <span class="num">${usd(total(g), true)}</span>
         ${g.cancelled ? "" : `<button class="link" data-logchange="${esc(g.id)}">Change</button><button class="link" data-logmistake="${esc(g.id)}">It was a mistake</button>`}</div>`).join("")}</div>
-      <p class="note" style="margin:8px 2px 0">A buy with a PO is logged by its PO. Log a purchase is for everything else: Amazon, a card, a store run, an invoice.</p>`;
+      <p class="fine" style="margin:8px 2px 0">A buy with a PO is logged by its PO. Log a purchase is for everything else: Amazon, a card, a store run, an invoice.</p>`;
   }
 
   // ---------- POs ----------
   function stateTag(po, sum) {
     if (sum.state === "cancelled") return `<span class="tag">Cancelled</span>`;
     if (sum.state === "untracked") return "";
-    if (sum.state === "in") return `<span class="tag done">In</span>`;
+    if (sum.state === "in") return `<span class="tag ok">In</span>`;
     if (sum.state === "part in") return `<span class="tag">${n0(sum.inBf)} of ${n0(sum.ordered)} in</span>`;
     return `<span class="tag">On order</span>`;
   }
   function fileTag(po) {
-    if (!po.file_name) return `<span class="muted small">From the workbook</span>`;
+    if (!po.file_name) return `<span class="fine">From the workbook</span>`;
     if (po.cancelled_at) return "";
-    return po.filed_at ? `<span class="tag done">Filed</span>` : `<span class="tag flag">Not filed</span>`;
+    return po.filed_at ? `<span class="tag ok">Filed</span>` : `<span class="tag warn">Not filed</span>`;
   }
   function filingBanner() {
     const wait = waiting();
     return !wait.length ? "" : !canPickFolder()
       ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " isn't" : "s aren't"} in PD - POs yet<small>This browser can't save into a folder. Download ${wait.length === 1 ? "it" : "each"} with PDF below and put ${wait.length === 1 ? "it" : "them"} in Production Utilization › PD - POs, or use Chrome or Edge on the office PC.</small></div>`
-      : !S.folder ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " isn't" : "s aren't"} in PD - POs yet<small>Choose the folder once on this computer and they're filed there from then on.</small><div style="margin-top:8px"><button class="btn" data-pickfolder>Choose the PD - POs folder</button></div></div>`
-      : S.perm !== "granted" ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " is" : "s are"} waiting to be filed in PD - POs<small>The browser wants permission for the folder again.</small><div style="margin-top:8px"><button class="btn" data-resume>Resume filing</button></div></div>`
-      : `<div class="banner">${wait.length} PO${wait.length === 1 ? " is" : "s are"} waiting to be filed in ${esc(S.folder.name)}<div style="margin-top:8px"><button class="btn" data-filenow ${S.filing ? "disabled" : ""}>File ${wait.length === 1 ? "it" : "them"} now</button></div></div>`;
+      : !S.folder ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " isn't" : "s aren't"} in PD - POs yet<small>Choose the folder once on this computer and they're filed there from then on.</small><div style="margin-top:8px"><button class="btn dark" data-pickfolder>Choose the PD - POs folder</button></div></div>`
+      : S.perm !== "granted" ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " is" : "s are"} waiting to be filed in PD - POs<small>The browser wants permission for the folder again.</small><div style="margin-top:8px"><button class="btn dark" data-resume>Resume filing</button></div></div>`
+      : `<div class="banner">${wait.length} PO${wait.length === 1 ? " is" : "s are"} waiting to be filed in ${esc(S.folder.name)}<div style="margin-top:8px"><button class="btn dark" data-filenow ${S.filing ? "disabled" : ""}>File ${wait.length === 1 ? "it" : "them"} now</button></div></div>`;
   }
   const nextName = (series) => series === "lumber" ? `Lumber PO ${S.data.next_lumber}` : `PO ${String(S.data.next_po).padStart(5, "0")}`;
   function posSection() {
@@ -1537,19 +1388,19 @@ if (typeof document !== "undefined") (function () {
     const rows = pos.map(po => {
       const sum = poSummary(po), open = S.open === po.id, n = (po.lines || []).length;
       return `<tr class="click ${open ? "open" : ""} ${po.cancelled_at ? "off" : ""}" data-openpo="${esc(po.id)}"><td><b>${esc(po.name)}</b>${po.revision > 1 && po.file_name ? ` <span class="tag">r${po.revision}</span>` : ""}</td>
-        <td class="l">${esc(po.vendor)}</td><td>${esc(mdy(po.ordered_on))}</td><td class="l">${sum.tracked ? `${n0(sum.bf)} bd ft` : `${n} line${n === 1 ? "" : "s"}`}</td><td class="num">${usd(sum.total)}</td>
+        <td class="l">${esc(po.vendor)}</td><td>${esc(sday(po.ordered_on))}</td><td class="l">${sum.tracked ? `${n0(sum.bf)} bd ft` : `${n} line${n === 1 ? "" : "s"}`}</td><td class="num">${usd(sum.total)}</td>
         <td class="l">${stateTag(po, sum)}</td><td class="l">${fileTag(po)}</td></tr>
         ${open ? `<tr><td colspan="7" style="padding:0">${poDetail(po)}</td></tr>` : ""}`;
     }).join("");
     const ready = S.data.issuer.ready;
     return `<div class="titlerow" style="margin-top:26px"><div class="grow"><h2>POs</h2></div>${yearPicker()}</div>
-      <div class="row" style="margin:0 2px 12px"><button class="btn or" data-newpo="po" ${ready ? "" : "disabled"}>Make a PO</button><button class="btn ghost" data-newpo="lumber" ${ready ? "" : "disabled"}>Make a lumber PO</button>
-        <span style="flex:1"></span><span class="note">Next: ${esc(nextName("po"))} and ${esc(nextName("lumber"))}</span></div>
+      <div class="row" style="margin:0 2px 12px"><button class="go" data-newpo="po" ${ready ? "" : "disabled"}>Make a PO</button><button class="btn" data-newpo="lumber" ${ready ? "" : "disabled"}>Make a lumber PO</button>
+        <span style="flex:1"></span><span class="fine">Next: ${esc(nextName("po"))} and ${esc(nextName("lumber"))}</span></div>
       ${ready ? "" : `<div class="banner">Fill in the PO details first<small>Setup › PO details: who issues it, phone, e-mail, address and the tax-exempt line (the Arrow POs use the same).</small></div>`}
       ${filingBanner()}
-      ${pos.length ? `<div class="tw"><table><thead><tr><th>PO</th><th class="l">Supplier</th><th>Issued</th><th class="l">What</th><th>Total</th><th class="l">In</th><th class="l">PDF</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ${pos.length ? `<div class="tw"><table class="nums"><thead><tr><th>PO</th><th class="l">Supplier</th><th>Issued</th><th class="l">What</th><th>Total</th><th class="l">In</th><th class="l">PDF</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="muted">No POs in ${S.year} yet.</p>`}
-      <p class="note" style="margin:10px 2px">Tap a PO for its lines. Buys off a website, by card or at a store have no PO: they come in through the Purchases file, on Prices.</p>
+      <p class="fine" style="margin:10px 2px">Tap a PO for its lines. Buys off a website, by card or at a store have no PO: they come in through the Purchases file, on Prices.</p>
       ${arrowPosSection()}`;
   }
   /** 11 Nov: Arrow's POs, made on the tablets' Arrow department and filed by the office's save in the Arrow folder */
@@ -1558,14 +1409,14 @@ if (typeof document !== "undefined") (function () {
     const list = S.arrowPos.filter(p => yearOf(p.gone_on) === S.year);
     const rows = list.map(p => { const bare = (p.lines || []).filter(l => !String(l.pd_color || "").trim()).length;
       return `<tr><td><b>${p.is_test ? `<span class="tag">TEST</span> ` : ""}${esc(p.name)}</b>${p.revision > 1 ? ` <span class="tag">r${esc(p.revision)}</span>` : ""}</td>
-        <td class="l">${esc((p.jobs || []).join(", "))}</td><td>${esc(mdy(p.gone_on))}</td>
-        <td class="l">${esc(p.made_by_name || "")}${p.remade_by_name ? `<div class="note">made again by ${esc(p.remade_by_name)}</div>` : ""}</td>
-        <td class="l">${p.onedrive_at && p.backup_at ? "In the Arrow folder" : p.is_test ? "" : "At the next save"}${bare ? `<div class="note">${bare} line${bare === 1 ? "" : "s"} without colours</div>` : ""}</td>
-        <td class="l"><button class="btn ghost" data-arpdf="${esc(p.id)}">PDF</button>${"revision" in p ? ` <button class="link" data-arremake="${esc(p.id)}">Make it again</button>` : ""}</td></tr>`; }).join("");
+        <td class="l">${esc((p.jobs || []).join(", "))}</td><td>${esc(sday(p.gone_on))}</td>
+        <td class="l">${esc(p.made_by_name || "")}${p.remade_by_name ? `<div class="fine">made again by ${esc(p.remade_by_name)}</div>` : ""}</td>
+        <td class="l">${p.onedrive_at && p.backup_at ? "In the Arrow folder" : p.is_test ? "" : "At the next save"}${bare ? `<div class="fine">${bare} line${bare === 1 ? "" : "s"} without colors</div>` : ""}</td>
+        <td class="l"><button class="btn" data-arpdf="${esc(p.id)}">PDF</button>${"revision" in p ? ` <button class="link" data-arremake="${esc(p.id)}">Make it again</button>` : ""}</td></tr>`; }).join("");
     const st = S.arrowSet || {};
     return `<h3 style="margin-top:22px">Arrow POs</h3>
       <p class="sub">Made on the tablets' Arrow department when items go to Arrow, numbered AR-…; the office's save files each one in Claudes Shop System Folder › Arrow.${st.next_number ? ` The next is AR-${esc(st.next_number)}.` : ""}</p>
-      ${list.length ? `<div class="tw"><table><thead><tr><th>PO</th><th class="l">Jobs</th><th>Gone</th><th class="l">Made by</th><th class="l">Filed</th><th class="l"></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ${list.length ? `<div class="tw"><table class="nums"><thead><tr><th>PO</th><th class="l">Jobs</th><th>Gone</th><th class="l">Made by</th><th class="l">Filed</th><th class="l"></th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="muted">No Arrow POs in ${S.year}.</p>`}`;
   }
   function poDetail(po) {
@@ -1576,24 +1427,24 @@ if (typeof document !== "undefined") (function () {
         <td class="l wrap">${esc(l.description)}${l.supply_request_id ? ` <span class="pill">${rq ? esc(rq.department_name) + " asked" : "supply request"}</span>` : ""}</td><td class="l">${esc(l.job_number)}</td>
         <td class="num">${esc(price(l.unit_price))}</td><td class="l">${it ? esc(it.name) : `<span class="muted">no item</span>`}</td>
         ${anyLumber ? `<td class="num">${!m.tracked ? "" : m.bench === null ? "—" : esc(price(m.bench))}</td>
-        <td class="num">${!m.tracked ? "" : m.received ? `${n0(l.received_bf)}${l.slips ? ` <span class="muted small">(${l.slips} slip${l.slips === 1 ? "" : "s"})</span>` : ""}` : `<span class="muted">on order</span>`}</td>
+        <td class="num">${!m.tracked ? "" : m.received ? `${n0(l.received_bf)}${l.slips ? ` <span class="fine">(${l.slips} slip${l.slips === 1 ? "" : "s"})</span>` : ""}` : `<span class="muted">on order</span>`}</td>
         <td class="num">${m.saving === null ? "" : usd(m.saving)}</td>
         <td>${!m.tracked || po.cancelled_at ? "" : `<input class="n" style="width:110px" data-measured="${esc(l.id)}" inputmode="decimal" value="${l.measured_bf === null || l.measured_bf === undefined ? "" : esc(l.measured_bf)}" placeholder="—" aria-label="Measured after SLR, line ${l.position}">`}</td>` : ""}</tr>`;
     }).join("");
     const earlier = (po.earlier || []).filter(e => e.file_name).map(e => `${esc(e.file_name)} (${esc(String(e.at || "").slice(0, 10))}, ${esc(e.by || "")})`).join("; ");
     const bills = (S.data.buys || []).filter(b => b.po_id === po.id);
     return `<div class="detail">
-      <div class="note">${po.from_history ? "From the workbook (no PDF). " : `Made by ${esc(po.made_by_name || "")}${po.changed_by_name ? `, changed by ${esc(po.changed_by_name)}` : ""}. `}${po.cancelled_at ? `Cancelled by ${esc(po.cancelled_by_name)}${po.cancel_reason ? `: ${esc(po.cancel_reason)}` : ""}.` : ""}
+      <div class="fine">${po.from_history ? "From the workbook (no PDF). " : `Made by ${esc(po.made_by_name || "")}${po.changed_by_name ? `, changed by ${esc(po.changed_by_name)}` : ""}. `}${po.cancelled_at ? `Cancelled by ${esc(po.cancelled_by_name)}${po.cancel_reason ? `: ${esc(po.cancel_reason)}` : ""}.` : ""}
         ${po.filed_at ? `Filed in PD - POs as ${esc(po.file_name)}.` : ""}</div>
-      <div class="tw"><table><thead><tr><th>#</th><th>Qty</th><th class="l">Description</th><th class="l">Job</th><th>Price</th><th class="l">Item</th>
+      <div class="tw"><table class="nums"><thead><tr><th>#</th><th>Qty</th><th class="l">Description</th><th class="l">Job</th><th>Price</th><th class="l">Item</th>
         ${anyLumber ? `<th>Measured against</th><th>In (bd ft)</th><th>Saved</th><th>Measured after SLR</th>` : ""}</tr></thead><tbody>${lines}</tbody></table></div>
-      ${earlier ? `<p class="note">Earlier versions, kept: ${earlier}</p>` : ""}
-      ${bills.length ? `<p class="note">On record against this PO from the Purchases file (not counted again): ${bills.map(b => `${esc(b.doc || b.supplier)} ${esc(mdy(b.on))}, ${usd(b.amount, true)}`).join("; ")}.</p>` : ""}
+      ${earlier ? `<p class="fine">Earlier versions, kept: ${earlier}</p>` : ""}
+      ${bills.length ? `<p class="fine">On record against this PO from the Purchases file (not counted again): ${bills.map(b => `${esc(b.doc || b.supplier)} ${esc(sday(b.on))}, ${usd(b.amount, true)}`).join("; ")}.</p>` : ""}
       <div class="row">
-        ${po.cancelled_at ? `<button class="btn ghost" data-uncancel="${esc(po.id)}">Put it back</button>` : `<button class="btn ghost" data-changepo="${esc(po.id)}">Change the PO</button>`}
-        ${po.file_name ? `<button class="btn ghost" data-pdf="${esc(po.id)}">PDF</button>` : ""}
+        ${po.cancelled_at ? `<button class="btn" data-uncancel="${esc(po.id)}">Put it back</button>` : `<button class="btn" data-changepo="${esc(po.id)}">Change the PO</button>`}
+        ${po.file_name ? `<button class="btn" data-pdf="${esc(po.id)}">PDF</button>` : ""}
         ${!po.cancelled_at ? `<button class="link" data-cancelpo="${esc(po.id)}">Cancel the PO</button>` : ""}
-        ${anyLumber && !po.cancelled_at ? `<button class="btn ghost" data-slippo="${esc(po.id)}">${S.slipPo === po.id ? "Hide the delivery slips" : "Pick its delivery slips"}</button>` : ""}</div>
+        ${anyLumber && !po.cancelled_at ? `<button class="btn" data-slippo="${esc(po.id)}">${S.slipPo === po.id ? "Hide the delivery slips" : "Pick its delivery slips"}</button>` : ""}</div>
       ${anyLumber && S.slipPo === po.id ? slipPicker(po) : ""}</div>`;
   }
 
@@ -1601,10 +1452,10 @@ if (typeof document !== "undefined") (function () {
   function supplyForm(e) {
     return `<div class="card" style="margin:6px 0"><div class="form" style="flex-direction:column; align-items:stretch">
       <label>${e.id ? "Name" : "New item"}<input id="supName" data-supf="name" value="${esc(e.name)}" placeholder="e.g. Boxes of biscuits" maxlength="60"></label>
-      <p class="note" style="margin:0">Choices (optional): up to two sets, with a comma between each choice.</p>
+      <p class="fine" style="margin:0">Choices (optional): up to two sets, with a comma between each choice.</p>
       ${e.groups.map((g, i) => `<div class="row"><input data-supg="${i}" data-part="label" value="${esc(g.label)}" placeholder="${i ? "e.g. Thickness" : "e.g. Wood"}" aria-label="Name of choice set ${i + 1}">
         <input data-supg="${i}" data-part="options" value="${esc(g.options)}" placeholder="${i ? "e.g. 1/4, 1/2, 3/4, 3/4 MDF" : "e.g. Ash, Maple, White Oak"}" aria-label="Choices in set ${i + 1}" style="flex:1"></div>`).join("")}
-      <div class="row"><button class="btn or" data-supsave ${S.busy || !e.name.trim() ? "disabled" : ""}>${e.id ? "Save" : "Add to the list"}</button><button class="link" data-supcancel>Cancel</button></div></div></div>`;
+      <div class="row"><button class="go" data-supsave ${S.busy || !e.name.trim() ? "disabled" : ""}>${e.id ? "Save" : "Add to the list"}</button><button class="link" data-supcancel>Cancel</button></div></div></div>`;
   }
   function supplySection() {
     if (!S.supItems) return "";
@@ -1617,9 +1468,9 @@ if (typeof document !== "undefined") (function () {
           <button class="link" data-supmove="${esc(i.id)}" data-up="0" ${k === live.length - 1 ? "disabled" : ""} aria-label="Move ${esc(i.name)} down">↓</button>
           <button class="link" data-supedit="${esc(i.id)}">Edit</button><button class="link" data-supretire="${esc(i.id)}">Retire</button>`}</div>`;
       return `<details class="fold" data-keep="sup_${d}" ${S.keep.has("sup_" + d) ? "open" : ""}><summary>${esc(nameOf(d))} (${live.length})</summary><div class="list">
-        ${live.map(row).join("") || `<p class="note">No list yet: the tablet shows only the typed box.</p>`}
-        ${e && !e.id ? supplyForm(e) : `<button class="btn ghost" style="margin:6px 0" data-supadd="${d}">Add an item</button>`}
-        ${retired.length ? `<p class="note">Retired</p>${retired.map(row).join("")}` : ""}</div></details>`;
+        ${live.map(row).join("") || `<p class="fine">No list yet: the tablet shows only the typed box.</p>`}
+        ${e && !e.id ? supplyForm(e) : `<button class="btn" style="margin:6px 0" data-supadd="${d}">Add an item</button>`}
+        ${retired.length ? `<p class="fine">Retired</p>${retired.map(row).join("")}` : ""}</div></details>`;
     };
     return `<h3>Supply lists</h3>
       <p class="sub">What each department taps on its tablet's Supplies tab; what they send arrives on Buy. An item can have up to two sets of choices, like the wood and the thickness; the tablet won't send it until each is picked. Anything not on the list can still be typed. Retiring takes an item off the tablets; past requests keep it.</p>
@@ -1651,7 +1502,7 @@ if (typeof document !== "undefined") (function () {
   }
   function lastPaidText(itemId, ents) {
     const lp = itemId ? lastPaid(S.data, itemId, ents) : null;
-    return lp ? `Last paid ${price(lp.price)}${lp.unit ? " a " + esc(lp.unit) : ""} · ${esc(lp.supplier)} · ${esc(mdy(lp.date))}` : "";
+    return lp ? `Last paid ${price(lp.price)}${lp.unit ? " a " + esc(lp.unit) : ""} · ${esc(lp.supplier)} · ${esc(sday(lp.date))}` : "";
   }
   function viewEdit() {
     const E = S.edit, lumber = E.series === "lumber", ents = entries(S.data);
@@ -1671,7 +1522,7 @@ if (typeof document !== "undefined") (function () {
         <td style="width:110px"><input class="n" data-l="${i}|qty" inputmode="decimal" value="${esc(l.qty)}" aria-label="Quantity, line ${i + 1}"></td>
         <td style="width:90px"><input data-l="${i}|unit" value="${esc(l.unit)}" placeholder="${lumber ? "bd ft" : "each"}" aria-label="Unit, line ${i + 1}"></td>
         <td><input data-l="${i}|description" list="descs" value="${esc(l.description)}" aria-label="Description, line ${i + 1}">
-          <div class="note" id="lp-${i}">${l.supply_request_id ? `<span class="pill">${rq ? esc(rq.department_name) + " asked for it" : "a supply request"}</span> ` : ""}${lastPaidText(l.item_id, ents)}</div></td>
+          <div class="fine" id="lp-${i}">${l.supply_request_id ? `<span class="pill">${rq ? esc(rq.department_name) + " asked for it" : "a supply request"}</span> ` : ""}${lastPaidText(l.item_id, ents)}</div></td>
         <td style="width:100px"><input data-l="${i}|job_number" value="${esc(l.job_number)}" aria-label="Job number, line ${i + 1}"></td>
         <td style="width:110px"><input class="n" data-l="${i}|unit_price" inputmode="decimal" value="${esc(l.unit_price)}" aria-label="Unit price, line ${i + 1}"></td>
         <td style="width:190px"><select data-l="${i}|item_id" aria-label="Item, line ${i + 1}">${itemOpts(l.item_id)}</select></td>
@@ -1685,15 +1536,15 @@ if (typeof document !== "undefined") (function () {
         <label>Supplier<select data-e="vendor_id"><option value="">Choose…</option>${vendors.map(v => `<option value="${esc(v.id)}" ${v.id === E.vendor_id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
         ${field("ordered_on", "Date issued", "date")}${field("date", "Date", "date")}${field("date_required", "Date required", "date")}
         ${field("terms", "Terms")}${field("method", "Method")}${field("po_job", "PO # / Job #")}
-      </div>${!vendors.length ? `<p class="note">No suppliers yet: add one in Setup › Suppliers.</p>` : ""}</div>
-      <div class="tw"><table class="edit"><thead><tr><th>#</th><th>Quantity</th><th class="l">Unit</th><th class="l">Description</th><th class="l">Job Number</th><th>Unit Price</th><th class="l">Item</th><th>Amount</th><th></th></tr></thead>
+      </div>${!vendors.length ? `<p class="fine">No suppliers yet: add one in Setup › Suppliers.</p>` : ""}</div>
+      <div class="tw"><table class="nums edit"><thead><tr><th>#</th><th>Quantity</th><th class="l">Unit</th><th class="l">Description</th><th class="l">Job Number</th><th>Unit Price</th><th class="l">Item</th><th>Amount</th><th></th></tr></thead>
         <tbody>${rows}<tr class="subtot"><td colspan="7">Total</td><td class="num" id="amt-total">${usd(total, true)}</td><td></td></tr></tbody></table></div>
       <datalist id="descs">${descs.map(d => `<option value="${esc(d)}">`).join("")}</datalist>
-      <p class="note" style="margin:8px 2px">Item: what the line counts as in Prices. ${lumber ? "Lumber lines are in board feet, so leave Unit blank; plywood and anything else: its own item, with its unit (Sheets)." : "Last paid: the most recent price for that item from any supplier, so a creep shows before you sign."}</p>
+      <p class="fine" style="margin:8px 2px">Item: what the line counts as in Prices. ${lumber ? "Lumber lines are in board feet, so leave Unit blank; plywood and anything else: its own item, with its unit (Sheets)." : "Last paid: the most recent price for that item from any supplier, so a creep shows before you sign."}</p>
       <div class="row" style="margin-top:12px">
-        <button class="btn ghost" data-addline ${E.lines.length >= 22 ? "disabled" : ""}>Add a line</button>
-        ${E.history ? "" : `<button class="btn ghost" data-preview>Preview the PDF</button>`}
-        <button class="btn or" data-savepo ${S.busy ? "disabled" : ""}>${E.id ? "Save the change" : "Make the PO"}</button>
+        <button class="btn" data-addline ${E.lines.length >= 22 ? "disabled" : ""}>Add a line</button>
+        ${E.history ? "" : `<button class="btn" data-preview>Preview the PDF</button>`}
+        <button class="go" data-savepo ${S.busy ? "disabled" : ""}>${E.id ? "Save the change" : "Make the PO"}</button>
         <button class="link" data-canceledit>Cancel</button></div>`;
   }
   function editAmounts() {
@@ -1778,7 +1629,7 @@ if (typeof document !== "undefined") (function () {
     const look = worthALook(S.data), nLook = look.list.length + look.more;
     const say = M.total >= 0 ? `${usd(M.total)} saved ${now ? "so far in" : "in"} ${y}.` : `${usd(-M.total)} more than the baselines ${now ? "so far in" : "in"} ${y}.`;
     const any = M.months.some(x => x.paid);
-    return `<div class="yearrow"><p class="say">${say}</p>${yearPicker()}</div>
+    return `<div class="yearrow"><p class="headline">${say}</p>${yearPicker()}</div>
       <p class="sub">Against each item's baseline, on ${usd(M.paid)} of production buying.</p>
       ${any ? `<div class="hero"><div id="chart"></div><p class="readout" id="readout"></p></div>` : `<p class="muted" style="margin:14px 2px">Nothing bought in ${y} yet. POs made on Buy and lines from a Purchases file show here.</p>`}
       <div class="two">
@@ -1788,7 +1639,7 @@ if (typeof document !== "undefined") (function () {
           <p class="key">Board feet used for each board foot in a top. The line is the ${SCRAP_ALLOWANCE} allowance; shorter is lumber saved${R.months.length ? `: ${n0(R.savedBf)} bd ft, ${signed(R.scrapDollars)}` : ""}.</p></div></section>` : ""}
       </div>
       ${movers.length ? `<h2>Biggest movers</h2><p class="sub">Tap one for every price paid.</p><div class="panel">${diverging(movers, "data-mover")}</div>` : ""}
-      ${nLook ? `<div class="row" style="margin:16px 2px 0"><button class="btn ghost" data-tabgo="prices">${nLook} thing${nLook === 1 ? "" : "s"} worth a look</button></div>` : ""}`;
+      ${nLook ? `<div class="row" style="margin:16px 2px 0"><button class="btn" data-tabgo="prices">${nLook} thing${nLook === 1 ? "" : "s"} worth a look</button></div>` : ""}`;
   }
   /** savings so far, month by month: drawn to the width it has, so the words stay readable on a phone */
   function drawChart() {
@@ -1820,13 +1671,13 @@ if (typeof document !== "undefined") (function () {
   // ---------- Prices: worth a look, then what was paid ----------
   function lookHtml() {
     const L = worthALook(S.data), unit = (it) => it.unit ? ` a ${esc(it.unit)}` : "";
-    if (!L.list.length) return `<p class="muted" style="margin:0 2px 6px">Nothing stands out since ${esc(mdy(L.since))}: no price more than 5% over its baseline, no item at two prices, no big spend with one supplier.</p>`;
+    if (!L.list.length) return `<p class="muted" style="margin:0 2px 6px">Nothing stands out since ${esc(sday(L.since))}: no price more than 5% over its baseline, no item at two prices, no big spend with one supplier.</p>`;
     return `<div class="look">${L.list.map(x => x.kind === "up"
-        ? `<p><b>${esc(x.item.name)} is up ${(x.change * 100).toFixed(1)}%.</b> ${price(x.last.price)}${unit(x.item)} against ${price(x.base.price)} (${esc(x.base.how)}). Last bought ${esc(mdy(x.last.date))} from ${esc(x.last.supplier)}.</p>`
+        ? `<p><b>${esc(x.item.name)} is up ${(x.change * 100).toFixed(1)}%.</b> ${price(x.last.price)}${unit(x.item)} against ${price(x.base.price)} (${esc(x.base.how)}). Last bought ${esc(sday(x.last.date))} from ${esc(x.last.supplier)}.</p>`
       : x.kind === "prices"
         ? `<p><b>${esc(x.item.name)} has ${x.suppliers.length === 2 ? "two" : x.suppliers.length} prices.</b> ${x.suppliers.map(sp => `${price(sp.avg)} at ${esc(sp.name)}`).join(", ")}. All at the lowest is about ${usd(x.potential)} a year.</p>`
         : `<p><b>${esc(x.item.name)} comes from one supplier.</b> ${usd(x.spend)} in the last year, all ${esc(x.supplier)}. Worth a second quote.</p>`).join("")}
-      ${L.more ? `<p class="note">And ${L.more} more like these.</p>` : ""}</div>`;
+      ${L.more ? `<p class="fine">And ${L.more} more like these.</p>` : ""}</div>`;
   }
   /** the newest file's report, until it's dismissed: what it made, what it took as an item the shop has */
   function fileReport() {
@@ -1841,16 +1692,16 @@ if (typeof document !== "undefined") (function () {
   function fileBox() {
     const F = S.file; if (!F) return "";
     if (F.reading) return `<div class="card">Reading ${esc(F.name)}…</div>`;
-    if (F.error) return `<div class="banner">${esc(F.name)} couldn't be read<small>${esc(F.error)}</small><div style="margin-top:8px"><button class="btn ghost" data-fileclear>OK</button></div></div>`;
+    if (F.error) return `<div class="banner">${esc(F.name)} couldn't be read<small>${esc(F.error)}</small><div style="margin-top:8px"><button class="btn" data-fileclear>OK</button></div></div>`;
     if (F.problems.length) return `<div class="banner">${esc(F.name)}: ${F.problems.length} row${F.problems.length === 1 ? "" : "s"} can't be read, so nothing was added<small>${F.problems.slice(0, 8).map(esc).join("<br>")}${F.problems.length > 8 ? `<br>…and ${F.problems.length - 8} more` : ""}</small>
-        <div style="margin-top:8px"><button class="btn ghost" data-fileclear>OK</button></div></div>`;
+        <div style="margin-top:8px"><button class="btn" data-fileclear>OK</button></div></div>`;
     const tot = F.lines.reduce((a, l) => a + l.amount, 0), d0 = F.lines.reduce((a, l) => l.date < a ? l.date : a, F.lines[0].date), d1 = F.lines.reduce((a, l) => l.date > a ? l.date : a, F.lines[0].date);
     const forPo = F.lines.filter(l => l.po).length, make = F.names.filter(n => !n.same_as).length;
-    return `<div class="card"><p style="margin-top:0"><b>${esc(F.name)}</b>: ${F.lines.length} line${F.lines.length === 1 ? "" : "s"}, ${usd(tot, true)}, ${esc(mdy(d0))} to ${esc(mdy(d1))}.
+    return `<div class="card"><p style="margin-top:0"><b>${esc(F.name)}</b>: ${F.lines.length} line${F.lines.length === 1 ? "" : "s"}, ${usd(tot, true)}, ${esc(sday(d0))} to ${esc(sday(d1))}.
         ${forPo ? `${forPo} say which PO they're for: kept against it, not counted again.` : ""}
         ${S.filesReady && F.names.length ? `It names ${F.names.length} item${F.names.length === 1 ? "" : "s"} that ${F.names.length === 1 ? "isn't" : "aren't"} here yet${make < F.names.length ? ` (${F.names.length - make} look like ${F.names.length - make === 1 ? "an item" : "items"} you have)` : ""}: they're made as it's added.` : ""}
         Lines already in are skipped.</p>
-      <div class="row"><button class="btn or" data-filesend ${S.busy ? "disabled" : ""}>Add these lines</button><button class="link" data-fileclear>Cancel</button></div></div>`;
+      <div class="row"><button class="go" data-filesend ${S.busy ? "disabled" : ""}>Add these lines</button><button class="link" data-fileclear>Cancel</button></div></div>`;
   }
   function viewPrices() {
     const y = S.year, P = pricesFor(S.data, y), ents = entries(S.data), groups = matchGroups(S.data), nWait = groups.reduce((a, g) => a + g.ids.length, 0);
@@ -1859,7 +1710,7 @@ if (typeof document !== "undefined") (function () {
     const list = P.rows.filter(r => S.cat === "all" || r.item.category_key === S.cat);
     const rows = list.map(r => {
       const open = S.openItem === r.item.id, c = r.change;
-      const paid = open ? ents.filter(e => e.item_id === r.item.id && e.year === y).reverse().map(e => `<tr><td>${esc(mdy(e.date))}</td><td class="l">${esc(e.supplier)}</td>
+      const paid = open ? ents.filter(e => e.item_id === r.item.id && e.year === y).reverse().map(e => `<tr><td>${esc(sday(e.date))}</td><td class="l">${esc(e.supplier)}</td>
           <td class="l">${esc(e.ref || (e.source === "Logged" ? "Logged" : ""))}</td><td class="num">${e.qty === null ? "" : n0(e.qty)} ${esc(e.unit)}</td><td class="num">${e.price === null ? "" : price(e.price)}</td><td class="num">${usd(e.amount, true)}</td>
           <td>${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Link</a>` : ""}</td></tr>`).join("") : "";
       const names = [r.item.name, ...(r.item.aliases || [])].join(" ").toLowerCase();
@@ -1867,8 +1718,8 @@ if (typeof document !== "undefined") (function () {
         <td class="num">${n0(r.qty)} ${esc(r.item.unit)}</td><td class="num">${r.avg === null ? "—" : price(r.avg)}</td>
         <td class="num ${c > .005 ? "up" : c < -.005 ? "down" : ""}" title="${esc(r.base ? r.base.how : "")}">${c === null ? "—" : Math.abs(c) < .005 ? "same" : `${c > 0 ? "up" : "down"} ${Math.abs(c * 100).toFixed(1)}%`}</td>
         <td class="num">${signed(r.against)}</td></tr>
-        ${open ? `<tr><td colspan="5" style="padding:0"><div class="detail"><div class="note">Measured against ${r.base ? `${price(r.base.price)}, its ${esc(r.base.how)}` : "nothing yet"}.${r.suppliers > 1 ? ` Bought from ${r.suppliers} suppliers.` : ""}</div>
-          <div class="tw"><table><thead><tr><th>Date</th><th class="l">Supplier</th><th class="l">PO or bill</th><th>Quantity</th><th>Price</th><th>Amount</th><th></th></tr></thead><tbody>${paid}</tbody></table></div></div></td></tr>` : ""}`;
+        ${open ? `<tr><td colspan="5" style="padding:0"><div class="detail"><div class="fine">Measured against ${r.base ? `${price(r.base.price)}, its ${esc(r.base.how)}` : "nothing yet"}.${r.suppliers > 1 ? ` Bought from ${r.suppliers} suppliers.` : ""}</div>
+          <div class="tw"><table class="nums"><thead><tr><th>Date</th><th class="l">Supplier</th><th class="l">PO or bill</th><th>Quantity</th><th>Price</th><th>Amount</th><th></th></tr></thead><tbody>${paid}</tbody></table></div></div></td></tr>` : ""}`;
     }).join("");
     let lumber = "";
     if (S.cat === "lumber") {
@@ -1879,26 +1730,26 @@ if (typeof document !== "undefined") (function () {
       const mixRows = mix.rows.map(v => `<tr><td>${esc(v.name)}</td>${mix.hasBefore ? `<td class="num">${pct(v.bfShareBefore)}</td>` : ""}<td class="num">${pct(v.bfShareNow)}</td>
           ${mix.hasBefore ? `<td class="num">${usd(v.before.dollars)}</td>` : ""}<td class="num">${usd(v.now.dollars)}</td></tr>`).join("");
       lumber = `<details class="fold" data-keep="lumber" ${S.keep.has("lumber") ? "open" : ""}><summary>More on lumber</summary>
-        <div class="grid">${stat("Board feet on lumber POs", n0(R.bf), `${R.lines} PO line${R.lines === 1 ? "" : "s"}`)}${stat("Spent on lumber POs", usd(R.spent), `${price(R.avg)} a board foot`)}
+        <div class="stats">${stat("Board feet on lumber POs", n0(R.bf), `${R.lines} PO line${R.lines === 1 ? "" : "s"}`)}${stat("Spent on lumber POs", usd(R.spent), `${price(R.avg)} a board foot`)}
           ${stat("Saved on price", usd(R.saving), `against ${last} baselines, ${pct(R.costCut)} less`)}
           ${stat("Lost on purchase", pct(R.lostOnPurchase), R.lostOnPurchase === null ? "nothing measured after SLR yet" : "measured after SLR against what was billed")}</div>
-        ${notes.map(t => `<p class="note" style="margin:8px 2px 0">${esc(t)}</p>`).join("")}
-        ${mixRows ? `<h3>Who you buy lumber from</h3><div class="tw"><table><thead><tr><th>Supplier</th>${mix.hasBefore ? `<th>Board feet ${last}</th>` : ""}<th>Board feet ${y}</th>${mix.hasBefore ? `<th>Dollars ${last}</th>` : ""}<th>Dollars ${y}</th></tr></thead><tbody>${mixRows}</tbody></table></div>` : ""}
-        <p class="note" style="margin:8px 2px 0">Scrap against the ${SCRAP_ALLOWANCE} allowance is on the Savings tab.</p></details>`;
+        ${notes.map(t => `<p class="fine" style="margin:8px 2px 0">${esc(t)}</p>`).join("")}
+        ${mixRows ? `<h3>Who you buy lumber from</h3><div class="tw"><table class="nums"><thead><tr><th>Supplier</th>${mix.hasBefore ? `<th>Board feet ${last}</th>` : ""}<th>Board feet ${y}</th>${mix.hasBefore ? `<th>Dollars ${last}</th>` : ""}<th>Dollars ${y}</th></tr></thead><tbody>${mixRows}</tbody></table></div>` : ""}
+        <p class="fine" style="margin:8px 2px 0">Scrap against the ${SCRAP_ALLOWANCE} allowance is on the Savings tab.</p></details>`;
     }
     return `${fileBox()}${fileReport()}
       ${nWait ? `<div class="banner ask"><b>${nWait} line${nWait === 1 ? " has" : "s have"} no item.</b> ${nWait === 1 ? "It isn't" : "They aren't"} in the prices until ${nWait === 1 ? "it has" : "they have"} one.
-        <div style="margin-top:8px"><button class="btn or" data-sheet="match">Give ${nWait === 1 ? "it an item" : "them items"}</button></div></div>` : ""}
+        <div style="margin-top:8px"><button class="go" data-sheet="match">Give ${nWait === 1 ? "it an item" : "them items"}</button></div></div>` : ""}
       <div class="titlerow"><div class="grow"><h2>Worth a look</h2></div>${yearPicker()}
-        <button class="${S.logsReady ? "link" : "btn ghost"}" data-pickfile>${S.logsReady ? "Load past purchases from a file" : "Add a Purchases file"}</button><input type="file" id="fileIn" accept=".xlsx,.csv" hidden>
-        <button class="btn ghost" data-export>Export ${y}</button></div>
+        <button class="${S.logsReady ? "link" : "btn"}" data-pickfile>${S.logsReady ? "Load past purchases from a file" : "Add a Purchases file"}</button><input type="file" id="fileIn" accept=".xlsx,.csv" hidden>
+        <button class="btn" data-export>Export ${y}</button></div>
       ${lookHtml()}
       <h2 style="margin-top:22px">What you paid in ${y}</h2>
       ${cats.length > 1 ? `<div class="chips"><button class="chip" data-cat="all" aria-pressed="${S.cat === "all"}">All</button>${cats.map(c => `<button class="chip" data-cat="${esc(c.key)}" aria-pressed="${S.cat === c.key}">${esc(c.name)}</button>`).join("")}</div>` : ""}
       ${rows ? `<div class="findrow"><input id="findItem" type="search" value="${esc(S.find || "")}" placeholder="Find an item: what did we buy, and where from last time?" aria-label="Find an item" autocomplete="off"></div>
-        <div class="tw"><table class="five"><thead><tr><th>Item</th><th>Bought</th><th>Average</th><th>Against its baseline</th><th>Saved</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <p class="note" id="findNone" hidden style="margin:8px 2px">No item ${S.year} matches that. Try fewer letters, or another year.</p>
-        <p class="note" style="margin:8px 2px">Tap an item for every price paid.${P.noItemLines ? ` ${P.noItemLines} line${P.noItemLines === 1 ? "" : "s"} (${usd(P.noItemSpend)}) ${P.noItemLines === 1 ? "has" : "have"} no item, so ${P.noItemLines === 1 ? "it isn't" : "they aren't"} in this table.` : ""}
+        <div class="tw"><table class="nums five"><thead><tr><th>Item</th><th>Bought</th><th>Average</th><th>Against its baseline</th><th>Saved</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="fine" id="findNone" hidden style="margin:8px 2px">No item ${S.year} matches that. Try fewer letters, or another year.</p>
+        <p class="fine" style="margin:8px 2px">Tap an item for every price paid.${P.noItemLines ? ` ${P.noItemLines} line${P.noItemLines === 1 ? "" : "s"} (${usd(P.noItemSpend)}) ${P.noItemLines === 1 ? "has" : "have"} no item, so ${P.noItemLines === 1 ? "it isn't" : "they aren't"} in this table.` : ""}
           Export is every line counted in ${y}, to check against the bills once a year.</p>` : `<p class="muted" style="margin:8px 2px">Nothing bought in ${y} yet.</p>`}
       ${lumber}`;
   }
@@ -1978,8 +1829,8 @@ if (typeof document !== "undefined") (function () {
   function lastHint(l) {
     const it = logItem(l.name); if (!it) return "";
     const L = lastLogged(S.data, it.id); if (!L) return "";
-    const lk = L.link ? `<a href="${esc(L.link.url)}" target="_blank" rel="noopener noreferrer">${L.link === L ? "The link" : `The link (${esc(mdy(L.link.on))})`}</a>` : "No link saved yet";
-    return `Last time: ${price(L.price)}${L.pack !== 1 ? ` for ${n0(L.pack)} (${price(L.price / L.pack)} each)` : ""} at ${esc(L.supplier)}, ${esc(mdy(L.on))}. ${lk}`;
+    const lk = L.link ? `<a href="${esc(L.link.url)}" target="_blank" rel="noopener noreferrer">${L.link === L ? "The link" : `The link (${esc(sday(L.link.on))})`}</a>` : "No link saved yet";
+    return `Last time: ${price(L.price)}${L.pack !== 1 ? ` for ${n0(L.pack)} (${price(L.price / L.pack)} each)` : ""} at ${esc(L.supplier)}, ${esc(sday(L.on))}. ${lk}`;
   }
   /** 22 Dec: what's missing before a purchase can be logged, in the database's own words, and the boxes to mark.
    *  Log it can always be pressed; nothing is sent until this list is empty. */
@@ -2026,7 +1877,7 @@ if (typeof document !== "undefined") (function () {
     const bb = boughtBefore(S.data, words, allReqs(), 3).filter(x => !cur || x.item.id !== cur.id);
     if (!bb.length) return "";
     return `<span>${cur ? `Asked for “${esc(words)}”. Or one bought before:` : "Bought before?"}</span>${bb.map(x =>
-      `<button type="button" class="bbchip" data-lguse="${k}" data-item="${esc(x.item.name)}" title="${esc(x.why === x.item.name ? "" : "Bought as " + x.why)}">${esc(x.item.name)}</button>`).join("")}`;
+      `<button type="button" class="chip" data-lguse="${k}" data-item="${esc(x.item.name)}" title="${esc(x.why === x.item.name ? "" : "Bought as " + x.why)}">${esc(x.item.name)}</button>`).join("")}`;
   }
   /** a Bought before button: that item on the line, with its In each from last time */
   function useChip(b) {
@@ -2070,29 +1921,29 @@ if (typeof document !== "undefined") (function () {
           <label class="lgpp"><span class="lab">${k ? "" : "Per piece"}</span><input data-lgper="${k}" value="${pp === null ? "" : price(pp) + " each"}" readonly tabindex="-1" aria-label="Price per piece"></label>
           <span class="lgamt num" data-lgamt="${k}">${amt === null ? "" : usd(amt, true)}</span>
           <button class="lgx" data-logx="${k}" aria-label="Take line ${k + 1} off">×</button></div>
-        <div class="lgnew" data-lgnew="${k}" ${isNew ? "" : "hidden"}><span class="note">A new item. Its category:</span>
+        <div class="lgnew" data-lgnew="${k}" ${isNew ? "" : "hidden"}><span class="fine">A new item. Its category:</span>
           <select data-lg="${k}|cat"${m(k + "|cat")} aria-label="Its category"><option value="">Category…</option>${cats.map(c => `<option value="${esc(c.key)}" ${c.key === l.cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
         <div class="lglink"><span class="lab">Link</span><input data-lg="${k}|url"${m(k + "|url")} value="${esc(l.url)}" placeholder="The page it was bought from (optional)" inputmode="url" autocomplete="off" aria-label="Link it was bought from, line ${k + 1}"></div>
-        <p class="lgbb" data-lgbb="${k}" data-h="${esc(bbChips(l, k))}">${bbChips(l, k)}</p>
+        <p class="fine lgbb" data-lgbb="${k}" data-h="${esc(bbChips(l, k))}">${bbChips(l, k)}</p>
         <p class="lglast" data-lglast="${k}">${lastHint(l)}</p>
         ${l.req ? `<p class="lgasked">${esc(l.asked || "A department")} asked for it: logging it marks their request ordered.</p>` : ""}</div>`; };
     const tot = L.lines.reduce((a, l) => a + (lineAmount(l) || 0), 0), sv = L.supplier.trim().toLowerCase();
     const supNew = !!sv && !sups.some(v => [v.name, ...(v.aliases || [])].some(x => String(x).toLowerCase() === sv));
-    return `<div class="scrim" data-sheetclose="1"><div class="sheet logsheet" role="dialog" aria-modal="true" aria-label="${L.id ? "Change a logged purchase" : "Log a purchase"}">
+    return `<div class="scrim ovl" data-sheetclose="1"><div class="sheet mdl logsheet" role="dialog" aria-modal="true" aria-label="${L.id ? "Change a logged purchase" : "Log a purchase"}">
       <h3>${L.id ? "Change this purchase" : "Log a purchase"}</h3>
       <p class="sub" style="margin:0 0 12px">What was bought, where, and what it cost. It counts in Prices and Savings straight away. Lumber goes on a lumber PO.</p>
       <div class="lgtop"><label><span class="lab">From</span><input data-lgf="supplier"${m("supplier")} list="logSups" value="${esc(L.supplier)}" placeholder="Amazon, Home Depot…" autocomplete="off"></label>
         <label><span class="lab">Date</span><input data-lgf="on"${m("on")} type="date" value="${esc(L.on)}"></label>
         <label><span class="lab">Order or receipt # (optional)</span><input data-lgf="doc"${m("doc")} value="${esc(L.doc)}"></label></div>
-      <p class="note" id="logSupNew" ${supNew ? "" : "hidden"} style="margin:-2px 0 6px">A supplier the shop hasn't used: it's added by this name.</p>
+      <p class="fine" id="logSupNew" ${supNew ? "" : "hidden"} style="margin:-2px 0 6px">A supplier the shop hasn't used: it's added by this name.</p>
       <datalist id="logSups">${sups.map(v => `<option value="${esc(v.name)}">`).join("")}</datalist>
       <datalist id="logItems">${loggable().map(i => `<option value="${esc(i.name)}">`).join("")}</datalist>
       ${L.lines.map(line).join("")}
       <div class="row" style="margin-top:8px"><button class="link" data-logadd>Add a line</button><span style="flex:1"></span><b class="num" id="logTotal">${usd(tot, true)}</b></div>
-      <p class="note" style="margin:6px 0 0">Price each is for one of what you bought; In each is how many are in it (50 for a box of 50 sheets), so prices compare per piece.</p>
-      <div class="lgmiss" id="logMiss" role="alert" ${missHtml(P, L.err) ? "" : "hidden"}>${missHtml(P, L.err)}</div>
+      <p class="fine" style="margin:6px 0 0">Price each is for one of what you bought; In each is how many are in it (50 for a box of 50 sheets), so prices compare per piece.</p>
+      <div class="lacks" id="logMiss" role="alert" ${missHtml(P, L.err) ? "" : "hidden"}>${missHtml(P, L.err)}</div>
       <div class="row end" style="margin-top:12px"><button class="link" data-sheetclose="1">Cancel</button>
-        <button class="btn or" data-logsave ${S.busy ? "disabled" : ""}>${L.id ? "Save the change" : "Log it"}</button></div></div></div>`;
+        <button class="go" data-logsave ${S.busy ? "disabled" : ""}>${L.id ? "Save the change" : "Log it"}</button></div></div></div>`;
   }
   async function saveLog() {
     readLog(); const L = S.log; if (!L) return;
@@ -2118,23 +1969,23 @@ if (typeof document !== "undefined") (function () {
 
   function sheetHtml() {
     if (S.sheet === "log" && S.log) return logSheet();
-    const wrap = (label, inner) => `<div class="scrim" data-sheetclose="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="${label}">${inner}</div></div>`;
+    const wrap = (label, inner) => `<div class="scrim ovl" data-sheetclose="1"><div class="sheet mdl" role="dialog" aria-modal="true" aria-label="${label}">${inner}</div></div>`;
     if (S.sheet === "match") {
       const groups = matchGroups(S.data), g = groups[0], cats = (S.data.categories || []).filter(c => !c.retired);
-      if (!g) return wrap("Lines with no item", `<h3>Every line has an item</h3><div class="row end"><button class="btn" data-sheetclose="1">Done</button></div>`);
+      if (!g) return wrap("Lines with no item", `<h3>Every line has an item</h3><div class="row end"><button class="btn dark" data-sheetclose="1">Done</button></div>`);
       const text = ((S.data.buys || []).find(b => b.id === g.ids[0]) || {}).item_text || "";
-      return wrap("Give it an item", `<p class="note" style="margin:0 0 4px">${groups.length} to go</p>
+      return wrap("Give it an item", `<p class="fine" style="margin:0 0 4px">${groups.length} to go</p>
         <h3>${esc(g.description)}</h3>
-        <p class="sub" style="margin:0 0 12px">${esc(g.supplier)}, ${g.ids.length} line${g.ids.length === 1 ? "" : "s"}, ${usd(g.total, true)}, last ${esc(mdy(g.last))}${text ? `. The file calls it “${esc(text)}”` : ""}.</p>
+        <p class="sub" style="margin:0 0 12px">${esc(g.supplier)}, ${g.ids.length} line${g.ids.length === 1 ? "" : "s"}, ${usd(g.total, true)}, last ${esc(sday(g.last))}${text ? `. The file calls it “${esc(text)}”` : ""}.</p>
         ${S.matchNew === g.key ? `<div class="form" style="grid-template-columns:1fr 1fr"><label style="grid-column:1/-1">New item<input data-nm="name" value="${esc(text)}"></label>
             <label>Category<select data-nm="category_key">${cats.map(c => `<option value="${esc(c.key)}" ${c.key === (g.category || "") ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
             <label>Unit (lumber: leave blank)<input data-nm="unit" placeholder="sheet, each, gallon…"></label>
             <label>Lumber: thickness in quarters<input data-nm="quarters" class="n" inputmode="numeric" placeholder="6 for 6/4"></label></div>
-          <div class="row end"><button class="link" data-newitemcancel>Back</button><button class="btn or" data-newitem="0">Make it and match</button></div>`
+          <div class="row end"><button class="link" data-newitemcancel>Back</button><button class="go" data-newitem="0">Make it and match</button></div>`
         : `<select data-matchsel="0" aria-label="Item"><option value="">Choose the item…</option>${itemOptions()}</select>
           <div class="row end" style="margin-top:12px"><button class="link" data-newitemopen="${esc(g.key)}">New item</button><button class="link" data-forpo="0">It's for a PO</button>
-            <button class="link" data-leaveout="0">Leave it out</button><span style="flex:1"></span><button class="link" data-sheetclose="1">Close</button><button class="btn or" data-match="0">Save</button></div>
-          <p class="note" style="margin:10px 0 0">Saved once, it's remembered: the next file's line from this supplier with these words files itself.</p>`}`);
+            <button class="link" data-leaveout="0">Leave it out</button><span style="flex:1"></span><button class="link" data-sheetclose="1">Close</button><button class="go" data-match="0">Save</button></div>
+          <p class="fine" style="margin:10px 0 0">Saved once, it's remembered: the next file's line from this supplier with these words files itself.</p>`}`);
     }
     if (S.sheet === "newitems") {
       const F = S.fileItems[0], made = F ? F.items.filter(i => i.how === "made") : [];
@@ -2142,8 +1993,8 @@ if (typeof document !== "undefined") (function () {
         <p class="sub" style="margin:0 0 10px">Made from the file's names. If one is really an item you already had, pick it and its lines move over.</p>
         <div class="list">${made.map((i, k) => `<div class="r"><div class="grow"><b>${esc(i.name)}</b><small>${esc(catName(i.category_key))}, ${esc(i.unit)}${i.retired ? `. Folded: ${esc(i.item)}` : ""}</small></div>
           ${i.retired ? "" : `<select data-foldsel="${k}" aria-label="Same as, for ${esc(i.name)}" style="max-width:190px"><option value="">Same as…</option>${itemOptions(i.category_key).replace(`value="${esc(i.item_id)}"`, `value="${esc(i.item_id)}" disabled`)}</select>
-            <button class="btn ghost" data-foldgo="${k}|${esc(i.item_id)}">Move</button>`}</div>`).join("")}</div>
-        <div class="row end" style="margin-top:12px"><button class="btn" data-sheetclose="1">Done</button></div>`);
+            <button class="btn" data-foldgo="${k}|${esc(i.item_id)}">Move</button>`}</div>`).join("")}</div>
+        <div class="row end" style="margin-top:12px"><button class="btn dark" data-sheetclose="1">Done</button></div>`);
     }
     return "";
   }
@@ -2157,85 +2008,85 @@ if (typeof document !== "undefined") (function () {
     S.slipLines = l.data || { lines: [], links: [] }; S.slips = r.data || [];
   }
   function slipPicker(po) {
-    if (!S.slipLines) return `<p class="note">Loading Inventory's lumber slips…</p>`;
+    if (!S.slipLines) return `<p class="fine">Loading Inventory's lumber slips…</p>`;
     const mine = new Set((po.lines || []).filter(l => l.lumber).map(l => l.id)), links = new Map((S.slipLines.links || []).map(x => [x.receipt_id, x.line_id]));
     const lines = (S.slipLines.lines || []).filter(l => mine.has(l.id)), invName = (id) => ((S.data.inv_items || []).find(i => i.id === id) || {}).name || "";
     const inv = new Set(lines.map(l => l.inv_item_id).filter(Boolean));
     // this PO's slips, then slips on no PO line yet for the same Inventory items (any, if the items aren't tied to Inventory)
     const list = S.slips.filter(r => mine.has(links.get(r.id)) || (!links.has(r.id) && (!inv.size || inv.has(r.item_id))));
     const rows = list.map(r => { const cur = links.get(r.id);
-      return `<tr><td>${esc(mdy(r.received_on))}</td><td class="l">${esc(r.supplier || "")}</td><td class="l">${esc(invName(r.item_id))}</td><td class="num">${n0(r.board_feet)}</td>
+      return `<tr><td>${esc(sday(r.received_on))}</td><td class="l">${esc(r.supplier || "")}</td><td class="l">${esc(invName(r.item_id))}</td><td class="num">${n0(r.board_feet)}</td>
         <td><select data-slip="${esc(r.id)}" aria-label="PO line this slip fills"><option value="">Not this PO</option>${lines.slice().sort((a, b) => (b.inv_item_id === r.item_id) - (a.inv_item_id === r.item_id))
           .map(l => `<option value="${esc(l.id)}" ${l.id === cur ? "selected" : ""}>Line ${l.position}: ${esc(l.item)} (${n0(l.in_bf)} of ${n0(l.qty)} in)</option>`).join("")}</select></td></tr>`; }).join("");
-    return rows ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>Received</th><th class="l">Supplier</th><th class="l">Inventory item</th><th>Bd ft</th><th class="l">Fills</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <p class="note" style="margin:6px 2px 0">Inventory's lumber slips that are on this PO, or on no PO yet. A line counts what was ordered until its slips are picked; then what they brought in. A slip in a closed month stays as it is.</p>`
-      : `<p class="note" style="margin-top:10px">No lumber slips on the Inventory page for this PO's lumber yet.</p>`;
+    return rows ? `<div class="tw" style="margin-top:10px"><table class="nums"><thead><tr><th>Received</th><th class="l">Supplier</th><th class="l">Inventory item</th><th>Bd ft</th><th class="l">Fills</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="fine" style="margin:6px 2px 0">Inventory's lumber slips that are on this PO, or on no PO yet. A line counts what was ordered until its slips are picked; then what they brought in. A slip in a closed month stays as it is.</p>`
+      : `<p class="fine" style="margin-top:10px">No lumber slips on the Inventory page for this PO's lumber yet.</p>`;
   }
 
   // ---------- Setup ----------
   function viewSetup() {
     const is = S.data.issuer || {}, D = S.data, ed = S.setupEdit || {};
-    const sup = (D.suppliers || []).map(v => ed.supplier === v.id ? supplierForm(v) : `<tr class="${v.retired ? "off" : ""}"><td><b>${esc(v.name)}</b>${(v.aliases || []).length ? `<div class="note">also ${esc(v.aliases.join(", "))}</div>` : ""}</td><td class="l">${esc(v.company || "")}</td><td class="l">${esc(v.contact || "")}</td>
+    const sup = (D.suppliers || []).map(v => ed.supplier === v.id ? supplierForm(v) : `<tr class="${v.retired ? "off" : ""}"><td><b>${esc(v.name)}</b>${(v.aliases || []).length ? `<div class="fine">also ${esc(v.aliases.join(", "))}</div>` : ""}</td><td class="l">${esc(v.company || "")}</td><td class="l">${esc(v.contact || "")}</td>
         <td class="l wrap">${esc([v.street, v.city, v.phone, v.email].filter(Boolean).join(" · "))}</td><td><button class="link" data-editsupplier="${esc(v.id)}">Change</button></td></tr>`).join("");
     const cats = (D.categories || []).filter(c => !c.retired || ed.cat === c.key);
-    const itemRows = (c) => (D.items || []).filter(i => i.category_key === c.key).map(i => ed.item === i.id ? itemForm(i) : `<tr class="${i.retired ? "off" : ""}"><td><b>${esc(i.name)}</b>${(i.aliases || []).length ? `<div class="note">also ${esc(i.aliases.join(", "))}</div>` : ""}</td>
-        <td class="l">${esc(i.unit)}${i.quarters ? ` · ${i.quarters}/4` : ""}</td><td class="l">${i.compare_as ? `as ${esc((itemById(i.compare_as) || {}).name || "?")}` : ""}${i.inv_name ? `<div class="note">Inventory: ${esc(i.inv_name)}</div>` : ""}</td>
+    const itemRows = (c) => (D.items || []).filter(i => i.category_key === c.key).map(i => ed.item === i.id ? itemForm(i) : `<tr class="${i.retired ? "off" : ""}"><td><b>${esc(i.name)}</b>${(i.aliases || []).length ? `<div class="fine">also ${esc(i.aliases.join(", "))}</div>` : ""}</td>
+        <td class="l">${esc(i.unit)}${i.quarters ? ` · ${i.quarters}/4` : ""}</td><td class="l">${i.compare_as ? `as ${esc((itemById(i.compare_as) || {}).name || "?")}` : ""}${i.inv_name ? `<div class="fine">Inventory: ${esc(i.inv_name)}</div>` : ""}</td>
         <td class="num">${i.benchmark === null || i.benchmark === undefined ? "" : esc(price(i.benchmark))}</td><td><button class="link" data-edititem="${esc(i.id)}">Change</button></td></tr>`).join("");
     const items = cats.map(c => `<tr class="subtot"><td colspan="5">${esc(c.name)}${c.retired ? " (retired)" : ""} <button class="link" data-editcat="${esc(c.key)}">Rename</button></td></tr>
         ${ed.cat === c.key ? catForm(c) : ""}${itemRows(c)}${ed.item === "new:" + c.key ? itemForm({ category_key: c.key }) : ""}
         <tr><td colspan="5"><button class="link" data-edititem="new:${esc(c.key)}">Add a${/^[aeiou]/i.test(c.name) ? "n" : ""} ${esc(c.name.toLowerCase())} item</button></td></tr>`).join("");
     const bl = (D.baselines || []).slice().sort((a, b) => b.year - a.year || String((itemById(a.item_id) || {}).name).localeCompare(String((itemById(b.item_id) || {}).name)))
-      .map(b => `<tr><td class="l">${esc((itemById(b.item_id) || {}).name || "?")}</td><td>${b.year}</td><td class="num">${esc(price(b.price))}</td><td class="l small muted">${esc(b.note || "")}</td>
+      .map(b => `<tr><td class="l">${esc((itemById(b.item_id) || {}).name || "?")}</td><td>${b.year}</td><td class="num">${esc(price(b.price))}</td><td class="fine l">${esc(b.note || "")}</td>
         <td><button class="link" data-rmbase="${esc(b.item_id)}|${b.year}">Take it away</button></td></tr>`).join("");
     const last = yearOf(D.today) - 1, lumberSup = (D.suppliers || []).filter(v => !v.retired);
     const yt = lumberSup.map(v => { const t = (D.year_totals || []).find(x => x.vendor_id === v.id && Number(x.year) === last) || {};
       return `<tr><td>${esc(v.name)}</td><td><input class="n" data-ytbf="${esc(v.id)}" inputmode="decimal" value="${t.bf === undefined ? "" : esc(t.bf)}" aria-label="${last} board feet, ${esc(v.name)}"></td>
         <td><input class="n" data-ytd="${esc(v.id)}" inputmode="decimal" value="${t.dollars === undefined ? "" : esc(t.dollars)}" aria-label="${last} dollars, ${esc(v.name)}"></td></tr>`; }).join("");
     const folder = !canPickFolder() ? `<p class="muted">This browser can't save into a folder: use Chrome or Edge on the office PC, or download each PO with PDF.</p>`
-      : S.folder ? `<p>Filing in <b>${esc(S.folder.name)}</b>${S.perm === "granted" ? "" : ` <span class="tag flag">needs permission again</span> <button class="btn ghost" data-resume>Resume filing</button>`}. <button class="link" data-pickfolder>Choose another folder</button></p>`
-      : `<p class="muted">Not chosen on this computer yet.</p><button class="btn" data-pickfolder>Choose the PD - POs folder</button>`;
+      : S.folder ? `<p>Filing in <b>${esc(S.folder.name)}</b>${S.perm === "granted" ? "" : ` <span class="tag warn">needs permission again</span> <button class="btn" data-resume>Resume filing</button>`}. <button class="link" data-pickfolder>Choose another folder</button></p>`
+      : `<p class="muted">Not chosen on this computer yet.</p><button class="btn dark" data-pickfolder>Choose the PD - POs folder</button>`;
     const files = (D.files || []).slice(0, 12).map(f => `<tr><td class="l">${esc(f.file_name)}</td><td>${esc(when(f.dropped_at))}</td><td class="l">${esc(f.dropped_by_name || "")}</td><td class="num">${f.lines_new}</td><td class="num">${f.lines_skipped}</td></tr>`).join("");
     const left = (D.buys || []).filter(b => b.ignored);
     const itemSel = `<select id="blItem"><option value="">Item…</option>${(D.items || []).filter(i => !i.retired && !i.compare_as).map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select>`;
     return `<h2>Setup</h2>
       <p class="sub">Things you set once. Buy, Savings and Prices are the tabs along the top.</p>
-      <h3>PO details <span class="muted small">(the Arrow POs print the same)</span></h3>
+      <h3>PO details <span class="fine">(the Arrow POs print the same)</span></h3>
       <div class="card"><div class="form">
         <label>Issued by<input id="isBy" value="${esc(is.issued_by || "")}"></label><label>Contact #<input id="isPhone" value="${esc(is.phone || "")}"></label>
         <label>Contact e-mail<input id="isEmail" value="${esc(is.email || "")}"></label>
         <label style="grid-column:1/-1">Purposeful Design's name and address, one line each: company, street, city/state/zip (the PO's Ship to)<textarea id="isAddr">${esc(is.address || "")}</textarea></label>
         <label style="grid-column:1/-1">The tax-exempt sentence (printed under the signature)<input id="isTax" value="${esc(is.tax_line || "")}"></label>
-        <button class="btn" data-saveissuer>Save the PO details</button></div></div>
+        <button class="btn dark" data-saveissuer>Save the PO details</button></div></div>
       <h3>PO numbers</h3>
       <div class="card"><div class="form">
-        <label>Next PO<input id="nextPo" class="n" inputmode="numeric" value="${esc(D.next_po)}"></label><button class="btn ghost" data-savenext="po">Save</button>
-        <label>Next lumber PO<input id="nextLumber" class="n" inputmode="numeric" value="${esc(D.next_lumber)}"></label><button class="btn ghost" data-savenext="lumber">Save</button>
-        ${S.arrowSet ? `<label>Next Arrow PO (AR-…)<input id="nextArrow" class="n" inputmode="numeric" value="${esc(S.arrowSet.next_number || "")}"></label><button class="btn ghost" data-savenextarrow>Save</button>` : ""}</div>
-        <p class="note">${D.last_po ? `The last PO is PO ${esc(String(D.last_po).padStart(5, "0"))}. ` : ""}${D.last_lumber ? `The last lumber PO is Lumber PO ${esc(D.last_lumber)}. ` : ""}${S.arrowSet && S.arrowSet.last_number ? `The last Arrow PO is AR-${esc(S.arrowSet.last_number)}. ` : ""}The next has to be higher; a number is never used twice.</p></div>
+        <label>Next PO<input id="nextPo" class="n" inputmode="numeric" value="${esc(D.next_po)}"></label><button class="btn" data-savenext="po">Save</button>
+        <label>Next lumber PO<input id="nextLumber" class="n" inputmode="numeric" value="${esc(D.next_lumber)}"></label><button class="btn" data-savenext="lumber">Save</button>
+        ${S.arrowSet ? `<label>Next Arrow PO (AR-…)<input id="nextArrow" class="n" inputmode="numeric" value="${esc(S.arrowSet.next_number || "")}"></label><button class="btn" data-savenextarrow>Save</button>` : ""}</div>
+        <p class="fine">${D.last_po ? `The last PO is PO ${esc(String(D.last_po).padStart(5, "0"))}. ` : ""}${D.last_lumber ? `The last lumber PO is Lumber PO ${esc(D.last_lumber)}. ` : ""}${S.arrowSet && S.arrowSet.last_number ? `The last Arrow PO is AR-${esc(S.arrowSet.last_number)}. ` : ""}The next has to be higher; a number is never used twice.</p></div>
       <h3>The PD - POs folder on this computer</h3>
-      <div class="card">${folder}<p class="note">Production › Production Utilization › PD - POs. Each PO made here is filed there as a PDF (PO 00001.pdf, Lumber PO 24.pdf; a change is … r2.pdf beside it). A file already there is never overwritten.</p></div>
+      <div class="card">${folder}<p class="fine">Production › Production Utilization › PD - POs. Each PO made here is filed there as a PDF (PO 00001.pdf, Lumber PO 24.pdf; a change is … r2.pdf beside it). A file already there is never overwritten.</p></div>
       <h3>Suppliers</h3>
-      <div class="tw"><table><thead><tr><th>Name</th><th class="l">Company (on the PO)</th><th class="l">Contact</th><th class="l">Address, phone, e-mail</th><th></th></tr></thead>
+      <div class="tw"><table class="nums"><thead><tr><th>Name</th><th class="l">Company (on the PO)</th><th class="l">Contact</th><th class="l">Address, phone, e-mail</th><th></th></tr></thead>
         <tbody>${sup}${ed.supplier === "new" ? supplierForm({}) : ""}</tbody></table></div>
-      ${ed.supplier ? "" : `<button class="btn ghost" style="margin-top:8px" data-editsupplier="new">Add a supplier</button>`}
+      ${ed.supplier ? "" : `<button class="btn" style="margin-top:8px" data-editsupplier="new">Add a supplier</button>`}
       <h3>Items, by category</h3>
-      <div class="tw"><table><thead><tr><th>Item</th><th class="l">Unit</th><th class="l">Compared as</th><th>Measured against now</th><th></th></tr></thead><tbody>${items}${ed.cat === "new" ? catForm({}) : ""}</tbody></table></div>
-      ${ed.cat ? "" : `<button class="btn ghost" style="margin-top:8px" data-editcat="new">Add a category</button>`}
-      <p class="note">Other names: what a Purchases file or a supplier's bill calls it, so those lines file themselves. A lumber item compared as another (7/4 Ash as 8/4 Ash) takes that item's price at the same square feet: 8/4's × 8/7.</p>
+      <div class="tw"><table class="nums"><thead><tr><th>Item</th><th class="l">Unit</th><th class="l">Compared as</th><th>Measured against now</th><th></th></tr></thead><tbody>${items}${ed.cat === "new" ? catForm({}) : ""}</tbody></table></div>
+      ${ed.cat ? "" : `<button class="btn" style="margin-top:8px" data-editcat="new">Add a category</button>`}
+      <p class="fine">Other names: what a Purchases file or a supplier's bill calls it, so those lines file themselves. A lumber item compared as another (7/4 Ash as 8/4 Ash) takes that item's price at the same square feet: 8/4's × 8/7.</p>
       ${supplySection()}
       <h3>Baselines</h3>
       <p class="sub">An item's price for a year, typed. A buy is measured against the year before's; without one, against the year before's average paid, or the first price paid this year.</p>
-      ${bl ? `<div class="tw"><table><thead><tr><th class="l">Item</th><th>Year</th><th>Price</th><th class="l">Note</th><th></th></tr></thead><tbody>${bl}</tbody></table></div>` : ""}
+      ${bl ? `<div class="tw"><table class="nums"><thead><tr><th class="l">Item</th><th>Year</th><th>Price</th><th class="l">Note</th><th></th></tr></thead><tbody>${bl}</tbody></table></div>` : ""}
       <div class="card" style="margin-top:8px"><div class="form"><label>Item${itemSel}</label><label>Year<input id="blYear" class="n" inputmode="numeric" value="${last}"></label>
-        <label>Price per unit<input id="blPrice" class="n" inputmode="decimal"></label><label>Note<input id="blNote" placeholder="2025 average"></label><button class="btn ghost" data-savebase>Save the baseline</button></div></div>
+        <label>Price per unit<input id="blPrice" class="n" inputmode="decimal"></label><label>Note<input id="blNote" placeholder="2025 average"></label><button class="btn" data-savebase>Save the baseline</button></div></div>
       <h3>Purchases files</h3>
-      <div class="row" style="margin:0 2px 10px"><button class="btn ghost" data-itemscsv>Download the item list</button><span class="note">For the Purchases project, so its files use the shop's names for things.</span></div>
-      ${files ? `<div class="tw"><table><thead><tr><th class="l">File</th><th>Added</th><th class="l">By</th><th>New lines</th><th>Already in</th></tr></thead><tbody>${files}</tbody></table></div>` : `<p class="muted">No Purchases file added yet. Add one on Prices.</p>`}
-      ${left.length ? `<details class="fold" data-keep="left" ${S.keep.has("left") ? "open" : ""}><summary>Lines left out (${left.length})</summary><div class="tw"><table><tbody>${left.map(b => `<tr><td class="l wrap">${esc(b.description)}<div class="note">${esc(b.supplier)}, ${esc(mdy(b.on))}. ${esc(b.ignore_reason || "")}</div></td>
+      <div class="row" style="margin:0 2px 10px"><button class="btn" data-itemscsv>Download the item list</button><span class="fine">For the Purchases project, so its files use the shop's names for things.</span></div>
+      ${files ? `<div class="tw"><table class="nums"><thead><tr><th class="l">File</th><th>Added</th><th class="l">By</th><th>New lines</th><th>Already in</th></tr></thead><tbody>${files}</tbody></table></div>` : `<p class="muted">No Purchases file added yet. Add one on Prices.</p>`}
+      ${left.length ? `<details class="fold" data-keep="left" ${S.keep.has("left") ? "open" : ""}><summary>Lines left out (${left.length})</summary><div class="tw"><table class="nums"><tbody>${left.map(b => `<tr><td class="l wrap">${esc(b.description)}<div class="fine">${esc(b.supplier)}, ${esc(sday(b.on))}. ${esc(b.ignore_reason || "")}</div></td>
           <td class="num">${usd(b.amount, true)}</td><td><button class="link" data-putback="${esc(b.id)}">Put it back</button></td></tr>`).join("")}</tbody></table></div></details>` : ""}
       <h3>Earlier lumber years: ${last}</h3>
-      ${yt ? `<div class="tw"><table><thead><tr><th>Supplier</th><th>Board feet</th><th>Dollars</th></tr></thead><tbody>${yt}</tbody></table></div>
-        <button class="btn ghost" style="margin-top:8px" data-saveyears>Save ${last}</button>` : `<p class="muted">Add a supplier first.</p>`}`;
+      ${yt ? `<div class="tw"><table class="nums"><thead><tr><th>Supplier</th><th>Board feet</th><th>Dollars</th></tr></thead><tbody>${yt}</tbody></table></div>
+        <button class="btn" style="margin-top:8px" data-saveyears>Save ${last}</button>` : `<p class="muted">Add a supplier first.</p>`}`;
   }
   function supplierForm(v) {
     const i = (k, label) => `<label>${label}<input data-v="${k}" value="${esc(v[k] || "")}"></label>`;
@@ -2243,12 +2094,12 @@ if (typeof document !== "undefined") (function () {
       ${i("street", "Street address")}${i("city", "City/State/Zip")}${i("phone", "Phone")}${i("email", "E-mail")}
       <label style="grid-column:1/-1">Other names on bills, one per line (Amazon.com, AMZN Mktp US)<textarea data-v="aliases">${esc((v.aliases || []).join("\n"))}</textarea></label>
       ${v.id ? `<label><span>&nbsp;</span><span style="display:flex;gap:6px;align-items:center;min-height:42px"><input type="checkbox" data-v="retired" ${v.retired ? "checked" : ""}> No longer used</span></label>` : ""}
-      <button class="btn" data-savesupplier="${esc(v.id || "")}">Save</button><button class="link" data-closesetup>Cancel</button></div></td></tr>`;
+      <button class="btn dark" data-savesupplier="${esc(v.id || "")}">Save</button><button class="link" data-closesetup>Cancel</button></div></td></tr>`;
   }
   function catForm(c) {
     return `<tr><td colspan="5"><div class="form" style="padding:6px 0"><label>Category name<input data-c="name" value="${esc(c.name || "")}"></label>
       ${c.key && c.key !== "lumber" ? `<label><span>&nbsp;</span><span style="display:flex;gap:6px;align-items:center;min-height:42px"><input type="checkbox" data-c="retired" ${c.retired ? "checked" : ""}> No longer used</span></label>` : ""}
-      <button class="btn" data-savecat="${esc(c.key || "")}">Save</button><button class="link" data-closesetup>Cancel</button></div></td></tr>`;
+      <button class="btn dark" data-savecat="${esc(c.key || "")}">Save</button><button class="link" data-closesetup>Cancel</button></div></td></tr>`;
   }
   function itemForm(it) {
     const lumber = it.category_key === "lumber", others = (S.data.items || []).filter(x => x.id !== it.id && !x.compare_as && x.category_key === "lumber");
@@ -2261,17 +2112,17 @@ if (typeof document !== "undefined") (function () {
         : `<label>Unit<input data-i="unit" value="${esc(it.unit || "")}" placeholder="sheet, each, gallon, box, ft"></label>`}
       <label style="grid-column:1/-1">Other names on bills, one per line<textarea data-i="aliases">${esc((it.aliases || []).join("\n"))}</textarea></label>
       ${it.id ? `<label><span>&nbsp;</span><span style="display:flex;gap:6px;align-items:center;min-height:42px"><input type="checkbox" data-i="retired" ${it.retired ? "checked" : ""}> No longer used</span></label>` : ""}
-      <button class="btn" data-saveitem="${esc(it.id || "")}">Save</button><button class="link" data-closesetup>Cancel</button>
+      <button class="btn dark" data-saveitem="${esc(it.id || "")}">Save</button><button class="link" data-closesetup>Cancel</button>
       ${it.id && !it.retired && S.filesReady ? `<label style="grid-column:1/-1">Really the same thing as another item? Everything bought as this moves there, and this one is retired
           <select id="foldInto"><option value="">Pick the item it's the same as…</option>${itemOptions(it.category_key).replace(`value="${esc(it.id)}"`, `value="${esc(it.id)}" disabled`)}</select></label>
-        <button class="btn ghost" data-folditem="${esc(it.id)}">Move it over</button>` : ""}</div></td></tr>`;
+        <button class="btn" data-folditem="${esc(it.id)}">Move it over</button>` : ""}</div></td></tr>`;
   }
 
   // ---------- wiring ----------
   const val = (sel) => { const el = app.querySelector(sel); return el ? el.value : ""; };
   const lines = (t) => String(t || "").split(/\n/).map(x => x.trim()).filter(Boolean);
   function wire() {
-    tabsEl.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.edit && !confirm("Leave the PO without saving it?")) return; S.edit = null; go(b.dataset.tab); });
+    tabsEl.querySelectorAll("[data-tab]").forEach(b => b.onclick = async () => { if (S.edit && !(await SFLook.ask("Leave the PO without saving it?", { yes: "Leave it", no: "Stay on it" }))) return; S.edit = null; go(b.dataset.tab); });
     const on = (sel, fn) => app.querySelectorAll(sel).forEach(el => el.onclick = (e) => fn(el, e));
     on("[data-tabgo]", (b) => go(b.dataset.tabgo));
     app.querySelectorAll("[data-year]").forEach(s => s.onchange = () => { S.year = Number(s.value); S.open = null; S.openItem = null; S.month = null; render(); });
@@ -2287,7 +2138,7 @@ if (typeof document !== "undefined") (function () {
     app.querySelectorAll("[data-estreset]").forEach(el => el.onclick = () => { const e = S.estEdit[el.dataset.estreset] || {}; S.estEdit[el.dataset.estreset] = { qrange: e.qrange, qprice: e.qprice }; store.set("est", S.estEdit); render(); });
     on("[data-sheet]", (b) => { S.sheet = b.dataset.sheet; S.matchNew = null; render(); });
     on("[data-sheetclose]", (el, e) => { if (el.classList.contains("scrim") && e.target !== el) return; S.sheet = null; S.matchNew = null; S.log = null; render(); });
-    on("[data-received]", (b) => { if (confirm("Mark this received? It leaves the list.")) call("receive_supply", { p_request: b.dataset.received }, (d) => d.summary || "Marked received."); });
+    on("[data-received]", async (b) => { if (await SFLook.ask("Mark this received? It leaves the list.", { yes: "It's here" })) call("receive_supply", { p_request: b.dataset.received }, (d) => d.summary || "Marked received."); });
     on("[data-cat]", (b) => { S.cat = b.dataset.cat; S.openItem = null; render(); });
     on("[data-mover]", (b) => { S.tab = "prices"; store.set("tab", "prices"); S.cat = "all"; S.openItem = b.dataset.mover; render();
       const row = app.querySelector(`[data-openitem="${b.dataset.mover}"]`); if (row) row.scrollIntoView({ block: "center" }); });
@@ -2300,15 +2151,15 @@ if (typeof document !== "undefined") (function () {
       call("purchase_item_fold", { p_from: from, p_into: into }, (d) => d.summary); });
     on("[data-folditem]", async (b) => { const into = val("#foldInto");
       if (!into) { S.msg = { ok: false, text: "Pick the item it's the same as first." }; return render(); }
-      if (!confirm("Move everything bought as this item over to the one you picked, and retire this one?")) return;
+      if (!(await SFLook.ask("Move everything bought as this item over to the one you picked, and retire this one?", { yes: "Move it over" }))) return;
       if (await call("purchase_item_fold", { p_from: b.dataset.folditem, p_into: into }, (d) => d.summary)) { S.setupEdit = null; render(); } });
     on("[data-slippo]", async (b) => { S.slipPo = S.slipPo === b.dataset.slippo ? null : b.dataset.slippo; if (S.slipPo) { S.slipLines = null; render(); await loadSlips(); } render(); });
     // To buy
     app.querySelectorAll("[data-tick]").forEach(c => c.onchange = () => { if (c.checked) S.ticked.add(c.dataset.tick); else S.ticked.delete(c.dataset.tick); render(); });
     on("[data-logopen]", () => openLog(null));
     on("[data-logchange]", (b) => openLog((S.data.logs || []).find(g => g.id === b.dataset.logchange)));
-    on("[data-logmistake]", (b) => { const g = (S.data.logs || []).find(x => x.id === b.dataset.logmistake); if (!g) return;
-      const why = window.prompt(`Mark the purchase from ${g.supplier} a mistake? It stays on record and stops counting. Why (optional)?`, "");
+    on("[data-logmistake]", async (b) => { const g = (S.data.logs || []).find(x => x.id === b.dataset.logmistake); if (!g) return;
+      const why = await SFLook.ask(`Mark the purchase from ${g.supplier} a mistake? It stays on record and stops counting.`, { yes: "It was a mistake", type: "Why? (optional)" });
       if (why === null) return;
       call("purchase_log_cancel", { p_id: g.id, p_reason: why }, (d) => d.summary); });
     on("[data-logadd]", () => { readLog(); S.log.lines.push(blankLogLine()); render(); const e = app.querySelector(`[data-lg="${S.log.lines.length - 1}|name"]`); if (e) e.focus(); });
@@ -2335,7 +2186,7 @@ if (typeof document !== "undefined") (function () {
     on("[data-pdf]", async (b) => { const po = S.data.pos.find(p => p.id === b.dataset.pdf);
       try { saveBlob(await pdfFor(po), po.file_name); } catch (e) { S.msg = { ok: false, text: friendlyError(e) }; render(); } });
     on("[data-cancelpo]", async (b) => { const po = S.data.pos.find(p => p.id === b.dataset.cancelpo);
-      const why = window.prompt(`Cancel ${po.name}? It stays on record and stops counting; any supply request on it goes back to be ordered. Why (optional)?`, "");
+      const why = await SFLook.ask(`Cancel ${po.name}? It stays on record and stops counting; any supply request on it goes back to be ordered.`, { yes: "Cancel the PO", no: "Keep it", type: "Why? (optional)" });
       if (why === null) return;
       await call("purchase_po_cancel", { p_id: po.id, p_cancel: true, p_reason: why }, `${po.name} cancelled. It stays on record.`); });
     on("[data-uncancel]", async (b) => { const po = S.data.pos.find(p => p.id === b.dataset.uncancel);
@@ -2361,9 +2212,9 @@ if (typeof document !== "undefined") (function () {
       saveBlob(new TextEncoder().encode(exportCsv(rows)), `Purchasing ${S.year} - every line (${S.data.today}).csv`, "text/csv;charset=utf-8");
       S.msg = { ok: true, text: `Downloaded ${rows.length} line${rows.length === 1 ? "" : "s"} for ${S.year}.` }; render(); });
     // months left out of the scrap results
-    on("[data-skipmonth]", (b) => {
+    on("[data-skipmonth]", async (b) => {
       const m = b.dataset.skipmonth, name = new Date(m.slice(0, 10) + "T12:00").toLocaleString("en-US", { month: "long", year: "numeric" });
-      const why = window.prompt(`Leave ${name} out of the scrap results? It stays as it is on the Inventory page. Why (for example: the counts weren't done)?`, "");
+      const why = await SFLook.ask(`Leave ${name} out of the scrap results? It stays as it is on the Inventory page.`, { yes: "Leave it out", type: "Why? For example: the counts weren't done", must: true });
       if (!why) return;
       call("lumber_scrap_skip_save", { p_month: m.slice(0, 10), p_out: true, p_reason: why }, (d) => d.summary);
     });
@@ -2393,13 +2244,13 @@ if (typeof document !== "undefined") (function () {
       app.querySelectorAll("[data-nm]").forEach(el => p[el.dataset.nm] = el.value);
       const made = await call("purchase_item_save", { p }, null); if (!made) return;
       S.matchNew = null; await call("purchase_buys_match", { p_ids: g.ids, p_item: made.id, p_remember: true }, (d) => `${p.name} made. ${d.summary}`); });
-    on("[data-forpo]", (b) => { const g = groups()[Number(b.dataset.forpo)];
-      const po = window.prompt("Which PO is it for? Type it as it's named, like Lumber PO 17 or PO 00001.", ""); if (!po) return;
+    on("[data-forpo]", async (b) => { const g = groups()[Number(b.dataset.forpo)];
+      const po = await SFLook.ask("Which PO is it for?", { yes: "Keep it with that PO", type: "The PO's name, like Lumber PO 17 or PO 00001", must: true }); if (!po) return;
       (async () => { for (const id of g.ids) { const r = await Promise.resolve(db.rpc("purchase_buy_po", { p_id: id, p_po: poName(po) })).catch(e => ({ error: e }));
           if (r.error) { S.msg = { ok: false, text: friendlyError(r.error) }; return render(); } }
         S.msg = { ok: true, text: `Kept against ${poName(po)}: not counted again.` }; await load(); render(); })(); });
-    on("[data-leaveout]", (b) => { const g = groups()[Number(b.dataset.leaveout)];
-      const why = window.prompt("Why is it left out? (For example: not a production buy.)", ""); if (!why) return;
+    on("[data-leaveout]", async (b) => { const g = groups()[Number(b.dataset.leaveout)];
+      const why = await SFLook.ask("Why is it left out?", { yes: "Leave it out", type: "For example: not a production buy", must: true }); if (!why) return;
       (async () => { for (const id of g.ids) { const r = await Promise.resolve(db.rpc("purchase_buy_ignore", { p_id: id, p_ignore: true, p_reason: why })).catch(e => ({ error: e }));
           if (r.error) { S.msg = { ok: false, text: friendlyError(r.error) }; return render(); } }
         S.msg = { ok: true, text: `Left out (${g.ids.length} line${g.ids.length === 1 ? "" : "s"}). It stays on record under Left out.` }; await load(); render(); })(); });
@@ -2415,8 +2266,8 @@ if (typeof document !== "undefined") (function () {
       call("set_arrow_po_settings", { p: { next_number: n } }, `The next Arrow PO is AR-${n}.`); });
     on("[data-arpdf]", async (b) => { const po = (S.arrowPos || []).find(p => p.id === b.dataset.arpdf); if (!po) return;
       try { saveBlob(await arrowPoPdf(await pdfLib(), po), po.file_name, "application/pdf"); } catch (e) { S.msg = { ok: false, text: friendlyError(e) }; render(); } });
-    on("[data-arremake]", (b) => { const po = (S.arrowPos || []).find(p => p.id === b.dataset.arremake); if (!po) return;
-      if (confirm(`Make ${po.name} again? It keeps its number, items and dates, takes the colours from the jobs' Arrow lines now and the PO details as they are now, and the next save files it as a new PDF (r${(po.revision || 1) + 1}) beside the first one. The first one is kept.`))
+    on("[data-arremake]", async (b) => { const po = (S.arrowPos || []).find(p => p.id === b.dataset.arremake); if (!po) return;
+      if (await SFLook.ask(`Make ${po.name} again? It keeps its number, items and dates, takes the colors from the jobs' Arrow lines now and the PO details as they are now, and the next save files it as a new PDF (r${(po.revision || 1) + 1}) beside the first one. The first one is kept.`, { yes: "Make it again" }))
         call("arrow_po_remake", { p_po: po.id }, `${po.name} made again (r${(po.revision || 1) + 1}). The office's next save files it beside the first.`); });
     const supOpen = (d, item) => {
       const g = [0, 1].map(i => { const c = item && (item.choices || [])[i]; return { label: c ? c.label : "", options: c ? c.options.join(", ") : "" }; });
@@ -2430,7 +2281,7 @@ if (typeof document !== "undefined") (function () {
     on("[data-supsave]", async () => { const e = S.supEdit;
       if (await call("set_supply_item", { p_id: e.id, p_department: e.dept, p_name: e.name.trim(), p_choices: choicesFromForm(e.groups) }, "Saved. The tablets show it from their next look.")) { S.supEdit = null; render(); } });
     on("[data-supmove]", (b) => call("move_supply_item", { p_id: b.dataset.supmove, p_up: b.dataset.up === "1" }));
-    on("[data-supretire]", (b) => { if (confirm("Retire this item? It comes off the tablets. Past requests keep it, and you can bring it back.")) call("retire_supply_item", { p_id: b.dataset.supretire, p_retire: true }, "Retired."); });
+    on("[data-supretire]", async (b) => { if (await SFLook.ask("Retire this item? It comes off the tablets. Past requests keep it, and you can bring it back.", { yes: "Retire it" })) call("retire_supply_item", { p_id: b.dataset.supretire, p_retire: true }, "Retired."); });
     on("[data-supback]", (b) => call("retire_supply_item", { p_id: b.dataset.supback, p_retire: false }, "Back on the list."));
     on("[data-editsupplier]", (b) => { S.setupEdit = { supplier: b.dataset.editsupplier }; render(); });
     on("[data-edititem]", (b) => { S.setupEdit = { item: b.dataset.edititem }; render(); });
@@ -2453,8 +2304,8 @@ if (typeof document !== "undefined") (function () {
       it.category_key = s.value; const row = s.closest("tr"); row.outerHTML = itemForm(it); wire(); });
     on("[data-savebase]", () => { const item = val("#blItem"); if (!item) { S.msg = { ok: false, text: "Choose the item." }; return render(); }
       call("purchase_baseline_save", { p_item: item, p_year: Number(val("#blYear")), p_price: Number(String(val("#blPrice")).replace(/[$,]/g, "")), p_note: val("#blNote") || null }, "Baseline saved."); });
-    on("[data-rmbase]", (b) => { const [item, year] = b.dataset.rmbase.split("|");
-      if (confirm("Take this baseline away? Buys are then measured against the year before's average paid.")) call("purchase_baseline_save", { p_item: item, p_year: Number(year), p_price: null, p_note: null }, "Baseline taken away."); });
+    on("[data-rmbase]", async (b) => { const [item, year] = b.dataset.rmbase.split("|");
+      if (await SFLook.ask("Take this baseline away? Buys are then measured against the year before's average paid.", { yes: "Take it away" })) call("purchase_baseline_save", { p_item: item, p_year: Number(year), p_price: null, p_note: null }, "Baseline taken away."); });
     on("[data-saveyears]", async () => {
       const last = yearOf(S.data.today) - 1;
       for (const v of S.data.suppliers) {
@@ -2482,9 +2333,9 @@ if (typeof document !== "undefined") (function () {
   (async () => {
     const { data } = await db.auth.getSession();
     if (data && data.session) return start(data.session.user);
-    app.innerHTML = `<main><div class="card" style="max-width:460px;margin:30px auto"><h2>Sign in</h2><p class="sub">Use a manager's login.</p>
+    app.innerHTML = `<main><div class="signin"><h2>Sign in</h2><p class="sub">Use a manager's login.</p>
       <form id="f"><div class="form" style="grid-template-columns:1fr"><label>Email<input id="e" type="email" autocomplete="username" required></label>
-        <label>Password<input id="p" type="password" autocomplete="current-password" required></label><button class="btn or" type="submit">Sign in</button></div></form>
+        <label>Password<input id="p" type="password" autocomplete="current-password" required></label><button class="go" type="submit">Sign in</button></div></form>
       <div id="err" class="banner" style="margin-top:14px" hidden></div></div></main>`;
     document.getElementById("f").onsubmit = async (e) => {
       e.preventDefault();

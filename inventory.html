@@ -1,217 +1,70 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#181D2E">
 <title>Inventory · Production</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="sf-look.css" onerror="var l=this;setTimeout(function(){l.replaceWith(l.cloneNode())},3000)">
 <style>
-  :root{
-    --midnight:#181D2E; --orange:#ED5E0F; --bright:#F0A721; --teal:#00B4B2;
-    --teal-ink:#00807E; --teal-bg:#DDF2F1; --sawdust:#FFF4D5; --gray:#C2BAA0;
-    --paper:#EFEDE6; --line:#E4DFCF; --ink2:#6B7082; --warn:#8A4B00;
-  }
-  *{box-sizing:border-box}
-  body{margin:0; background:var(--paper); color:var(--midnight);
-    font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:17px; line-height:1.45}
-  button,input,select{font:inherit; color:inherit}
-  button{cursor:pointer}
-  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--bright); outline-offset:2px}
-  [hidden]{display:none!important}
-  .num{font-family:'Barlow Condensed',sans-serif; font-variant-numeric:tabular-nums}
-  header{background:var(--midnight); color:var(--sawdust); padding:0 16px; position:sticky; top:0; z-index:10}
-  .hrow{display:flex; align-items:center; gap:14px; min-height:52px; flex-wrap:wrap}
-  .brand{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.14em; color:var(--orange); white-space:nowrap}
-  header h1{margin:0; font-size:19px; font-weight:600}
-  .me{margin-left:auto; color:var(--gray); font-size:15px; white-space:nowrap}
-  .me a,.me button{color:var(--sawdust); background:none; border:none; padding:0; text-decoration:underline; font-weight:500}
-  nav.tabs{display:flex; gap:2px; overflow-x:auto; scrollbar-width:none}
-  nav.tabs button{background:none; border:none; color:#9AA0B4; padding:0 12px; min-height:48px; font-weight:600; white-space:nowrap;
-                  border-bottom:4px solid transparent; border-radius:0}
-  nav.tabs button[aria-current="true"]{color:var(--sawdust); border-bottom-color:var(--orange)}
-  nav.tabs .badge{display:inline-grid; place-items:center; min-width:20px; height:20px; border-radius:99px; background:var(--orange); color:#fff; font-size:13px; margin-left:6px; padding:0 5px}
-  main{max-width:1060px; margin:0 auto; padding:16px 14px 90px}
-  h2{font-size:25px; margin:4px 2px 2px}
-  h3{font-size:17px; color:var(--ink2); margin:24px 2px 10px}
-  .sub{color:var(--ink2); margin:0 2px 16px}
-  .card{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px}
-  .btn{background:var(--midnight); color:var(--sawdust); border:none; border-radius:10px; padding:10px 18px; font-weight:700; min-height:46px}
-  .btn.ghost{background:#fff; color:var(--midnight); border:1px solid var(--gray)}
-  .btn.or{background:var(--orange); color:#fff}
-  .btn:disabled{opacity:.4; cursor:default}
-  .link{background:none; border:none; color:var(--orange); font-weight:700; padding:6px 2px}
-  .muted{color:var(--ink2)} .small{font-size:14px}
-  .banner{border-radius:10px; padding:12px 16px; margin-bottom:14px; font-weight:600; background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright)}
-  .banner.ok{background:var(--teal-bg); color:var(--teal-ink); border-left-color:var(--teal)}
-  .banner small{display:block; font-weight:500}
-  .alarm{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:20px}
-  .alarm h2{color:var(--bright)}
-  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px}
-  .stat{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px}
-  .stat.done{background:var(--teal-bg); border-color:transparent}
-  .stat .t{font-weight:700; font-size:19px}
-  .stat .o{color:var(--ink2); font-size:14px}
-  .stat .s{margin-top:10px; font-weight:600}
-  .stat.done .s{color:var(--teal-ink)}
-  .stat.off{background:transparent}
-  .step{display:flex; gap:10px; align-items:baseline; padding:6px 0}
-  .step .mk{font-weight:700; color:var(--ink2); width:18px}
-  .step.ok .mk{color:var(--teal-ink)}
-  /* lumber */
-  .spec{background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:12px; overflow:hidden}
-  .spec>summary{list-style:none; cursor:pointer; display:flex; align-items:baseline; gap:12px; padding:14px 16px; flex-wrap:wrap}
-  .spec>summary::-webkit-details-marker{display:none}
-  .spec>summary .nm{font-weight:700; font-size:19px; flex:1 1 200px}
-  .spec>summary .bf{font-size:24px; font-weight:700}
-  .spec>summary .was{color:var(--ink2); font-size:14px; white-space:nowrap}
-  .spec>summary .chev{color:var(--ink2); transition:transform .15s}
-  .spec[open]>summary .chev{transform:rotate(90deg)}
-  .lens{padding:0 16px 14px}
-  .len{border-top:1px solid var(--line); padding:12px 0}
-  .lenhead{display:flex; align-items:baseline; gap:10px; margin-bottom:8px; flex-wrap:wrap}
-  .lenhead b{font-size:18px}
-  .lenhead .tot{margin-left:auto; color:var(--ink2); white-space:nowrap}
-  .lenhead .tot b{color:var(--midnight); font-size:17px}
-  .bundle{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0}
-  .bundle .lbl{width:78px; color:var(--ink2); font-size:14px}
-  .bundle input{width:78px; min-height:44px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; font-size:20px; text-align:right; background:#fff}
-  .q{display:flex; gap:4px}
-  .q button{min-width:44px; min-height:44px; border:1px solid var(--gray); background:#fff; border-radius:8px; font-weight:700}
-  .q button[aria-pressed="true"]{background:var(--midnight); color:var(--sawdust); border-color:var(--midnight)}
-  .bundle .x{background:none; border:none; color:var(--ink2); font-size:14px; text-decoration:underline}
-  .addrow{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px}
-  .addrow input,.addrow select{min-height:44px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; background:#fff}
-  .saving{font-size:14px; color:var(--ink2)}
-  /* tables */
-  .tw{overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:12px}
-  table{border-collapse:collapse; width:100%; min-width:640px}
-  th,td{padding:10px 12px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap}
-  th{font-size:14px; color:var(--ink2); font-weight:700; background:#fff}
-  th:first-child,td:first-child,.l{text-align:left}
-  tr.subtot td{font-weight:700; background:var(--paper)}
-  tr.grand td{font-weight:700; font-size:18px}
-  tr.click{cursor:pointer}
-  tr.click:hover td{background:var(--paper)}
-  tr.mistake td{color:var(--ink2); text-decoration:line-through}
-  .rate{font-size:20px; font-weight:700}
-  .flag{display:inline-block; font-size:13px; font-weight:700; padding:3px 8px; border-radius:6px; background:var(--bright); color:var(--midnight)}
-  .flag.o{background:var(--orange); color:#fff}
-  .tag{display:inline-block; font-size:12px; font-weight:700; padding:2px 7px; border-radius:5px; border:1.5px solid var(--ink2); color:var(--ink2)}
-  /* roll-over / rows */
-  .ro{display:flex; gap:14px; align-items:center; padding:12px 14px; border-bottom:1px solid var(--line); flex-wrap:wrap}
-  .ro:last-child{border-bottom:none}
-  .ro .w{flex:1 1 300px; min-width:0}
-  .ro .w b{margin-right:8px}
-  .ro .bfv{white-space:nowrap; text-align:right}
-  .ro .bfv b{font-size:20px}
-  .ro label.tick{display:flex; align-items:center; gap:8px; font-weight:600; min-height:44px; white-space:nowrap}
-  .ro input[type=checkbox]{width:26px; height:26px; accent-color:var(--midnight)}
-  .ro.rolled{background:var(--paper)}
-  .ro.rolled .bfv{text-decoration:line-through; color:var(--ink2)}
-  .note{font-size:14px; color:var(--ink2)}
-  .form{display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; align-items:end}
-  .form label{display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--ink2); font-weight:600}
-  .form input,.form select{min-height:46px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; background:#fff; font-size:17px}
-  select.pick{min-height:44px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; background:#fff; max-width:100%}
-  input.price{width:110px; min-height:40px; border:1px solid var(--gray); border-radius:8px; padding:4px 8px; text-align:right}
-  .monthpick{display:flex; gap:8px; align-items:center; margin:0 2px 14px; flex-wrap:wrap}
-  .drawer{position:fixed; inset:0; z-index:40; background:rgba(24,29,46,.35); display:flex; justify-content:flex-end}
-  .drawer .pane{background:#fff; width:min(620px,100%); height:100%; overflow:auto; padding:18px 18px 40px}
-  .toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--midnight); color:var(--sawdust); padding:12px 20px; border-radius:10px; font-weight:600; z-index:60; max-width:90vw}
-  /* department counts: laid out like the tablet's Inventory tab */
-  .seg{display:flex; gap:6px; flex-wrap:wrap; margin:0 2px 14px}
-  .seg button{background:#fff; border:1px solid var(--gray); border-radius:10px; padding:8px 14px; min-height:46px; font-weight:700}
-  .seg button[aria-pressed="true"]{background:var(--midnight); color:var(--sawdust); border-color:var(--midnight)}
-  .seg button .mk{margin-left:6px; font-weight:700}
-  .seg button .mk.ok{color:var(--teal)}
-  .invlist{background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-bottom:12px}
-  .invgroup{background:var(--paper); font-weight:700; color:var(--ink2); padding:8px 16px; font-size:14px; text-transform:uppercase; letter-spacing:.04em}
-  .invitem{display:flex; align-items:center; gap:8px; padding:10px 16px; border-top:1px solid var(--line); flex-wrap:wrap}
-  .invgroup+.invitem{border-top:none}
-  .invitem .nm{flex:1 1 240px; font-weight:600}
-  .invitem .nm small{display:block; font-weight:500; color:var(--ink2); font-size:14px}
-  .invitem input{width:92px; min-height:46px; border:1px solid var(--gray); border-radius:8px; padding:6px 10px; font-size:20px; text-align:right; background:#fff}
-  .invitem input:disabled{background:var(--paper); color:var(--midnight); opacity:1}
-  .invitem .u{color:var(--ink2); font-size:14px; min-width:40px}
-  .invitem .eq{color:var(--ink2); font-size:14px; min-width:70px}
-  .invbar{position:sticky; bottom:0; background:var(--paper); display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:10px 2px}
-  .invbar .invcount{flex:1; font-weight:600}
-  /* 10 Nov: two tabs, a Setup button, the month-end steps, screens of their own */
-  nav.tabs{align-items:center}
-  nav.tabs .sp{flex:1 1 auto}
-  nav.tabs .back{display:inline-flex; align-items:center; gap:6px; background:none; border:1px solid #4A5068; color:var(--sawdust); border-radius:10px;
-                 padding:0 14px; min-height:40px; margin:4px 0; font-weight:600; white-space:nowrap}
-  nav.tabs .back .badge{margin-left:4px}
-  nav.tabs .ttl{font-weight:700; font-size:18px; color:var(--sawdust); padding:0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  nav.tabs .saving{margin-left:auto; color:var(--gray); white-space:nowrap; padding-left:8px}
-  .sec{font-size:14px; color:var(--ink2); margin:22px 2px 8px; text-transform:uppercase; letter-spacing:.05em; font-weight:700}
-  .sechead{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:22px 2px 8px}
-  .sechead .sec{margin:0; flex:1 1 auto}
-  .steps{background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-bottom:12px}
-  .steps>*+*{border-top:1px solid var(--line)}
-  .srow{display:flex; align-items:center; gap:14px; padding:14px 16px; width:100%; background:none; border:none; text-align:left;
-        min-height:68px; cursor:pointer; color:inherit; list-style:none; flex-wrap:wrap}
-  summary.srow::-webkit-details-marker{display:none}
-  .srow.done{background:var(--teal-bg)}
-  .srow .tx{flex:1 1 220px; min-width:0}
-  .srow .tt{display:block; font-weight:700; font-size:19px}
-  .srow .ss{display:block; color:var(--ink2); font-size:15px}
-  .srow.done .ss{color:var(--teal-ink); font-weight:600}
-  .srow .big{font-size:26px; font-weight:700; white-space:nowrap}
-  .srow .chev{color:var(--ink2); flex:none; transition:transform .15s}
-  details[open]>summary .chev{transform:rotate(90deg)}
-  .circ{width:32px; height:32px; border-radius:99px; border:2px solid var(--gray); display:grid; place-items:center; flex:none;
-        font-family:'Barlow Condensed',sans-serif; font-weight:700; color:var(--ink2)}
-  .circ.ok{background:var(--teal); border-color:var(--teal); color:var(--midnight)}
-  .fbody{padding:0 16px 12px 62px}
-  .fbody.flat{padding:4px 16px 14px}
-  .fbody.flush{padding:0}
-  .fbody .rointro{margin:0; padding:10px 14px; border-top:1px solid var(--line)}
-  .fbody.flush .ro{border-top:1px solid var(--line); border-bottom:none}
-  .ro.robar{background:var(--paper)}
-  .subrow{display:flex; gap:14px; align-items:center; padding:6px 0; border-top:1px solid var(--line); flex-wrap:wrap; min-height:56px}
-  .subrow .nm{flex:0 0 150px; font-weight:700}
-  .subrow .nm small{display:block; font-weight:500; color:var(--ink2); font-size:14px}
-  .subrow .st{flex:1 1 220px; font-weight:600}
-  .subrow.ok .st{color:var(--teal-ink)}
-  .subrow.off .st,.subrow.off .nm{color:var(--ink2)}
+  /* Inventory's own layout; everything else is sf-look.css's */
+  main{max-width:1100px; padding:4px 28px 48px}
+  h2{margin:4px 0 2px}
+  .sechead{display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:24px 0 8px} .sechead .sec{flex:1 1 auto; margin:0}
+  /* a month's work, one line each: its number (a check when it's done), what it is, how far along, and it opens */
+  .srow{display:flex; flex-wrap:wrap; align-items:center; gap:14px; width:100%; min-height:66px; padding:12px 16px; border:0; background:none; text-align:left; cursor:pointer; list-style:none} .srow:hover{background:var(--cream)}
+  summary.srow::-webkit-details-marker,.spec>summary::-webkit-details-marker,details.more>summary::-webkit-details-marker{display:none}
+  .srow .tx{flex:1 1 220px; min-width:0} .srow .tt{display:block; font-size:var(--t4); font-weight:700} .srow .ss{display:block; font-size:var(--t2); color:var(--sub)}
+  .srow .big{font-size:var(--t4); font-weight:800; white-space:nowrap} .chev{flex:none; color:var(--sub); transition:transform .18s var(--ease)} details[open]>summary .chev{transform:rotate(90deg)}
+  .circ{display:grid; place-items:center; flex:none; width:30px; height:30px; border:1.5px solid var(--gray); border-radius:50%; font-weight:700; font-size:var(--t2); color:var(--sub)} .circ.ok{background:var(--teal); border-color:var(--teal); color:var(--ink)}
+  .fbody{padding:0 16px 12px 60px} .fbody.flat{padding:4px 16px 14px} .fbody.flush{padding:0} .fbody .rointro{margin:0; padding:10px 16px; border-top:1px solid var(--line)}
+  .subrow{display:flex; flex-wrap:wrap; align-items:center; gap:14px; min-height:52px; padding:5px 0; border-top:1px solid var(--line)} .subrow .nm{flex:0 0 150px; font-weight:700} .subrow .nm small{display:block; font-weight:400; font-size:var(--t1); color:var(--sub)}
+  .subrow .how{flex:1 1 220px} .subrow.ok .how{color:var(--teal-ink); font-weight:600} .subrow.off .how,.subrow.off .nm{color:var(--sub)}
+  .closebar,.lumtop{display:flex; flex-wrap:wrap; align-items:center; gap:14px} .closebar .fine{flex:1 1 300px} .lumtot{font-size:var(--t5); font-weight:800; white-space:nowrap}
   .slipform{margin-top:6px}
-  .closebar{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
-  .closebar .note{flex:1 1 300px}
-  .lumtop{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
-  .lumtot{font-size:30px; font-weight:700; white-space:nowrap}
-  .resbar{margin:4px 2px 14px}
-  .resbar .btn{display:inline-flex; align-items:center; gap:8px}
-  select.pick.big{font-size:20px; font-weight:700; min-height:46px}
-  select.pick.rsel{min-height:38px; padding:4px 8px; font-size:15px}
-  .kpis{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; margin-bottom:12px}
-  .kpi{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 18px}
-  .kpi .kt{color:var(--ink2); font-weight:600}
-  .kpi .n{font-size:46px; font-weight:700; line-height:1.1}
-  details.more{margin-top:8px}
-  details.more>summary{list-style:none; cursor:pointer; display:inline-block; min-height:44px; padding:10px 2px}
-  details.more>summary::-webkit-details-marker{display:none}
-  @media (max-width:700px){ .fbody{padding-left:16px} .subrow .nm{flex-basis:100%} }
-  @media (max-width:700px){ .brand{display:none} h2{font-size:22px} .bundle .lbl{width:100%} }
+  /* one line with a figure at its end: the roll-over, matches, rules, prices */
+  .ro{display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:11px 16px; border-top:1px solid var(--line)} .card>.ro:first-child{border-top:0} .ro .w{flex:1 1 300px; min-width:0} .ro .w b{margin-right:8px}
+  .ro .bfv{text-align:right; white-space:nowrap} .ro .bfv b{font-size:var(--t4)} .ro label.tick{display:flex; align-items:center; gap:8px; min-height:var(--h); font-weight:600; white-space:nowrap} .ro input[type=checkbox]{width:22px; height:22px}
+  .ro.rolled,.ro.robar{background:var(--cream)} .ro.rolled .bfv{color:var(--sub); text-decoration:line-through} .okline{color:var(--teal-ink); font-weight:700}
+  input.price{width:104px; min-height:38px; padding:4px 8px; border:1px solid var(--edge); border-radius:var(--r1); background:var(--white); text-align:right}
+  /* the lumber count: a species opens to its lengths, a length to its bundles */
+  .spec{margin:0 0 10px; border:1px solid var(--line); border-radius:var(--r2); background:var(--white); overflow:hidden} .spec>summary{display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:13px 16px; cursor:pointer; list-style:none} .spec>summary:hover{background:var(--cream)}
+  .spec .nm{flex:1 1 200px; font-size:var(--t4); font-weight:700} .spec .bf{font-size:var(--t4); font-weight:800} .spec .was{font-size:var(--t1); color:var(--sub); white-space:nowrap}
+  .lens{padding:0 16px 14px} .len{padding:12px 0; border-top:1px solid var(--line)} .lenhead{display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin-bottom:8px} .lenhead>b{font-size:var(--t4)} .lenhead .tot{margin-left:auto; color:var(--sub); white-space:nowrap} .lenhead .tot b{color:var(--ink)}
+  .bundle{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0} .bundle .lbl{width:78px; font-size:var(--t2); color:var(--sub)} .bundle input,.addrow input,.invitem input{min-height:var(--h); padding:6px 10px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)} .bundle input{width:78px; font-size:var(--t4); font-weight:600; text-align:right}
+  .q{display:flex; gap:4px} .q button{min-width:44px; min-height:var(--h); border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); font-weight:700} .q button[aria-pressed="true"]{background:var(--navy); border-color:var(--navy); color:var(--white)}
+  .bundle .x{border:0; background:none; color:var(--sub); font-size:var(--t1); text-decoration:underline} .addrow{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px}
+  .saving{margin-left:auto; align-self:center; padding-left:8px; font-size:var(--t1); color:var(--sub); white-space:nowrap}
+  /* a department's list, as its tablet shows it */
+  .seg{flex-wrap:wrap; margin:0 0 14px} .seg .mk{margin-left:6px} .seg .fine{color:inherit; opacity:.75}
+  .invgroup{padding:8px 16px; background:var(--cream); font-size:var(--t1); font-weight:700; color:var(--sub)} .invitem{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:9px 16px} .invitem .nm{flex:1 1 240px; font-weight:600} .invitem .nm small{display:block; font-weight:400; font-size:var(--t1); color:var(--sub)}
+  .invitem input{width:92px; font-size:var(--t4); font-weight:600; text-align:right} .invitem input:disabled{background:var(--cream); color:var(--ink); opacity:1} .invitem .u{min-width:40px; font-size:var(--t1); color:var(--sub)} .invitem .eq{min-width:70px; font-size:var(--t1); color:var(--sub)}
+  .invbar{position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:10px 0; background:var(--cream)} .invbar .invcount{flex:1; font-weight:600}
+  /* results */
+  .monthpick{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 14px} .pickbox.big{font-weight:700; font-size:var(--t4)} .pickbox.rsel{min-height:var(--hs); padding:3px 8px; font-size:var(--t2)} .stat .t{font-size:var(--t6)} .rate{font-weight:800}
+  details.more{margin-top:8px} details.more>summary{display:inline-flex; align-items:center; cursor:pointer; list-style:none}
+  .drawer{position:fixed; inset:0; z-index:40; display:flex; justify-content:flex-end; background:rgba(24,29,46,.45); animation:sffade .16s var(--ease)} .drawer .pane{width:min(620px,100%); height:100%; overflow:auto; padding:16px 20px 40px; background:var(--cream)}
+  @media (max-width:899px){main{padding:4px 14px 30px}}
+  @media (max-width:700px){.fbody{padding-left:16px} .subrow .nm{flex-basis:100%} .bundle .lbl{width:100%}}
 </style>
 </head>
 <body>
-<header>
-  <div class="hrow"><div class="brand">PURPOSEFUL</div><h1>Inventory</h1><div class="me" id="me"></div></div>
+<header class="pagehead">
+  <div class="hrow"><a class="back alone" href="office.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Office</a><h1>Inventory</h1><div class="me alone" id="me"></div></div>
   <nav class="tabs" id="tabs" hidden></nav>
 </header>
 <div id="app"></div>
 
 <!-- the Supabase library, checked: the browser refuses it if even one byte differs from the published file -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="sf-common-2026-11-17.1.js"></script>
+<script src="sf-look.js"></script>
+<script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
+<script src="sf-common.js"></script>
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
-   Feedback button are in the shared file loaded above, sf-common-2026-11-17.1.js. */
-var PAGE_VERSION = "2026-12-13.2";          // this page's version: bump it with every change (it shows in select * from devices();)
+   Feedback button are in the shared file loaded above, sf-common.js. */
+var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
@@ -246,7 +99,7 @@ const f1 = (n) => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString("en-US
 const money = (n) => "$" + Math.round(Number(n) || 0).toLocaleString("en-US");
 const monthName = (d) => { if (!d) return ""; const [y, m] = String(d).split("-").map(Number); return new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" }); };
 const monthShort = (d) => { if (!d) return ""; const [y, m] = String(d).split("-").map(Number); return new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long" }); };
-const dayShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return `${dd} ${new Date(y, m - 1, 1).toLocaleString("en-US", { month: "short" })}`; };
+const dayShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return `${new Date(y, m - 1, 1).toLocaleString("en-US", { month: "short" })} ${dd}`; };
 /** The month before a month-end date: "2026-09-30" → "2026-08-31" */
 function prevMonthEnd(d) { const [y, m] = String(d).split("-").map(Number); const x = new Date(Date.UTC(y, m - 1, 0)); return x.toISOString().slice(0, 10); }
 
@@ -428,7 +281,7 @@ if (typeof document !== "undefined") (function () {
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   sfGuardDatabase(db);                          // 17 Nov: once someone signs in, the database must be the one this address means
   sfTestBar();                                  // on test only: TEST, not the real floor
-  sfEmbed("header .hrow");                                        // inside the office app: the office's header is above
+  sfEmbed(".alone");                                        // inside the office app: the office's header is above
   if (!SF_EMBEDDED) sfFeedbackSetup({ db, page: "inventory", version: PAGE_VERSION, mount: "header .hrow" });
   sfReportDevice(db, "inventory", PAGE_VERSION);
   /* 10 Nov: tabs This month and Results; lumber, dept and setup are screens of their own. A tab remembered from before
@@ -582,7 +435,7 @@ if (typeof document !== "undefined") (function () {
 
   function render() {
     if (!S.me) return;
-    meEl.innerHTML = `<a href="office.html">← Office</a> · ${esc(S.me.name)} · <button id="so">Sign out</button>`;
+    meEl.innerHTML = `${esc(S.me.name)} · <button id="so">Sign out</button>`;
     document.getElementById("so").onclick = async () => { await db.auth.signOut(); location.reload(); };
     if (S.me.role !== "manager" && S.me.role !== "admin") {
       tabsEl.hidden = true;
@@ -599,7 +452,7 @@ if (typeof document !== "undefined") (function () {
     } else {
       const probs = probsOf().length;
       tabsEl.innerHTML = [["month", "This month"], ["results", "Results"]].map(([k, t]) => `<button data-tab="${k}" aria-current="${S.tab === k}">${t}</button>`).join("")
-        + `<span class="sp"></span><button class="back" data-go="setup">Setup${probs ? `<span class="badge">${probs}</span>` : ""}</button>`;
+        + `<button class="setupbtn" data-go="setup">Setup${probs ? `<span class="badge">${probs}</span>` : ""}</button>`;
     }
     const head = (S.msg ? `<div class="banner ${S.msg.ok ? "ok" : ""}">${esc(S.msg.text)}</div>` : "")
       + (closed() && S.tab !== "results" && S.tab !== "setup" ? `<div class="banner ok">${esc(monthName(S.month))} is closed<small>Closed by ${esc(monthRow().closed_by_name || "")}. Its numbers and prices are saved as they were.</small></div>` : "");
@@ -644,19 +497,19 @@ if (typeof document !== "undefined") (function () {
         : s.count_day_reached && !closed() ? `<button class="link" data-golist="${esc(s.list_key)}">Count it here</button>`
         : `<button class="link" data-golist="${esc(s.list_key)}">${closed() ? "See the list" : "Preview the list"}</button>`;
       return `<div class="subrow ${s.done && s.due ? "ok" : ""} ${s.due ? "" : "off"}"><span class="nm">${esc(s.name)}${s.department_name && s.department_name !== s.name ? `<small>${esc(s.department_name)}</small>` : ""}</span>
-        <span class="st">${st}</span>${btn}</div>`;
+        <span class="how">${st}</span>${btn}</div>`;
     }).join("");
     const waiting = due.filter(s => !s.done).map(s => s.name);
     const deptSub = deptDone ? "Every list due is in" : !reached && !closed() ? `They open on the tablets ${esc(dayShort(m))}` : `Waiting on ${esc(waiting.join(", "))}`;
     const step2 = `<details class="sfold" data-fold="dept" ${foldOpen("dept", !deptDone) ? "open" : ""}>
       <summary class="srow ${deptDone ? "done" : ""}">${circ(2, deptDone)}<span class="tx"><span class="tt">Department counts</span><span class="ss">${deptSub}</span></span>
         <span class="big num">${inn.length} of ${due.length} in</span>${CHEV}</summary>
-      <div class="fbody">${deptRows || `<p class="note">No department lists yet.</p>`}</div></details>`;
+      <div class="fbody">${deptRows || `<p class="fine">No department lists yet.</p>`}</div></details>`;
 
     // step 3: the roll-over, ticked in place
     const step3 = `<details class="sfold" data-fold="roll" ${foldOpen("roll", false) ? "open" : ""}>
       <summary class="srow ${roDone ? "done" : ""}">${circ(3, roDone)}<span class="tx"><span class="tt">Roll-over</span>
-        <span class="ss">${!roNeed ? "From the lumber page's pulls: nothing to tick" : mr.rollover_done_at ? `Reviewed by ${esc(mr.rollover_done_by || "")}` : byPulls ? "Tick the older sheets whose lumber hasn't been pulled" : "Tick the sheets whose lumber hasn't been pulled"}${probs.length ? ` <span class="flag">${probs.length} need${probs.length === 1 ? "s" : ""} fixing</span>` : ""}</span></span>
+        <span class="ss">${!roNeed ? "From the lumber page's pulls: nothing to tick" : mr.rollover_done_at ? `Reviewed by ${esc(mr.rollover_done_by || "")}` : byPulls ? "Tick the older sheets whose lumber hasn't been pulled" : "Tick the sheets whose lumber hasn't been pulled"}${probs.length ? ` <span class="tag warn">${probs.length} need${probs.length === 1 ? "s" : ""} fixing</span>` : ""}</span></span>
         <span class="big num">${pool.length} sheet${pool.length === 1 ? "" : "s"}</span>${CHEV}</summary>
       <div class="fbody flush">${rolloverBody()}</div></details>`;
 
@@ -665,13 +518,13 @@ if (typeof document !== "undefined") (function () {
       ...(roDone ? [] : ["the roll-over"]), ...fixWords()];
     const leftText = left.length === 1 ? left[0] : left.slice(0, -1).join(", ") + " and " + left[left.length - 1];
     return `<h2>${esc(monthName(m))}</h2><p class="sub">Counted on the last day of the month, ${esc(dayShort(m))}.</p>
-      <div class="sec">All month</div>
+      <h2 class="sec">All month</h2>
       ${viewDeliveries()}
-      <div class="sec">Month-end</div>
-      <div class="steps">${step1}${step2}${step3}</div>
+      <h2 class="sec">Month-end</h2>
+      <div class="list">${step1}${step2}${step3}</div>
       <div class="card closebar">${closed() ? `<span class="muted">Closed.</span>`
-        : `<button class="btn or" data-close ${canClose ? "" : "disabled"}>Close ${esc(monthShort(m))}</button>
-          <span class="note">${canClose ? "Everything's in." : `Still to do: ${esc(leftText)}.`} Closing saves the counts, the sheets and today's prices for good. It can't be done before ${esc(dayShort(m))}.</span>`}</div>`;
+        : `<button class="go" data-close ${canClose ? "" : "disabled"}>Close ${esc(monthShort(m))}</button>
+          <span class="fine">${canClose ? "Everything's in." : `Still to do: ${esc(leftText)}.`} Closing saves the counts, the sheets and today's prices for good. It can't be done before ${esc(dayShort(m))}.</span>`}</div>`;
   }
 
   // the slips, all month: one line, opening to one form and the list
@@ -685,13 +538,13 @@ if (typeof document !== "undefined") (function () {
     // lumber pulls (13 Dec): with the inventory switch on, each lumber slip has its bundle range; one without is on hand but not planned with
     const L = S.lum.on ? S.lum : null, noRange = L ? lum.filter(r => !L.range.get(r.id)).length : 0;
     const sum = (rec.length ? `Lumber ${f0(lumTot)} bd ft on ${slips(lum.length)} · Plywood ${plyTot} sheet${plyTot === 1 ? "" : "s"} on ${slips(ply.length)}` : "None yet this month")
-      + (noRange ? ` <span class="flag">${noRange} without a bundle range</span>` : "");
+      + (noRange ? ` <span class="tag warn">${noRange} without a bundle range</span>` : "");
     const rangeOpts = (cur) => (L.ranges || []).map(o => `<option value="${esc(o.key)}" ${o.key === cur ? "selected" : ""}>${esc(o.text)}</option>`).join("");
     const rangeSel = (r) => { const cur = L.range.get(r.id) || "";
-      return ` · <select class="pick rsel" data-lrange="${esc(r.id)}" aria-label="Bundle range of this slip">${cur ? "" : `<option value="" selected>No bundle range</option>`}${rangeOpts(cur)}</select>${cur ? "" : ` <span class="flag">Give it its range</span>`}`; };
+      return ` · <select class="pickbox rsel" data-lrange="${esc(r.id)}" aria-label="Bundle range of this slip">${cur ? "" : `<option value="" selected>No bundle range</option>`}${rangeOpts(cur)}</select>${cur ? "" : ` <span class="tag warn">Give it its range</span>`}`; };
     const rows = [...rec].sort((a, b) => String(a.received_on).localeCompare(String(b.received_on))).map(r => `<tr class="${r.mistake_at ? "mistake" : ""}"><td>${esc(dayShort(r.received_on))}</td>
       <td class="l">${esc(r.supplier || "—")}</td><td class="l">${r.kind === "plywood" ? `Plywood · <b class="num">${r.sheets}</b> sheets` : `${esc((itemById(r.item_id) || {}).name || "?")} · <b class="num">${f0(r.board_feet)}</b> bd ft${L && !r.mistake_at ? rangeSel(r) : ""}`}</td>
-      <td>${r.mistake_at ? `<span class="note">Entered by mistake · ${esc(r.mistake_by_name)}</span>` : closed() ? "" : `<button class="link" data-mistake="${esc(r.id)}">Entered by mistake</button>`}</td></tr>`).join("");
+      <td>${r.mistake_at ? `<span class="fine">Entered by mistake · ${esc(r.mistake_by_name)}</span>` : closed() ? "" : `<button class="link" data-mistake="${esc(r.id)}">Entered by mistake</button>`}</td></tr>`).join("");
     const form = closed() ? "" : `<div class="form slipform">
         <label>Lumber or plywood<select id="rkind"><option value="lumber" ${kind === "lumber" ? "selected" : ""}>Lumber</option><option value="plywood" ${kind === "plywood" ? "selected" : ""}>Plywood</option></select></label>
         <label>Date<input type="date" id="rd" value="${esc(maxDate)}" max="${esc(maxDate)}"></label>
@@ -700,14 +553,14 @@ if (typeof document !== "undefined") (function () {
         <label data-for="lumber" ${kind === "lumber" ? "" : "hidden"}>Board feet<input id="rb" type="number" inputmode="decimal" min="1"></label>
         ${L ? `<label data-for="lumber" ${kind === "lumber" ? "" : "hidden"}>Bundle range<select id="rr"><option value="">Choose…</option>${rangeOpts("")}</select></label>` : ""}
         <label data-for="plywood" ${kind === "plywood" ? "" : "hidden"}>Sheets<input id="pn" type="number" inputmode="numeric" min="1"></label>
-        <button class="btn" data-addslip>Add the slip</button></div>
+        <button class="btn dark" data-addslip>Add the slip</button></div>
       <datalist id="suppliers">${[...new Set(["Frank Miller Lumber", "Charles F. Shiels & Co.", "Hood Distribution – DSI", ...S.receipts.map(r => r.supplier).filter(Boolean)])].map(s => `<option>${esc(s)}</option>`).join("")}</datalist>`;
-    return `<details class="sfold steps" data-fold="deliv" ${foldOpen("deliv", false) ? "open" : ""}>
+    return `<details class="list sfold" data-fold="deliv" ${foldOpen("deliv", false) ? "open" : ""}>
       <summary class="srow"><span class="tx"><span class="tt">Deliveries in</span><span class="ss">${sum}</span></span>
         <span class="link">${closed() ? "See the slips" : "Add or see slips"}</span>${CHEV}</summary>
       <div class="fbody flat">${form}
-        ${rec.length ? `<div class="tw" style="margin-top:12px"><table style="min-width:520px"><thead><tr><th>Date</th><th class="l">Supplier</th><th class="l">What</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
-        <p class="note">${L ? "One line per bundle range on each packing slip: a slip with two 11/12' bundles of Maple 6/4 and one 9/10' bundle is two lines. The lumber page plans cut lists by bundle range, so a slip with no range is on hand but isn't planned with until it has one. "
+        ${rec.length ? `<div class="tw" style="margin-top:12px"><table class="nums" style="min-width:520px"><thead><tr><th>Date</th><th class="l">Supplier</th><th class="l">What</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+        <p class="fine">${L ? "One line per bundle range on each packing slip: a slip with two 11/12' bundles of Maple 6/4 and one 9/10' bundle is two lines. The lumber page plans cut lists by bundle range, so a slip with no range is on hand but isn't planned with until it has one. "
           : "One line per packing slip; the totals add themselves up. "}Nothing is deleted: a wrong slip is marked <i>Entered by mistake</i> and stops counting, but stays on record.</p></div></details>`;
   }
 
@@ -717,24 +570,24 @@ if (typeof document !== "undefined") (function () {
     const rolled = pool.filter(p => p.rolled), rolledBf = rolled.reduce((a, p) => a + (Number(p.board_feet) || 0), 0);
     const done = !!monthRow().rollover_done_at, probs = probsOf(), need = rolloverNeeded(S.pool, S.lum.on);
     const nPulls = S.lum.on ? S.pool.filter(p => p.rolled_by === "pulls").length : 0;
-    const pullCell = (st) => st.kind === "pulled" ? `<span class="note" style="width:160px">Lumber pulled ${esc(dayShort(st.when))}. It counts this month.</span>`
-      : st.kind === "counted" ? `<span style="width:160px"><span class="flag">No pull recorded</span><span class="note" style="display:block">Milling has counted it, so it counts this month.</span></span>`
-      : `<span class="note" style="width:160px">No lumber pulled yet. It rolls over by itself.</span>`;
-    return `<p class="note rointro">${S.pool.length} sheets go through Milling this month${fromBefore ? ` (${fromBefore} rolled over from before)` : ""}; ${finished} are finished in Milling and count by themselves. These ${pool.length} are still in Milling.${
+    const pullCell = (st) => st.kind === "pulled" ? `<span class="fine" style="width:160px">Lumber pulled ${esc(dayShort(st.when))}. It counts this month.</span>`
+      : st.kind === "counted" ? `<span style="width:160px"><span class="tag warn">No pull recorded</span><span class="fine" style="display:block">Milling has counted it, so it counts this month.</span></span>`
+      : `<span class="fine" style="width:160px">No lumber pulled yet. It rolls over by itself.</span>`;
+    return `<p class="fine rointro">${S.pool.length} sheets go through Milling this month${fromBefore ? ` (${fromBefore} rolled over from before)` : ""}; ${finished} are finished in Milling and count by themselves. These ${pool.length} are still in Milling.${
         nPulls ? ` ${nPulls === S.pool.length ? "Every sheet" : `${nPulls} of them`} went in after the lumber pulls began, so the lumber page's pulls say which count: a sheet counts once its lumber is pulled, and one with no pull rolls over by itself.${need ? " The older ones still need the Not pulled tick." : ""}` : ""}</p>
       ${pool.length ? pool.map(p => `<div class="ro ${p.rolled ? "rolled" : ""}"><div class="w"><b>${esc(p.project_id)}</b><span>Sheet ${p.sheet_number} · ${esc(p.item_code || "")}</span>
           ${p.carried_over ? ` <span class="tag">From ${esc(monthShort(p.upload_month))}</span>` : ""}${p.is_active ? "" : ` <span class="tag">Job not in production</span>`}
-          <div class="note">${esc(p.species || "no species")} · ${esc(p.shape || "")} ${esc(p.width || "?")}${p.length ? ` × ${esc(p.length)}` : ""} · ${esc(p.thickness || "?")} · ${p.qty} top${p.qty === 1 ? "" : "s"} · Milling ${p.mill_done} of ${p.mill_required}</div>
-          ${p.problem ? `<div style="margin-top:4px"><span class="flag">${esc(p.problem)}</span></div>` : p.leave_out ? `<div class="note">Left out — not lumber</div>` : ""}</div>
-        <div class="bfv"><b class="num">${p.board_feet !== null ? f0(p.board_feet) : "—"}</b><div class="note">${p.board_feet !== null ? `bd ft ${esc(p.stock)}` : p.leave_out ? "left out" : isSizeProb(p) ? "fix the work order" : "fix in Setup"}</div></div>
-        ${rollStatus(p).kind !== "tick" ? pullCell(rollStatus(p)) : p.mill_done > 0 ? `<span class="note" style="width:160px">Pieces counted — lumber is out</span>`
+          <div class="fine">${esc(p.species || "no species")} · ${esc(p.shape || "")} ${esc(p.width || "?")}${p.length ? ` × ${esc(p.length)}` : ""} · ${esc(p.thickness || "?")} · ${p.qty} top${p.qty === 1 ? "" : "s"} · Milling ${p.mill_done} of ${p.mill_required}</div>
+          ${p.problem ? `<div style="margin-top:4px"><span class="tag warn">${esc(p.problem)}</span></div>` : p.leave_out ? `<div class="fine">Left out — not lumber</div>` : ""}</div>
+        <div class="bfv"><b class="num">${p.board_feet !== null ? f0(p.board_feet) : "—"}</b><div class="fine">${p.board_feet !== null ? `bd ft ${esc(p.stock)}` : p.leave_out ? "left out" : isSizeProb(p) ? "fix the work order" : "fix in Setup"}</div></div>
+        ${rollStatus(p).kind !== "tick" ? pullCell(rollStatus(p)) : p.mill_done > 0 ? `<span class="fine" style="width:160px">Pieces counted — lumber is out</span>`
           : `<label class="tick"><input type="checkbox" data-roll="${esc(p.job_id)}|${p.sheet_number}" ${p.rolled ? "checked" : ""} ${closed() ? "disabled" : ""}> Not pulled</label>`}</div>`).join("")
         : `<div class="ro muted">Nothing is still in Milling. Every sheet on the list counts this month.</div>`}
       <div class="ro robar"><span style="flex:1 1 240px">${rolled.length} sheet${rolled.length === 1 ? "" : "s"} roll${rolled.length === 1 ? "s" : ""} to next month (${f0(rolledBf)} bd ft).${probs.length ? ` ${fixWords().map(w => w[0].toUpperCase() + w.slice(1)).join(". ")}.` : ""}</span>
         ${setupProbs().length ? `<button class="link" data-go="setup">Match in Setup</button>` : ""}
-        ${closed() ? "" : done ? `<span style="color:var(--teal-ink);font-weight:700">✓ Reviewed by ${esc(monthRow().rollover_done_by)}</span> <button class="link" data-rodone="0">Change it</button>`
-                              : !need ? `<span style="color:var(--teal-ink);font-weight:700">✓ Nothing to tick: the lumber pulls say which sheets count</span>`
-                              : `<button class="btn" data-rodone="1">Done — these are right</button>`}</div>`;
+        ${closed() ? "" : done ? `<span class="okline">✓ Reviewed by ${esc(monthRow().rollover_done_by)}</span> <button class="link" data-rodone="0">Change it</button>`
+                              : !need ? `<span class="okline">✓ Nothing to tick: the lumber pulls say which sheets count</span>`
+                              : `<button class="btn dark" data-rodone="1">Done — these are right</button>`}</div>`;
   }
 
   // ---- export a month's counts as a spreadsheet file (CSV): on Results, for the month picked there ----
@@ -810,12 +663,12 @@ if (typeof document !== "undefined") (function () {
       : closed() ? `<div class="banner">${esc(m)} is closed<small>This list wasn't sent.</small></div>`
       : !s.count_day_reached ? `<div class="banner">Preview — this is the list ${esc(dept)} sees on their tablet from ${esc(dayShort(S.month))}<small>You can type numbers to try it; nothing is sent. From ${esc(dayShort(S.month))} the office can send it here if ${esc(dept)} can't.</small></div>`
       : `<div class="banner">Waiting for ${esc(dept)}'s tablet<small>If they're out, count it here and send it. It's recorded as sent by you, and their tablet shows it as sent.</small></div>`;
-    return `<div class="seg" role="group" aria-label="Which list">${lists.map(l => `<button data-dlist="${esc(l.list_key)}" aria-pressed="${l.list_key === s.list_key}">${esc(l.name)}${l.department_name && l.department_name !== l.name ? `<span class="note"> · ${esc(l.department_name)}</span>` : ""}${
+    return `<div class="seg" role="group" aria-label="Which list">${lists.map(l => `<button data-dlist="${esc(l.list_key)}" aria-pressed="${l.list_key === s.list_key}">${esc(l.name)}${l.department_name && l.department_name !== l.name ? `<span class="fine"> · ${esc(l.department_name)}</span>` : ""}${
         !l.due ? `<span class="mk">–</span>` : l.done ? `<span class="mk ok">✓</span>` : ""}</button>`).join("")}</div>
-      ${head}<div class="invlist">${body || `<div class="invitem">Nothing on the list. Add items in Setup → Count lists and prices.</div>`}</div>
+      ${head}<div class="list">${body || `<div class="invitem">Nothing on the list. Add items in Setup → Count lists and prices.</div>`}</div>
       ${s.due ? `<div class="invbar"><span class="invcount">${filled} of ${items.length} counted${!locked && filled < items.length ? " — blanks count as 0" : ""}</span>
-        ${sent && !closed() ? `<button class="btn ghost" data-dreopen="${esc(s.list_key)}">Change the count</button>`
-          : locked ? "" : `<button class="btn or" data-dsend="${esc(s.list_key)}" ${canSend ? "" : "disabled"}>Send for ${esc(dept)}</button>${canSend ? "" : `<span class="note">Opens ${esc(dayShort(S.month))}</span>`}`}</div>` : ""}`;
+        ${sent && !closed() ? `<button class="btn" data-dreopen="${esc(s.list_key)}">Change the count</button>`
+          : locked ? "" : `<button class="go" data-dsend="${esc(s.list_key)}" ${canSend ? "" : "disabled"}>Send for ${esc(dept)}</button>${canSend ? "" : `<span class="fine">Opens ${esc(dayShort(S.month))}</span>`}`}</div>` : ""}`;
   }
 
   // ---- the lumber count (its own screen) ----
@@ -825,36 +678,36 @@ if (typeof document !== "undefined") (function () {
     const tot = items.reduce((a, i) => a + closingBf(i.id), 0), openTot = items.reduce((a, i) => a + openingBf(i.id), 0);
     const addable = items.filter(i => !shown.includes(i));
     const done = !!monthRow().lumber_done_at;
-    const doneBar = closed() ? "" : done ? `<span class="note">Marked counted by ${esc(monthRow().lumber_done_by)}. You can still correct a number until the month closes.</span><button class="link" data-lumdone="0">Not done yet</button>`
-      : `<button class="btn" data-lumdone="1">Lumber count is done</button>`;
+    const doneBar = closed() ? "" : done ? `<span class="fine">Marked counted by ${esc(monthRow().lumber_done_by)}. You can still correct a number until the month closes.</span><button class="link" data-lumdone="0">Not done yet</button>`
+      : `<button class="btn dark" data-lumdone="1">Lumber count is done</button>`;
     return `<div class="card lumtop"><span class="num lumtot">${f0(tot)} bd ft</span>
         <span class="muted" style="flex:1 1 200px">on the racks · ${esc(dayShort(prevMonthEnd(S.month)))} was ${f0(openTot)}</span>${doneBar}</div>
       <p class="sub">Each length has its bundles; type the rows in each. Row width is 42". Leave out lumber already marked for jobs in production. Every number saves itself.</p>
       ${shown.sort((a, b) => closingBf(b.id) - closingBf(a.id) || openingBf(b.id) - openingBf(a.id)).map(specCard).join("")}
-      ${closed() ? "" : `<div class="addrow card"><select class="pick" id="newkey" aria-label="Add a species and thickness"><option value="">Add a species and thickness…</option>${addable.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select>
-        <button class="btn ghost" data-addkey>Add</button><span class="note">Not on the list? Add it in Setup → Count lists and prices.</span></div>`}
+      ${closed() ? "" : `<div class="addrow card"><select class="pickbox" id="newkey" aria-label="Add a species and thickness"><option value="">Add a species and thickness…</option>${addable.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</select>
+        <button class="btn" data-addkey>Add</button><span class="fine">Not on the list? Add it in Setup → Count lists and prices.</span></div>`}
       <div class="card lumtop"><span style="flex:1 1 240px">${done ? "Marked counted. Back to This month for the next step." : "When every rack is counted, mark it done."}</span>
-        ${closed() || done ? `<button class="btn ghost" data-go="month">Back to This month</button>` : `<button class="btn" data-lumdone="1">Lumber count is done</button>`}</div>`;
+        ${closed() || done ? `<button class="btn" data-go="month">Back to This month</button>` : `<button class="btn dark" data-lumdone="1">Lumber count is done</button>`}</div>`;
   }
   function specCard(it) {
     const lines = S.lines.get(it.id) || [], isOpen = !!S.open[it.id];
-    return `<details class="spec" data-item="${esc(it.id)}" ${isOpen ? "open" : ""}><summary><span class="chev">▸</span><span class="nm">${esc(it.name)}</span>
+    return `<details class="spec" data-item="${esc(it.id)}" ${isOpen ? "open" : ""}><summary>${CHEV}<span class="nm">${esc(it.name)}</span>
       <span class="was">${esc(dayShort(prevMonthEnd(S.month)))} ${f0(openingBf(it.id))}</span><span class="bf num" data-bf="${esc(it.id)}">${f0(closingBf(it.id))} bd ft</span></summary>
       <div class="lens">${lines.map((l, li) => {
         const rows = rowsOf(l.bundles);
-        return `<div class="len"><div class="lenhead"><b>${l.length_in}"</b><span class="note">${ftin(l.length_in)}${Number(l.width_in) !== ROW_W ? ` · ${l.width_in}" wide` : ""}</span>
+        return `<div class="len"><div class="lenhead"><b>${l.length_in}"</b><span class="fine">${ftin(l.length_in)}${Number(l.width_in) !== ROW_W ? ` · ${l.width_in}" wide` : ""}</span>
           <span class="tot" data-tot="${esc(it.id)}|${li}">${fracText(rows)} rows = <b class="num">${f0(lineBf(l.length_in, l.width_in, rows, it.stock))}</b> bd ft</span></div>
           ${l.bundles.map((b, bi) => {
             const w = b === null ? "" : Math.floor(b + 1e-9), fr = b === null ? 0 : Math.round((b - Math.floor(b + 1e-9)) * 4);
             return `<div class="bundle"><span class="lbl">Bundle ${bi + 1}</span>
               <input type="number" inputmode="numeric" min="0" step="1" value="${b === null ? "" : (w === 0 && fr ? "" : w)}" data-b="${esc(it.id)}|${li}|${bi}" aria-label="${esc(it.name)} ${l.length_in} inch, bundle ${bi + 1}, whole rows" ${closed() ? "disabled" : ""}>
               <span class="q">${[1, 2, 3].map(q => `<button data-frac="${esc(it.id)}|${li}|${bi}|${q}" aria-pressed="${fr === q}" aria-label="plus ${["", "a quarter", "a half", "three quarters"][q]} row" ${closed() ? "disabled" : ""}>${["", "¼", "½", "¾"][q]}</button>`).join("")}</span>
-              <span class="note">rows</span>${l.bundles.length > 1 && !closed() ? `<button class="x" data-del="${esc(it.id)}|${li}|${bi}">Remove</button>` : ""}</div>`;
+              <span class="fine">rows</span>${l.bundles.length > 1 && !closed() ? `<button class="x" data-del="${esc(it.id)}|${li}|${bi}">Remove</button>` : ""}</div>`;
           }).join("")}
           ${closed() ? "" : `<button class="link" data-add="${esc(it.id)}|${li}">+ Add a bundle</button>`}</div>`;
       }).join("")}
       ${closed() ? "" : `<div class="addrow"><input type="number" inputmode="decimal" placeholder="Length in inches" id="nl-${esc(it.id)}" style="width:170px" aria-label="New length in inches for ${esc(it.name)}">
-        <button class="btn ghost" data-addlen="${esc(it.id)}">Add a length</button></div>`}</div></details>`;
+        <button class="btn" data-addlen="${esc(it.id)}">Add a length</button></div>`}</div></details>`;
   }
 
   // ---- Results: one month picked, the scrap rate and the values, and the export ----
@@ -871,18 +724,18 @@ if (typeof document !== "undefined") (function () {
     const usedAll = sum(counted, "used_bf"), zeroAll = sum(counted, "zero_bf"), rateAll = usedAll > 0 && zeroAll > 0 ? (usedAll - zeroAll) / usedAll : null;
     const vals = S.values.filter(v => v.month_end === pm), valTot = vals.reduce((a, v) => a + Number(v.value || 0), 0);
 
-    const kScrap = starting ? `<div class="n num">—</div><div class="note">The starting count: there's no month before it to work from</div>`
-      : rateAll === null ? `<div class="n num">—</div><div class="note">${rows.length ? "No tops started yet" : "Nothing to work out yet"}</div>`
-      : `<div class="n num">${f1(rateAll * 100)}%</div><div class="note">${f0(usedAll - zeroAll)} of ${f0(usedAll)} bd ft used</div>`;
-    const kValue = `<div class="n num">${money(valTot)}</div><div class="note">${isOpen ? "At today's prices; they're saved when the month closes" : "At the prices the month closed with"}</div>`;
-    return `<div class="monthpick resbar"><label class="muted small" for="xm">Month</label>
-        <select class="pick big" id="xm">${ms.map(me => `<option value="${esc(me)}" ${me === pm ? "selected" : ""}>${esc(label(me))}</option>`).join("")}</select>
-        <button class="btn" data-export ${S.exporting ? "disabled" : ""}>${S.exporting ? "Exporting…" : `${DOWN}Export counts`}</button>${S.lum.on
-          ? `<button class="btn ghost" data-lumexport ${S.lumExporting ? "disabled" : ""}>${S.lumExporting ? "Exporting…" : `${DOWN}Export lumber pulls`}</button>` : ""}</div>
+    const kScrap = starting ? `<div class="t num">—</div><div class="fine">The starting count: there's no month before it to work from</div>`
+      : rateAll === null ? `<div class="t num">—</div><div class="fine">${rows.length ? "No tops started yet" : "Nothing to work out yet"}</div>`
+      : `<div class="t num">${f1(rateAll * 100)}%</div><div class="fine">${f0(usedAll - zeroAll)} of ${f0(usedAll)} bd ft used</div>`;
+    const kValue = `<div class="t num">${money(valTot)}</div><div class="fine">${isOpen ? "At today's prices; they're saved when the month closes" : "At the prices the month closed with"}</div>`;
+    return `<div class="monthpick resbar"><label class="fine" for="xm">Month</label>
+        <select class="pickbox big" id="xm">${ms.map(me => `<option value="${esc(me)}" ${me === pm ? "selected" : ""}>${esc(label(me))}</option>`).join("")}</select>
+        <button class="btn dark" data-export ${S.exporting ? "disabled" : ""}>${S.exporting ? "Exporting…" : `${DOWN}Export counts`}</button>${S.lum.on
+          ? `<button class="btn" data-lumexport ${S.lumExporting ? "disabled" : ""}>${S.lumExporting ? "Exporting…" : `${DOWN}Export lumber pulls`}</button>` : ""}</div>
       ${S.exportMsg ? `<div class="banner ${S.exportMsg.ok ? "ok" : ""}" role="status">${esc(S.exportMsg.text)}</div>` : ""}
-      <p class="note" style="margin:-6px 2px 14px">Export counts: a spreadsheet file (CSV) of every list's counts for the month picked, as sent — one row per item, and lumber one row per bundle. No prices. It goes to your Downloads folder.${S.lum.on
-        ? " Export lumber pulls: every cut-list line pulled or not used, Full Custom pull, offcut rack entry and 13'+ release from the lumber page in the month picked, one row each, with what was suggested beside what was pulled. Bring it to a chat to look for improvements." : ""}</p>
-      <div class="kpis"><div class="kpi"><div class="kt">Scrap rate, all lumber</div>${kScrap}</div><div class="kpi"><div class="kt">Inventory value</div>${kValue}</div></div>
+      <details class="about"><summary>What the exports hold</summary><p>Export counts: a spreadsheet file (CSV) of every list's counts for the month picked, as sent — one row per item, and lumber one row per bundle. No prices. It goes to your Downloads folder.${S.lum.on
+        ? " Export lumber pulls: every cut-list line pulled or not used, Full Custom pull, offcut rack entry and 13'+ release from the lumber page in the month picked, one row each, with what was suggested beside what was pulled. Bring it to a chat to look for improvements." : ""}</p></details>
+      <div class="stats"><div class="stat"><div class="o">Scrap rate, all lumber</div>${kScrap}</div><div class="stat"><div class="o">Inventory value</div>${kValue}</div></div>
       ${isOpen && !monthRow().rollover_done_at && rolloverNeeded(S.pool, S.lum.on) ? `<div class="banner">The month-end roll-over isn't done yet<small>Until you pick the sheets whose lumber hasn't been pulled, they count as used and the 0-scrap numbers run high.</small></div>` : ""}
       ${isOpen && !monthRow().lumber_done_at ? `<div class="banner">The lumber count isn't marked done<small>Until it is, "this month's count" is whatever has been typed so far.</small></div>` : ""}
       ${probs.length ? `<div class="banner">${probs.length} sheet${probs.length === 1 ? "" : "s"} left out of 0-scrap<small>${probs.slice(0, 6).map(p => `${esc(p.project_id)} sheet ${p.sheet_number}: ${esc(p.problem)}`).join(" · ")}${probs.length > 6 ? " …" : ""}${probs.some(p => !isSizeProb(p)) ? " — species and thickness are fixed in Setup." : ""}</small></div>` : ""}
@@ -895,11 +748,11 @@ if (typeof document !== "undefined") (function () {
   function gapsTable(pm) {
     const { rows, tot } = gapRows(S.lum.gaps, pm);
     if (!rows.length) return "";
-    return `<div class="sechead"><div class="sec">Lumber count against on hand · board feet</div></div>
-      <div class="tw"><table style="min-width:520px"><thead><tr><th>Species and thickness</th><th class="l">Bundle</th><th>On hand said</th><th>Counted</th><th>Gap</th></tr></thead><tbody>
+    return `<div class="sechead"><h2 class="sec">Lumber count against on hand · board feet</h2></div>
+      <div class="tw"><table class="nums" style="min-width:520px"><thead><tr><th>Species and thickness</th><th class="l">Bundle</th><th>On hand said</th><th>Counted</th><th>Gap</th></tr></thead><tbody>
         ${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="l">${esc(r.range)}</td><td class="num">${f0(r.said)}</td><td class="num">${f0(r.counted)}</td><td class="num"><b>${gapText(r.gap)}</b></td></tr>`).join("")}
         <tr class="grand"><td>All lumber</td><td></td><td class="num">${f0(tot.said)}</td><td class="num">${f0(tot.counted)}</td><td class="num"><b>${gapText(tot.gap)}</b></td></tr></tbody></table></div>
-      <p class="note">On hand said = the count before, plus the deliveries since, less the lumber page's pulls since. A gap above 0 means less was on the racks than the pulls left: a pull not entered, a slip entered short, or a counting slip; below 0, more was there. This count is on hand from now on either way.</p>`;
+      <p class="fine">On hand said = the count before, plus the deliveries since, less the lumber page's pulls since. A gap above 0 means less was on the racks than the pulls left: a pull not entered, a slip entered short, or a counting slip; below 0, more was there. This count is on hand from now on either way.</p>`;
   }
   async function exportLumber(me) {
     S.lumExporting = true; S.exportMsg = null; render();
@@ -921,8 +774,8 @@ if (typeof document !== "undefined") (function () {
     const sum = (a, f) => a.reduce((x, r) => x + (Number(r[f]) || 0), 0);
     const line = (r, cls, click) => {
       const used = Number(r.used_bf) || 0, zero = Number(r.zero_bf) || 0, rate = used > 0 && zero > 0 ? (used - zero) / used : null;
-      const verdict = r.opening_bf === null || r.opening_bf === undefined ? (cls ? "" : `<span class="note">starting count</span>`)
-        : zero > used + 0.5 ? `<span class="flag o">Check</span>` : rate === null ? `<span class="note">${used > 0 ? "no tops" : "—"}</span>` : `<span class="rate num">${f1(rate * 100)}%</span>`;
+      const verdict = r.opening_bf === null || r.opening_bf === undefined ? (cls ? "" : `<span class="fine">starting count</span>`)
+        : zero > used + 0.5 ? `<span class="tag warn">Check</span>` : rate === null ? `<span class="fine">${used > 0 ? "no tops" : "—"}</span>` : `<span class="rate num">${f1(rate * 100)}%</span>`;
       const name = `<td>${esc(r.label || r.name)}</td>`, usedC = `<td class="num"><b>${r.used_bf === null ? "—" : f0(used)}</b></td>`, scrapC = `<td class="num">${r.used_bf === null ? "—" : f0(used - zero)}</td>`;
       return `<tr class="${cls || ""} ${click ? "click" : ""}" ${click ? `data-drill="${esc(r.species)}|${esc(r.stock)}"` : ""}>${name}${work
         ? `<td class="num">${r.opening_bf === null ? "—" : f0(r.opening_bf)}</td><td class="num">+ ${f0(r.received_bf)}</td><td class="num">− ${f0(r.closing_bf)}</td>${usedC}<td class="num">${f0(zero)}</td>${scrapC}`
@@ -936,9 +789,9 @@ if (typeof document !== "undefined") (function () {
     body += line({ label: "All lumber", opening_bf: sum(rows, "opening_bf"), received_bf: sum(rows, "received_bf"), closing_bf: sum(rows, "closing_bf"), used_bf: sum(rows, "used_bf"), zero_bf: sum(rows, "zero_bf") }, "grand");
     const headRow = work ? `<th>Species and thickness</th><th>Last count</th><th>Received</th><th>This count</th><th>Used</th><th>0-scrap</th><th>Scrap</th><th>Scrap rate</th>`
       : `<th>Species and thickness</th><th>Used</th><th>Scrap</th><th>Scrap rate</th>`;
-    return `<div class="sechead"><div class="sec">Scrap by species · board feet</div>${rows.length ? `<button class="link" data-working aria-expanded="${work}">${work ? "Hide the working" : "Show the working"}</button>` : ""}</div>
-      ${rows.length ? `<div class="tw"><table style="min-width:${work ? 640 : 0}px"><thead><tr>${headRow}</tr></thead><tbody>${body}</tbody></table></div>
-        <p class="note">${work ? `Used = last count + received − this count. 0-scrap = every top started this month at full rectangle × stock thickness. Scrap rate = (used − 0-scrap) ÷ used. ` : ""}Tap a row to see its tops. <span class="flag o">Check</span> means more tops started than lumber used — usually a sheet that should roll over, a missed delivery slip, or a counting slip.</p>`
+    return `<div class="sechead"><h2 class="sec">Scrap by species · board feet</h2>${rows.length ? `<button class="link" data-working aria-expanded="${work}">${work ? "Hide the working" : "Show the working"}</button>` : ""}</div>
+      ${rows.length ? `<div class="tw"><table class="nums" style="min-width:${work ? 640 : 0}px"><thead><tr>${headRow}</tr></thead><tbody>${body}</tbody></table></div>
+        <p class="fine">${work ? `Used = last count + received − this count. 0-scrap = every top started this month at full rectangle × stock thickness. Scrap rate = (used − 0-scrap) ÷ used. ` : ""}Tap a row to see its tops. <span class="tag warn">Check</span> means more tops started than lumber used — usually a sheet that should roll over, a missed delivery slip, or a counting slip.</p>`
         : `<div class="card muted">Nothing to show for this month yet.</div>`}`;
   }
   function valuesTable(rows) {
@@ -950,15 +803,15 @@ if (typeof document !== "undefined") (function () {
     const listName = (k) => ({ lumber: "Lumber", plywood: "Plywood", metal: "Metal", finish: "Finish", other: "Other" }[k] || k);
     const noPrice = rows.filter(v => v.gl_account && Number(v.qty) > 0 && (v.price === null || v.price === undefined));
     const items = !!S.valItems;
-    return `<div class="sechead"><div class="sec">Value by GL account</div><button class="link" data-valitems aria-expanded="${items}">${items ? "Hide the items" : "See every item"}</button></div>
-      <div class="tw"><table style="min-width:0"><thead><tr><th>GL account</th><th class="l">What</th><th>Value</th></tr></thead><tbody>
+    return `<div class="sechead"><h2 class="sec">Value by GL account</h2><button class="link" data-valitems aria-expanded="${items}">${items ? "Hide the items" : "See every item"}</button></div>
+      <div class="tw"><table class="nums" style="min-width:0"><thead><tr><th>GL account</th><th class="l">What</th><th>Value</th></tr></thead><tbody>
         ${["1201", "1204-01", "1207", "1208", ...Object.keys(gl).filter(a => !["1201", "1204-01", "1207", "1208"].includes(a))].map(a => `<tr><td>${a}</td><td class="l">${names[a] || ""}</td><td class="num">${money(gl[a])}</td></tr>`).join("")}
         <tr class="grand"><td>Total</td><td></td><td class="num">${money(tot)}</td></tr></tbody></table></div>
-      <p class="note">Count × price — the same totals as the Summary tab of your spreadsheet. A count not in yet adds nothing. Metal's shop supplies have no dollar value, as on your sheet.${noPrice.length ? ` ${noPrice.length} counted item${noPrice.length === 1 ? " has" : "s have"} no price <button class="link" data-go="setup">Set prices in Setup</button>` : ""}</p>
-      ${items ? Object.keys(byList).map(k => `<div class="sec">${esc(listName(k))} · ${money(byList[k].reduce((a, v) => a + Number(v.value || 0), 0))}</div>
-        <div class="tw"><table style="min-width:520px"><thead><tr><th>Item</th><th>Count</th><th>Price</th><th>Value</th></tr></thead><tbody>
+      <p class="fine">Count × price — the same totals as the Summary tab of your spreadsheet. A count not in yet adds nothing. Metal's shop supplies have no dollar value, as on your sheet.${noPrice.length ? ` ${noPrice.length} counted item${noPrice.length === 1 ? " has" : "s have"} no price <button class="link" data-go="setup">Set prices in Setup</button>` : ""}</p>
+      ${items ? Object.keys(byList).map(k => `<h2 class="sec">${esc(listName(k))} · ${money(byList[k].reduce((a, v) => a + Number(v.value || 0), 0))}</h2>
+        <div class="tw"><table class="nums" style="min-width:520px"><thead><tr><th>Item</th><th>Count</th><th>Price</th><th>Value</th></tr></thead><tbody>
         ${byList[k].filter(v => Number(v.qty) > 0).sort((a, b) => Number(b.value) - Number(a.value)).map(v => `<tr><td>${esc(v.name)}</td><td class="num">${f1(v.qty)} ${esc(v.unit)}</td>
-          <td class="num">${v.price === null ? `<span class="flag">No price</span>` : "$" + Number(v.price).toFixed(2)}</td><td class="num">${money(v.value)}</td></tr>`).join("")}</tbody></table></div>`).join("") : ""}`;
+          <td class="num">${v.price === null ? `<span class="tag warn">No price</span>` : "$" + Number(v.price).toFixed(2)}</td><td class="num">${money(v.value)}</td></tr>`).join("")}</tbody></table></div>`).join("") : ""}`;
   }
   function drillPane() {
     const [sp, st] = S.drill.split("|"), pm = S.pickMonth || S.month;
@@ -968,11 +821,11 @@ if (typeof document !== "undefined") (function () {
     return `<div class="drawer" data-shut><div class="pane" data-stay>
       <button class="link" data-shut>← Back</button><h2>${esc(sp)} ${esc(st)}</h2>
       <p class="sub">${r.used_bf === null ? "" : `${f0(r.used_bf)} bd ft used · `}${f0(r.zero_bf)} bd ft of tops${r.scrap_rate !== null && r.scrap_rate !== undefined ? ` · ${f1(r.scrap_rate * 100)}% scrap` : ""}</p>
-      ${list === null ? `<p class="muted">A closed month's tops are saved with it; this list shows the open month.</p>` : list.length ? `<div class="tw"><table style="min-width:0"><thead><tr><th>Sheet</th><th class="l">Top</th><th>Tops</th><th>bd ft</th></tr></thead><tbody>
-        ${list.sort((a, b) => b.board_feet - a.board_feet).map(p => `<tr><td>${esc(p.project_id)}<br><span class="note">Sheet ${p.sheet_number} · ${esc(p.item_code || "")}</span></td>
-          <td class="l">${esc(p.width)}${p.length ? ` × ${esc(p.length)}` : ""} · ${esc(p.thickness)}<br><span class="note">counted as ${Number(p.width_in)}" × ${Number(p.length_in)}" × ${stockIn(p.stock)}" (${esc(p.stock)})</span></td>
+      ${list === null ? `<p class="muted">A closed month's tops are saved with it; this list shows the open month.</p>` : list.length ? `<div class="tw"><table class="nums" style="min-width:0"><thead><tr><th>Sheet</th><th class="l">Top</th><th>Tops</th><th>bd ft</th></tr></thead><tbody>
+        ${list.sort((a, b) => b.board_feet - a.board_feet).map(p => `<tr><td>${esc(p.project_id)}<br><span class="fine">Sheet ${p.sheet_number} · ${esc(p.item_code || "")}</span></td>
+          <td class="l">${esc(p.width)}${p.length ? ` × ${esc(p.length)}` : ""} · ${esc(p.thickness)}<br><span class="fine">counted as ${Number(p.width_in)}" × ${Number(p.length_in)}" × ${stockIn(p.stock)}" (${esc(p.stock)})</span></td>
           <td class="num">${p.qty}</td><td class="num"><b>${f0(p.board_feet)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No tops started in this species and thickness this month.</p>`}
-      <p class="note">Only the sheet number, item code and the top size used for the maths — the work order page itself stays the source.</p></div></div>`;
+      <p class="fine">Only the sheet number, item code and the top size used for the maths — the work order page itself stays the source.</p></div></div>`;
   }
 
   // ---- Setup (its own screen): three folded lists, each saying what needs you ----
@@ -986,8 +839,8 @@ if (typeof document !== "undefined") (function () {
       const m = cur.get(n), auto = !m && invSpecies.find(s => norm(s) === n);
       const val = m ? (m.leave_out ? "__out" : m.inventory_species) : auto || "";
       const waiting = S.pool.some(p => norm(p.species) === n && p.problem && /matched/.test(p.problem));
-      return { waiting, html: `<div class="ro"><div class="w"><b>${esc(name)}</b>${waiting ? ` <span class="flag">Not matched</span>` : auto ? ` <span class="note">matches by itself</span>` : ""}</div>
-        <select class="pick" data-match="${esc(name)}" aria-label="Inventory species for ${esc(name)}"><option value="">Choose inventory species…</option>
+      return { waiting, html: `<div class="ro"><div class="w"><b>${esc(name)}</b>${waiting ? ` <span class="tag warn">Not matched</span>` : auto ? ` <span class="fine">matches by itself</span>` : ""}</div>
+        <select class="pickbox" data-match="${esc(name)}" aria-label="Inventory species for ${esc(name)}"><option value="">Choose inventory species…</option>
           ${invSpecies.map(s => `<option ${val === s ? "selected" : ""}>${esc(s)}</option>`).join("")}<option value="__out" ${val === "__out" ? "selected" : ""}>Not lumber — leave out</option></select></div>` };
     };
     const sp = [...woSpecies.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(speciesRow);
@@ -997,24 +850,24 @@ if (typeof document !== "undefined") (function () {
     const lists = [["lumber", "Lumber"], ["plywood", "Plywood"], ["metal", "Metal"], ["finish", "Finish"], ["other", "Other"]];
     const e = S.editItem;
     const fold = (k, title, sub, flag, dflt, inner) => `<details class="sfold" data-fold="${k}" ${foldOpen(k, dflt) ? "open" : ""}>
-      <summary class="srow"><span class="tx"><span class="tt">${title}</span><span class="ss">${sub}</span></span>${flag ? `<span class="flag">${flag}</span>` : ""}${CHEV}</summary>
+      <summary class="srow"><span class="tx"><span class="tt">${title}</span><span class="ss">${sub}</span></span>${flag ? `<span class="tag warn">${flag}</span>` : ""}${CHEV}</summary>
       <div class="fbody flat">${inner}</div></details>`;
-    const speciesInner = `<p class="note" style="margin:0 0 8px">Names that are the same apart from spacing, capitals or hyphens match by themselves. Pick one for the rest; "Not lumber" leaves those sheets out of the scrap rate.</p>
+    const speciesInner = `<p class="fine" style="margin:0 0 8px">Names that are the same apart from spacing, capitals or hyphens match by themselves. Pick one for the rest; "Not lumber" leaves those sheets out of the scrap rate.</p>
       ${!sp.length ? `<div class="card muted">No work order species on this month's list yet.</div>`
-        : `${spWait.length ? `<div class="card" style="padding:0">${spWait.map(r => r.html).join("")}</div>` : `<p class="note">Every work order species on this month's list has a match.</p>`}
+        : `${spWait.length ? `<div class="card" style="padding:0">${spWait.map(r => r.html).join("")}</div>` : `<p class="fine">Every work order species on this month's list has a match.</p>`}
           ${spRest.length ? `<details class="more" data-fold="spmore" ${foldOpen("spmore", false) ? "open" : ""}><summary class="link">See the ${spRest.length} that match</summary><div class="card" style="padding:0">${spRest.map(r => r.html).join("")}</div></details>` : ""}`}`;
-    const rulesInner = `<div class="card" style="padding:0">${rules.map(r => `<div class="ro"><div class="w"><b class="num">${Number(r.from_in)}"${Number(r.to_in) !== Number(r.from_in) ? ` – ${Number(r.to_in)}"` : ""}</b> → <b>${esc(r.stock)}</b> <span class="note">· ${esc(r.set_by_name)}</span></div>
+    const rulesInner = `<div class="card" style="padding:0">${rules.map(r => `<div class="ro"><div class="w"><b class="num">${Number(r.from_in)}"${Number(r.to_in) !== Number(r.from_in) ? ` – ${Number(r.to_in)}"` : ""}</b> → <b>${esc(r.stock)}</b> <span class="fine">· ${esc(r.set_by_name)}</span></div>
         <button class="link" data-retirerule="${r.id}">Retire</button></div>`).join("") || `<div class="ro muted">No rules yet.</div>`}</div>
       <div class="form">
         <label>Finished thickness from (inches)<input id="tf" type="number" step="0.01" min="0" placeholder="1.75"></label>
         <label>to (leave blank for just one)<input id="tt" type="number" step="0.01" min="0"></label>
         <label>Stock<select id="ts"><option>4/4</option><option>5/4</option><option>6/4</option><option selected>8/4</option><option>10/4</option><option>12/4</option></select></label>
-        <button class="btn" data-addrule>Add rule</button></div>`;
-    const listsInner = `<div class="monthpick">${lists.map(([k, t]) => `<button class="btn ${k === L ? "" : "ghost"}" data-setlist="${k}">${t}</button>`).join("")}</div>
+        <button class="btn dark" data-addrule>Add rule</button></div>`;
+    const listsInner = `<div class="monthpick">${lists.map(([k, t]) => `<button class="btn ${k === L ? "dark" : ""}" data-setlist="${k}">${t}</button>`).join("")}</div>
       <div class="card" style="padding:0">${list.map(i => {
         const p = S.prices.get(i.id);
-        return `<div class="ro"><div class="w"><b>${esc(i.name)}</b>${i.retired ? ` <span class="tag">Retired</span>` : ""}<div class="note">${esc(i.section || "")}${i.section ? " · " : ""}${esc(i.unit)}${i.std_length_ft ? ` · ${Number(i.std_length_ft)}' sticks` : ""} · ${i.gl_account ? "GL " + esc(i.gl_account) : "no dollar value"}</div></div>
-          <label class="note" style="display:flex;gap:6px;align-items:center">$<input class="price" type="number" step="0.01" min="0" value="${p ? Number(p.price) : ""}" data-price="${esc(i.id)}" aria-label="Price of ${esc(i.name)}"> per ${esc(i.unit)}</label>
+        return `<div class="ro"><div class="w"><b>${esc(i.name)}</b>${i.retired ? ` <span class="tag">Retired</span>` : ""}<div class="fine">${esc(i.section || "")}${i.section ? " · " : ""}${esc(i.unit)}${i.std_length_ft ? ` · ${Number(i.std_length_ft)}' sticks` : ""} · ${i.gl_account ? "GL " + esc(i.gl_account) : "no dollar value"}</div></div>
+          <label class="fine" style="display:flex;gap:6px;align-items:center">$<input class="price" type="number" step="0.01" min="0" value="${p ? Number(p.price) : ""}" data-price="${esc(i.id)}" aria-label="Price of ${esc(i.name)}"> per ${esc(i.unit)}</label>
           <button class="link" data-edititem="${esc(i.id)}">Edit</button><button class="link" data-retire="${esc(i.id)}|${i.retired ? 0 : 1}">${i.retired ? "Bring back" : "Retire"}</button></div>`;
       }).join("")}</div>
       <div class="card"><b>${e && e.id ? "Change an item" : "Add an item"}</b><div class="form" style="margin-top:8px">
@@ -1025,10 +878,10 @@ if (typeof document !== "undefined") (function () {
           <label>Unit<input id="ei_un" value="${esc(e ? e.unit || "" : L === "plywood" ? "sheets" : "each")}"></label>
           ${L === "metal" ? `<label>Stick length in feet (steel only)<input id="ei_len" type="number" min="0" step="0.5" value="${esc(e && e.std_length_ft ? Number(e.std_length_ft) : "")}"></label>` : ""}
           <label>GL account (blank = no dollar value)<input id="ei_gl" value="${esc(e ? e.gl_account || "" : { plywood: "1201", metal: "1204-01", finish: "1208", other: "1207" }[L] || "")}"></label>`}
-        <button class="btn" data-saveitem>${e && e.id ? "Save" : "Add"}</button>${e && e.id ? `<button class="link" data-canceledit>Cancel</button>` : ""}</div></div>
-      <p class="note">Every price change is kept with who made it; a closed month keeps its own prices. Retired items keep their history.</p>`;
+        <button class="btn dark" data-saveitem>${e && e.id ? "Save" : "Add"}</button>${e && e.id ? `<button class="link" data-canceledit>Cancel</button>` : ""}</div></div>
+      <p class="fine">Every price change is kept with who made it; a closed month keeps its own prices. Retired items keep their history.</p>`;
     return `${probs.length ? `<div class="banner">${probs.length} sheet${probs.length === 1 ? " is" : "s are"} left out of the scrap rate until fixed<small>${probs.slice(0, 6).map(p => `${esc(p.project_id)} sheet ${p.sheet_number}: ${esc(p.problem)}`).join(" · ")}${probs.length > 6 ? " …" : ""}</small></div>` : ""}
-      <div class="steps">
+      <div class="list">
       ${fold("species", "Species matches", `Work order name to inventory name · ${spRest.length} matched`, spWait.length ? `${spWait.length} need${spWait.length === 1 ? "s" : ""} you` : "", spWait.length > 0, speciesInner)}
       ${fold("rules", "Thickness rules", `Finished top to stock · ${rules.length} rule${rules.length === 1 ? "" : "s"}`, "", false, rulesInner)}
       ${fold("lists", "Count lists and prices", "Lumber, Plywood, Metal, Finish, Other", noPrice.length ? `${noPrice.length} item${noPrice.length === 1 ? " has" : "s have"} no price` : "", !!S.editItem, listsInner)}
@@ -1083,14 +936,14 @@ if (typeof document !== "undefined") (function () {
     }, "input");
     on("[data-dsend]", async (el) => {
       const key = el.dataset.dsend, s = statusOf(key), items = deptItems(key), payload = deptPayload(items, deptDraft(key)), blanks = items.length - payload.length;
-      if (!confirm(`Send the ${s.name} count for ${s.department_name || s.name}?\n\n${blanks ? `${blanks} item${blanks === 1 ? " is" : "s are"} blank and will count as 0.` : "Every item has a number."}\nIt's recorded as sent by ${S.me.name}.`)) return;
+      if (!(await SFLook.ask(`Send the ${s.name} count for ${s.department_name || s.name}?\n\n${blanks ? `${blanks} item${blanks === 1 ? " is" : "s are"} blank and will count as 0.` : "Every item has a number."}\nIt's recorded as sent by ${S.me.name}.`, { yes: "Send it" }))) return;
       el.disabled = true;
       const r = await rpc("send_inventory_count", { p_list: key, p_counts: payload, p_client_id: newId() });
       if (r) { delete S.deptDrafts[key + "_" + S.month]; store.set("deptdrafts", S.deptDrafts); go("month"); }
     });
     on("[data-dreopen]", async (el) => {
       const key = el.dataset.dreopen, s = statusOf(key);
-      if (!confirm(`Open the ${s.name} count again? It goes back to "not sent" — here and on ${s.department_name || "the"} tablet — until someone sends it again.`)) return;
+      if (!(await SFLook.ask(`Open the ${s.name} count again? It goes back to "not sent" — here and on ${s.department_name || "the"} tablet — until someone sends it again.`, { yes: "Open it again" }))) return;
       el.disabled = true;
       await load();                                        // the numbers as sent, straight from the database
       const d = deptDraft(key);
@@ -1115,12 +968,12 @@ if (typeof document !== "undefined") (function () {
         : { p_kind: "lumber", p_date: val("rd"), p_supplier: val("rs"), p_item: val("rk") || null, p_board_feet: Number(val("rb")) || null, p_sheets: null, p_note: null, p_client_id: newId() });
     });
     on("[data-lrange]", (el) => { if (el.value) rpc("lumber_receipt_range_save", { p_receipt: el.dataset.lrange, p_range: el.value }, "Bundle range saved"); }, "change");
-    on("[data-mistake]", (el) => { if (confirm("Mark this slip as entered by mistake? It stays on record but stops counting.")) rpc("mark_receipt_mistake", { p_id: el.dataset.mistake }); });
-    on("[data-close]", () => { if (confirm(`Close ${monthName(S.month)}? The counts, the sheets and today's prices are saved for good, and next month's list starts with the rolled-over sheets.`)) rpc("close_inventory_month", {}); });
+    on("[data-mistake]", async (el) => { if (await SFLook.ask("Mark this slip as entered by mistake? It stays on record but stops counting.", { yes: "It was a mistake" })) rpc("mark_receipt_mistake", { p_id: el.dataset.mistake }); });
+    on("[data-close]", async () => { if (await SFLook.ask(`Close ${monthName(S.month)}? The counts, the sheets and today's prices are saved for good, and next month's list starts with the rolled-over sheets.`, { yes: `Close ${monthName(S.month)}` })) rpc("close_inventory_month", {}); });
     on("[data-drill]", (el) => { S.drill = el.dataset.drill; render(); });
     app.querySelectorAll("[data-shut]").forEach(el => el.addEventListener("click", (e) => { if (e.target.closest("[data-stay]") && !e.target.matches("button[data-shut]")) return; S.drill = null; render(); }));
     on("[data-addrule]", () => rpc("add_thickness_rule", { p_from: Number(val("tf")) || null, p_to: Number(val("tt")) || null, p_stock: val("ts") }));
-    on("[data-retirerule]", (el) => { if (confirm("Retire this rule? Tops at that thickness will need a new one.")) rpc("retire_thickness_rule", { p_id: Number(el.dataset.retirerule) }); });
+    on("[data-retirerule]", async (el) => { if (await SFLook.ask("Retire this rule? Tops at that thickness will need a new one.", { yes: "Retire it" })) rpc("retire_thickness_rule", { p_id: Number(el.dataset.retirerule) }); });
     on("[data-match]", (el) => { const v = el.value; if (!v) return; rpc("set_species_match", { p_wo_species: el.dataset.match, p_inventory_species: v === "__out" ? null : v, p_leave_out: v === "__out" }); }, "change");
     on("[data-setlist]", (el) => { S.setupList = el.dataset.setlist; S.editItem = null; render(); });
     on("[data-price]", (el) => { if (el.value === "") return; rpc("set_inventory_price", { p_item: el.dataset.price, p_price: Number(el.value) }); }, "change");
@@ -1153,9 +1006,9 @@ if (typeof document !== "undefined") (function () {
   (async () => {
     const { data } = await db.auth.getSession();
     if (data && data.session) return start(data.session.user);
-    app.innerHTML = `<main><div class="card" style="max-width:460px;margin:30px auto"><h2>Sign in</h2><p class="sub">Use a manager's login.</p>
+    app.innerHTML = `<main><div class="signin"><h2>Sign in</h2><p class="sub">Use a manager's login.</p>
       <form id="f"><div class="form" style="grid-template-columns:1fr"><label>Email<input id="e" type="email" autocomplete="username" required></label>
-        <label>Password<input id="p" type="password" autocomplete="current-password" required></label><button class="btn or" type="submit">Sign in</button></div></form>
+        <label>Password<input id="p" type="password" autocomplete="current-password" required></label><button class="go" type="submit">Sign in</button></div></form>
       <div id="err" class="banner" style="margin-top:14px" hidden></div></div></main>`;
     document.getElementById("f").onsubmit = async (e) => {
       e.preventDefault();

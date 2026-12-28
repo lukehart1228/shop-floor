@@ -1,109 +1,48 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="floor">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#181D2E">
 <title>Machine files · Production</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="sf-look.css" onerror="var l=this;setTimeout(function(){l.replaceWith(l.cloneNode())},3000)">
 <style>
-  :root{ --midnight:#181D2E; --orange:#ED5E0F; --bright:#F0A721; --teal:#00B4B2; --teal-ink:#00807E; --teal-bg:#DDF2F1;
-         --sawdust:#FFF4D5; --gray:#C2BAA0; --paper:#EFEDE6; --line:#E4DFCF; --ink2:#6B7082; --warn:#7A4400; }
-  *{box-sizing:border-box}
-  body{margin:0; background:var(--paper); color:var(--midnight); font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:18px; line-height:1.45}
-  header{background:var(--midnight); color:var(--sawdust); padding:16px 22px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap}
-  .brand{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.16em; color:var(--orange)}
-  .brand span{color:var(--sawdust)}
-  header h1{margin:0; font-size:22px; font-weight:600}
-  header .mach{margin-left:auto; font-family:'Barlow Condensed',sans-serif; font-size:24px; font-weight:700; color:var(--bright)}
-  main{max-width:960px; margin:0 auto; padding:22px 18px 70px}
-  .card{background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 22px; margin-bottom:16px}
-  h2{margin:0 0 6px; font-size:24px} h3{margin:0 0 8px; font-size:19px}
-  .sub{color:var(--ink2); margin:0 0 12px}
-  label.f{display:block; font-weight:600; margin:12px 0 4px}
-  input[type=email],input[type=password]{width:100%; font:inherit; padding:10px 12px; border:1px solid var(--gray); border-radius:9px}
-  button{font:inherit; font-weight:600; border-radius:10px; padding:11px 18px; cursor:pointer; border:1px solid var(--gray); background:#fff; color:var(--midnight)}
-  button.go{background:var(--orange); color:#fff; border-color:transparent}
-  button.big{font-size:22px; padding:16px 26px}
-  button:disabled{opacity:.45; cursor:default}
-  button.link{background:none; border:none; padding:4px; color:var(--ink2); text-decoration:underline; font-weight:500}
-  button:focus-visible,input:focus-visible{outline:3px solid var(--bright); outline-offset:2px}
-  .bad{background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright); border-radius:10px; padding:14px 16px; margin:10px 0}
-  .alarm{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:20px}
-  .folder{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
-  .folder b{font-size:20px}
-  ul.files{list-style:none; padding:0; margin:0}
-  ul.files li{padding:12px 0; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap}
-  ul.files li:last-child{border-bottom:none}
-  .fname{font-weight:700; font-size:19px; word-break:break-all; flex:1; min-width:260px}
-  .meta{display:block; font-weight:400; font-size:15px; color:var(--ink2); word-break:normal; overflow-wrap:anywhere}
-  .tag{font-size:14px; font-weight:700; border-radius:7px; padding:3px 9px; white-space:nowrap}
-  .ok{background:var(--teal-bg); color:var(--teal-ink)}
-  .warn{background:var(--sawdust); color:var(--warn); box-shadow:inset 4px 0 0 var(--bright)}
-  .wait{border:1.5px dashed var(--gray); color:#4A5063}
-  .who{display:flex; justify-content:space-between; color:var(--ink2); margin-bottom:12px; flex-wrap:wrap; gap:8px}
-  /* Nest (14 Dec): the Bend-Tech's tab for planning a nest and writing Dragon's nest file */
-  .tabs{display:flex; gap:8px; margin:0 0 14px}
-  .tabs button{font-size:20px; padding:10px 24px}
-  .tabs button.on{background:var(--midnight); color:var(--sawdust); border-color:var(--midnight)}
-  .good{background:var(--teal-bg); color:var(--teal-ink); border-radius:10px; padding:12px 16px; margin:10px 0}
-  .small{font-size:15px; color:var(--ink2); font-weight:400}
-  .trow{display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap}
-  .step{margin:24px 0 6px; display:flex; align-items:center; gap:10px}
-  .step span{display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--midnight); color:var(--sawdust); font-size:17px}
-  .chips{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
-  .chip{display:inline-flex; flex-direction:column; align-items:flex-start; text-align:left; border:2px solid var(--midnight); background:#fff; border-radius:10px; padding:8px 14px; font-weight:500}
-  .chip span{font-size:15px; color:var(--ink2); font-weight:400}
-  .chip.out{border:2px dashed var(--gray); color:var(--ink2); background:var(--paper)}
-  .chip.still{flex-direction:row; align-items:center; gap:8px; font-weight:700}
-  .chip .x{border:none; background:none; padding:0 4px; font-size:22px; line-height:1}
-  .seg{display:inline-flex; margin-right:10px}
-  .seg button{border-radius:0}
-  .seg button:first-child{border-radius:10px 0 0 10px}
-  .seg button:last-child{border-radius:0 10px 10px 0; border-left:none}
-  .seg button.on{background:var(--midnight); color:var(--sawdust); border-color:var(--midnight)}
-  .inl{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0}
-  input.num{width:96px}
-  input[type=text],input[type=number]{font:inherit; padding:8px 10px; border:1px solid var(--gray); border-radius:9px}
-  .ptab{border-collapse:collapse; width:100%; margin:10px 0; font-size:16px}
-  .ptab th,.ptab td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top}
-  .ptab th{font-size:14px; color:var(--ink2)}
-  .sum{font-size:20px; margin:6px 0}
-  .stk{border-top:1px solid var(--line); padding-top:12px; margin-top:12px}
-  .stk p{margin:4px 0}
-  .stick{display:flex; height:40px; border:2px solid var(--midnight); border-radius:6px; overflow:hidden; background:#fff; margin:8px 0}
-  .stick .pc{border-right:2px solid var(--midnight); overflow:hidden; white-space:nowrap; font-size:13px; display:flex; align-items:center; justify-content:center; min-width:0}
-  .stick .pc i{font-style:normal; padding:0 4px; overflow:hidden; text-overflow:ellipsis}
-  .stick .j0{background:var(--sawdust)} .stick .j1{background:#fff} .stick .j2{background:var(--line)} .stick .j3{background:var(--paper)}
-  .stick .tl{background:repeating-linear-gradient(135deg, #fff 0 6px, var(--line) 6px 12px)}
-  .stick .dz{background:repeating-linear-gradient(135deg, var(--gray) 0 4px, #fff 4px 8px); margin-left:auto}
-  .stick.cut{border-color:var(--teal-ink)}
-  .stick.cut .pc{background:var(--teal-bg); border-color:var(--teal-ink)}
-  .card.done{border-left:6px solid var(--teal)}
-  .card.sk p{margin:4px 0}
-  .seg.why{flex-wrap:wrap; margin:6px 0 10px} .seg.why button:not(:first-child){border-left:none}
-  .xoff{text-decoration:line-through; color:var(--ink2)}
-  .open{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:16px 18px; margin:12px 0; display:flex; flex-direction:column; gap:6px}
-  .open b{font-size:22px; word-break:break-word}
-  .open .small{color:var(--gray)}
-  .open .link{color:var(--sawdust)}
-  .tag.big{font-size:18px; padding:8px 14px}
-  .fix{background:var(--paper); border-radius:10px; padding:12px 16px; margin-top:10px}
-  [hidden]{display:none!important}
+  /* Machine files' own layout; everything else is sf-look.css's */
+  .pagehead,main{max-width:1060px; margin:0 auto} main{padding:0 28px 60px} .mach{margin-left:auto; font-size:var(--t4); font-weight:700}
+  h2{margin:0 0 4px; font-size:var(--t5)} h3{margin:0 0 6px; font-size:var(--t4)} .card>p{margin:0 0 10px}
+  .who{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:var(--t2); color:var(--sub)} #tabs{margin:0 0 14px; border-bottom:1px solid var(--line)}
+  #signIn{max-width:460px; margin:6vh auto 0} #signIn input{width:100%; min-height:var(--h); padding:9px 12px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)}
+  .go.big,.btn.big{min-height:64px; padding:10px 28px; font-size:var(--t4)}
+  .folder,.trow{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 16px} .trow .sub{margin-bottom:0}
+  /* files: the name whole, so it can be matched to the machine's own list */
+  ul.files{list-style:none; margin:0; padding:0} ul.files li{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:11px 0; border-top:1px solid var(--line)} ul.files li:first-child{border-top:0} ul.files li.sub{margin:0}
+  .fname{flex:1; min-width:260px; font-weight:700; word-break:break-all} .meta{display:block; font-weight:400; font-size:var(--t2); color:var(--sub); word-break:normal; overflow-wrap:anywhere}
+  /* Nest: jobs, tube, marks, then the plan */
+  .stepno{display:flex; align-items:center; gap:10px; margin:24px 0 6px} .stepno span{display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--navy); color:var(--white); font-size:var(--t2)}
+  .jobchip{display:inline-flex; flex-direction:column; align-items:flex-start; padding:8px 14px; border:1.5px solid var(--navy); border-radius:var(--r2); background:var(--white); text-align:left} .jobchip span{font-size:var(--t2); color:var(--sub)} .jobchip.out{border:1.5px dashed var(--edge); background:var(--cream); color:var(--sub)}
+  .cutchip{display:inline-flex; align-items:center; gap:4px; padding:2px 4px 2px 14px; border:1px solid var(--navy); border-radius:var(--r3); background:var(--white); font-weight:700} .cutchip .x{min-width:40px; min-height:40px; border:0; background:none; font-size:var(--t4); line-height:1}
+  .inl{display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:8px 0} .inl input,.ptab input{min-height:44px; padding:6px 10px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)} input.num{width:96px}
+  .ptab{width:100%; margin:10px 0; border-collapse:collapse; font-size:var(--t2)} .ptab th,.ptab td{padding:8px 10px; border-top:1px solid var(--line); text-align:left; vertical-align:top} .ptab th{border-top:0; font-size:var(--t1); color:var(--sub)}
+  .sum{margin:6px 0; font-size:var(--t4)} .stk{margin-top:12px; padding-top:12px; border-top:1px solid var(--line)} .stk p,.card.sk p{margin:4px 0} .xoff{color:var(--sub); text-decoration:line-through}
+  /* the stick, front at the left: each job its own shade, the leftover hatched, the end the Dragon can't reach darker */
+  .stick{display:flex; height:42px; margin:8px 0; border:1.5px solid var(--navy); border-radius:var(--r1); background:var(--white); overflow:hidden} .stick .pc{display:flex; align-items:center; justify-content:center; min-width:0; border-right:1.5px solid var(--navy); font-size:var(--t1); white-space:nowrap; overflow:hidden} .stick .pc i{padding:0 4px; font-style:normal; overflow:hidden; text-overflow:ellipsis}
+  /* made in code: j0 j1 j2 j3 (a job's shade on the stick) */
+  .stick .j0{background:var(--saw)} .stick .j1{background:var(--white)} .stick .j2{background:var(--track)} .stick .j3{background:var(--cream)} .stick .tl{background:repeating-linear-gradient(135deg,var(--white) 0 6px,var(--line) 6px 12px)} .stick .dz{margin-left:auto; background:repeating-linear-gradient(135deg,var(--gray) 0 4px,var(--white) 4px 8px)}
+  .stick.cut,.stick.cut .pc{border-color:var(--teal-ink)} .stick.cut .pc{background:var(--teal-bg)} .card.sk.done{border-color:var(--teal-line)} .card.sk .trow .tag{padding:6px 12px; font-size:var(--t2)}
+  .openfile{display:flex; flex-direction:column; gap:6px; margin:12px 0; padding:16px 18px; border-radius:var(--r2); background:var(--navy); color:var(--white)} .openfile b{font-size:var(--t4); word-break:break-word} .openfile .fine,.openfile .link{color:var(--dim)}
+  .fix{margin-top:10px; padding:12px 16px; border-radius:var(--r2); background:var(--cream)} .seg.why{flex-wrap:wrap; margin:6px 0 10px}
+  @media (max-width:700px){main{padding:0 14px 40px}}
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">PURPOSEFUL <span>DESIGN</span></div>
-  <h1>Machine files</h1>
-  <div class="mach" id="machName"></div>
+<header class="pagehead">
+  <div class="hrow"><h1>Machine files</h1><div class="mach" id="machName"></div></div>
 </header>
 <main>
   <section id="configProblem" class="alarm" hidden><h2 id="configTitle">This page isn’t set up yet</h2><p id="configBody"></p></section>
 
-  <section id="signIn" class="card" hidden>
+  <section id="signIn" class="signin" hidden>
     <h2>Sign in</h2>
     <p class="sub">Use this machine’s own login (the Homag router or the Bend-Tech), not a person’s.</p>
     <form id="signInForm">
@@ -120,7 +59,7 @@
 
   <section id="area" hidden>
     <div class="who"><span id="whoLine"></span><span><button class="link" id="refreshBtn">Check again</button><span class="sepdot"> · </span><button class="link" id="signOutBtn">Sign out</button></span></div>
-    <nav class="tabs" id="tabs" hidden><button type="button" id="tabFiles" class="on">Files</button><button type="button" id="tabNest">Nest</button></nav>
+    <nav class="tabs" id="tabs" hidden><button type="button" id="tabFiles" aria-current="true">Files</button><button type="button" id="tabNest" aria-current="false">Nest</button></nav>
     <section class="card" id="folderCard"></section>
     <div id="filesArea">
     <section class="card">
@@ -138,10 +77,12 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="sf-common-2026-11-17.1.js"></script>
+<script src="sf-look.js"></script>
+<script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
+<script src="sf-common.js"></script>
 <script src="sf-nest.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-21.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* The Homag router's and the Bend-Tech's computers (Chrome). Files sent from the Prototype lab wait here; Get files saves
    them into the folder chosen on this computer, checks each against its fingerprint, records the pickup, and clears the
@@ -157,8 +98,8 @@ if (typeof document !== "undefined") (function () {
   const show = (id, on = true) => { $(id).hidden = !on; };
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const NAMES = { homag: "Homag router", bendtech: "Bend-Tech (Dragon)" };
-  const day = (t) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
-  const when = (t) => `${day(t)} ${new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  const day = (t) => SFLook.day(t);
+  const when = (t) => `${day(t)}, ${SFLook.time(t)}`;
   const size = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
   // 14 Dec: inside the tablet app (the Metal-Cut login's Files and Nest tabs)
@@ -223,8 +164,8 @@ if (typeof document !== "undefined") (function () {
     const pb = $("pickBtn"); if (pb) pb.onclick = async () => {
       let h2;
       try { h2 = await window.showDirectoryPicker({ id: "sf-machine", mode: "readwrite" }); }
-      catch (e) { if (e && e.name !== "AbortError") alert("That folder couldn’t be used: " + (e.message || e)); renderFolder(); renderWaiting(); return; }
-      const notHere = sfFolderProblem(h2.name); if (notHere) { alert(notHere); return; }   // 17 Nov: on test, only a folder named Production TEST
+      catch (e) { if (e && e.name !== "AbortError") SFLook.tell("That folder couldn’t be used. " + (e.message || e)); renderFolder(); renderWaiting(); return; }
+      const notHere = sfFolderProblem(h2.name); if (notHere) { SFLook.tell(notHere); return; }   // 17 Nov: on test, only a folder named Production TEST
       chosenHere = true; stuck = ""; dir = h2;
       const q = await ask(h2.queryPermission({ mode: "readwrite" }).catch(() => "granted"));
       perm = q === NO_ANSWER ? "granted" : q;   // the picker itself just gave permission; a question Chrome doesn't answer doesn't take it back
@@ -440,7 +381,7 @@ if (typeof document !== "undefined") (function () {
   const dec3 = (x) => `${Math.round(x * 1000) / 1000}"`;
   const feet = (x) => (x % 12 === 0 ? `${x / 12} ft` : `${Math.round(x * 100) / 100}"`);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
-  const dueOf = (d) => (d ? new Date(d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: new Date(d + "T12:00:00").getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) : "");
+  const dueOf = (d) => SFLook.day(d);
   /** What he typed for a length: 96, 96.5, 96 1/2, 8', 8' 6 1/2, 8 ft 6. In inches, or null. */
   function parseLen(text) {
     let t = String(text == null ? "" : text).trim().toLowerCase().replace(/"|inches|inch|in\b/g, "").trim(); if (!t) return null;
@@ -509,7 +450,7 @@ if (typeof document !== "undefined") (function () {
   function renderTabs() {
     const on = nestOn(); show("tabs", on);
     if (!on && nest.tab === "nest") nest.tab = "files";
-    $("tabFiles").classList.toggle("on", nest.tab === "files"); $("tabNest").classList.toggle("on", nest.tab === "nest");
+    $("tabFiles").setAttribute("aria-current", String(nest.tab === "files")); $("tabNest").setAttribute("aria-current", String(nest.tab === "nest"));
     show("filesArea", nest.tab === "files"); show("nestArea", nest.tab === "nest" && on);
     if (on) { const owed = nest.board.parts.filter(p => !p.left_out && !p.job_gone).reduce((t, p) => t + p.owed, 0); $("tabNest").textContent = owed ? `Nest (${owed} to cut)` : "Nest"; }
   }
@@ -558,7 +499,7 @@ if (typeof document !== "undefined") (function () {
   function groupParts(ids) {            // the parts on a stick in cutting order, the same ones run together: 7 × Post Leg
     const out = []; for (const id of ids) { const last = out[out.length - 1]; if (last && last.id === id) last.n++; else out.push({ id, n: 1 }); } return out;
   }
-  const partWords = (id, n) => { const p = partById(id); return p ? `${n} × <b>${esc(p.part)}</b> ${dec3(Number(p.length))} <span class="small">${esc(whereOf(p))}</span>` : `${n} × a part no longer listed`; };
+  const partWords = (id, n) => { const p = partById(id); return p ? `${n} × <b>${esc(p.part)}</b> ${dec3(Number(p.length))} <span class="fine">${esc(whereOf(p))}</span>` : `${n} × a part no longer listed`; };
   function leftoverWords(tail, cls, saw, left, leftCls, kerf) {
     const sawn = (saw || []).map(x => { const p = partById(x.id); return `${x.n} × ${p ? esc(p.part) + " (" + esc(whereOf(p)) + ")" : "a part"}`; }).join(", ");
     if (cls === "stock") return `Left over <b>${tape(tail)}</b>: back on the rack.`;
@@ -590,7 +531,7 @@ if (typeof document !== "undefined") (function () {
     if (trouble.length) h += `<div class="bad"><b>${plural(trouble.length, "part file")} couldn’t be read</b>, so ${trouble.length === 1 ? "it isn’t" : "they aren’t"} in any nest:<ul>${trouble.map(f => `<li>${esc(f.file_name)}: ${esc(nest.parsed.get(f.id).error)}</li>`).join("")}</ul></div>`;
     for (const p of asks) h += `<div class="bad"><b>${esc(p.part)}</b> (${esc(whereOf(p))}) has a new revision: ${Number(p.ask.was_length) !== Number(p.length) ? `${dec3(Number(p.ask.was_length))} is now ${dec3(Number(p.length))}` : `its tube is now ${esc(p.material)}`}.
       ${p.cut_dragon + p.cut_hand} already made. Do they still count?
-      <div style="margin-top:8px"><button data-act="keep" data-id="${p.id}">They still count</button> <button data-act="restart" data-id="${p.id}">Start the count again</button></div></div>`;
+      <div style="margin-top:8px"><button class="btn sm" data-act="keep" data-id="${p.id}">They still count</button> <button class="btn sm" data-act="restart" data-id="${p.id}">Start the count again</button></div></div>`;
     h += `</section>`;
     if (!busyTubes.length && !outTubes.length) h += `<section class="card"><h3>Nothing to cut</h3><p class="sub">${B.parts.length ? "Every part on this computer is cut." : "When a job’s Dragon part files are on this computer, its parts show here."}</p></section>`;
     for (const t of busyTubes) {
@@ -601,35 +542,35 @@ if (typeof document !== "undefined") (function () {
       h += `</div><button class="go big" data-act="${t.run ? "run" : "plan"}" data-tube="${esc(t.tube)}">${t.run ? "Open the nest" : "Plan a nest"}</button></div></section>`;
     }
     for (const t of outTubes)
-      h += `<section class="card tube"><div class="trow"><div><h3>${esc(t.tube)}</h3><p class="sub">Nothing to cut now. Left out: ${outWords(t)}.</p></div><button data-act="plan" data-tube="${esc(t.tube)}">Put a job back</button></div></section>`;
+      h += `<section class="card tube"><div class="trow"><div><h3>${esc(t.tube)}</h3><p class="sub">Nothing to cut now. Left out: ${outWords(t)}.</p></div><button class="btn" data-act="plan" data-tube="${esc(t.tube)}">Put a job back</button></div></section>`;
     if (idle.length) h += `<p class="sub">Nothing to cut in: ${idle.map(t => esc(t.tube)).join(" · ")}</p>`;
     if ((B.lately || []).length) h += `<section class="card"><h3>Nests lately</h3><ul class="files">${B.lately.map(r => `<li><span class="fname">${esc(r.name)}<span class="meta">${esc(r.material)} · written ${esc(when(r.made_at))}</span></span><span class="tag ${r.cut === r.sticks ? "ok" : "wait"}">${r.cut} of ${plural(r.sticks, "stick")} cut</span></li>`).join("")}</ul></section>`;
     return h;
   }
   function planScreen(tube) {
     const P = planOf(tube), d = P.d, pl = P.plan, R = nest.board.rules, s = P.summary;
-    let h = `<section class="card"><button class="link" data-act="home">← All tubes</button><h2 style="margin-top:6px">${esc(tube)}</h2>`;
+    let h = `<section class="card"><button class="back" data-act="home">${SFLook.icon("left")}All tubes</button><h2 style="margin-top:14px">${esc(tube)}</h2>`;
     // 1. jobs
-    h += `<h3 class="step"><span>1</span> Jobs in this nest</h3><p class="sub">Soonest due first. Tap a job to leave it out; it stays out until you tap it again.</p><div class="chips">`;
+    h += `<h3 class="stepno"><span>1</span> Jobs in this nest</h3><p class="sub">Soonest due first. Tap a job to leave it out; it stays out until you tap it again.</p><div class="chips">`;
     for (const j of s.jobs) { if (!j.owed && !j.out) continue;
-      h += `<button class="chip${j.out ? " out" : ""}" data-act="job" data-project="${esc(j.project)}" data-out="${j.out ? "0" : "1"}" aria-pressed="${j.out ? "false" : "true"}"><b>${esc(j.project)}</b>${j.name ? " " + esc(j.name) : ""}<span>${j.out ? "left out" : `${j.owed} to cut`}${j.due ? ` · due ${esc(dueOf(j.due))}` : ""}${j.inProd ? "" : " · not in production yet"}</span></button>`; }
+      h += `<button class="jobchip${j.out ? " out" : ""}" data-act="job" data-project="${esc(j.project)}" data-out="${j.out ? "0" : "1"}" aria-pressed="${j.out ? "false" : "true"}"><b>${esc(j.project)}</b>${j.name ? " " + esc(j.name) : ""}<span>${j.out ? "left out" : `${j.owed} to cut`}${j.due ? ` · due ${esc(dueOf(j.due))}` : ""}${j.inProd ? "" : " · not in production yet"}</span></button>`; }
     h += `</div><button class="link" data-act="parts">${nest.showParts ? "Hide the parts" : `Show the parts (${s.all.filter(p => !p.left_out).length}), or say some are already made`}</button>`;
     if (nest.showParts) {
       h += `<table class="ptab"><thead><tr><th>Part</th><th>Job · item</th><th>Length</th><th>Needs</th><th>Cut</th><th>Already have,<br>or by hand</th><th>To cut</th></tr></thead><tbody>`;
       for (const p of s.all.filter(x => !x.left_out)) { const rd = readOf(p), why = p.ask ? "waiting for an answer (All tubes)" : p.stale ? "a newer revision is waiting: Get files" : !rd ? "its file couldn’t be read" : "";
-        h += `<tr><td><b>${esc(p.part)}</b>${p.plain ? ` <span class="tag wait">plain</span>` : ""}${p.edited ? ` <span class="tag warn">changed on this computer</span>` : ""}${why ? `<br><span class="small">${esc(why)}</span>` : ""}</td><td>${esc(whereOf(p))}</td><td>${dec3(Number(p.length))}</td><td>${p.qty}</td><td>${p.cut_dragon + (p.cut_hand - p.hand_n)}</td>
+        h += `<tr><td><b>${esc(p.part)}</b>${p.plain ? ` <span class="tag wait">plain</span>` : ""}${p.edited ? ` <span class="tag warn">changed on this computer</span>` : ""}${why ? `<br><span class="fine">${esc(why)}</span>` : ""}</td><td>${esc(whereOf(p))}</td><td>${dec3(Number(p.length))}</td><td>${p.qty}</td><td>${p.cut_dragon + (p.cut_hand - p.hand_n)}</td>
           <td><input class="num" type="number" min="0" max="${p.qty}" step="1" value="${p.hand_n}" data-hand="${p.id}" aria-label="${esc(p.part)}: already have, or cutting by hand"></td><td><b>${p.owed}</b></td></tr>`; }
-      h += `</tbody></table><p class="small">Plain: square ends and no holes, so it can be sawn by hand from a leftover.</p>`;
+      h += `</tbody></table><p class="fine">Plain: square ends and no holes, so it can be sawn by hand from a leftover.</p>`;
     }
     // 2. tube on hand
-    h += `<h3 class="step"><span>2</span> What tube do you have?</h3>`;
-    if (P.row.stick) h += `<label class="inl">Full ${feet(Number(P.row.stick))} sticks <input class="num" id="fullIn" type="number" min="0" max="400" step="1" value="${d.full === "" ? "" : d.full}" placeholder="plenty"> <span class="small">Leave empty if there’s plenty.</span></label>`;
+    h += `<h3 class="stepno"><span>2</span> What tube do you have?</h3>`;
+    if (P.row.stick) h += `<label class="inl">Full ${feet(Number(P.row.stick))} sticks <input class="num" id="fullIn" type="number" min="0" max="400" step="1" value="${d.full === "" ? "" : d.full}" placeholder="plenty"> <span class="fine">Leave empty if there’s plenty.</span></label>`;
     else h += `<p class="bad" style="margin:6px 0">The office hasn’t set how long a full stick of this tube is, so only cutoffs can be nested. Ask the office to set it on the Metal page.</p>`;
-    h += `<form id="cutForm" class="inl"><label for="cutIn">A cutoff, measured end to end</label> <input id="cutIn" type="text" inputmode="decimal" autocomplete="off" placeholder='96 1/2' style="width:130px"> <button type="submit">Add</button> <span class="small" id="cutMsg">${R.trim}" comes off each for bad ends.</span></form>`;
-    if (d.cutoffs.length) h += `<div class="chips">${d.cutoffs.map((c, i) => `<span class="chip still">${tape(c)} <button class="x" data-act="uncut" data-i="${i}" aria-label="Take the ${tape(c)} cutoff off">×</button></span>`).join("")}</div>`;
+    h += `<form id="cutForm" class="inl"><label for="cutIn">A cutoff, measured end to end</label> <input id="cutIn" type="text" inputmode="decimal" autocomplete="off" placeholder='96 1/2' style="width:130px"> <button class="btn sm" type="submit">Add</button> <span class="fine" id="cutMsg">${R.trim}" comes off each for bad ends.</span></form>`;
+    if (d.cutoffs.length) h += `<div class="chips">${d.cutoffs.map((c, i) => `<span class="cutchip">${tape(c)} <button class="x" data-act="uncut" data-i="${i}" aria-label="Take the ${tape(c)} cutoff off">×</button></span>`).join("")}</div>`;
     // 3. marks
-    h += `<h3 class="step"><span>3</span> Mark the parts?</h3><div class="seg"><button data-act="marks" data-on="1" class="${P.marks ? "on" : ""}">Mark each part</button><button data-act="marks" data-on="0" class="${P.marks ? "" : "on"}">Don’t mark</button></div>
-      <span class="small">${P.auto ? (P.kinds > 1 ? "More than one kind of part, so marking starts on." : "All one part, so marking starts off.") : ""}${P.marks && P.noLabel.length ? ` No label in the file, so not marked: ${P.noLabel.map(p => esc(p.part) + " (" + esc(whereOf(p)) + ")").join(", ")}.` : ""}</span>`;
+    h += `<h3 class="stepno"><span>3</span> Mark the parts?</h3><div class="seg"><button data-act="marks" data-on="1" aria-pressed="${!!P.marks}">Mark each part</button><button data-act="marks" data-on="0" aria-pressed="${!P.marks}">Don’t mark</button></div>
+      <span class="fine">${P.auto ? (P.kinds > 1 ? "More than one kind of part, so marking starts on." : "All one part, so marking starts off.") : ""}${P.marks && P.noLabel.length ? ` No label in the file, so not marked: ${P.noLabel.map(p => esc(p.part) + " (" + esc(whereOf(p)) + ")").join(", ")}.` : ""}</span>`;
     h += `</section>`;
     // the plan
     h += `<section class="card"><h2>The plan</h2>`;
@@ -637,13 +578,13 @@ if (typeof document !== "undefined") (function () {
     else {
       const t = pl.totals;
       h += `<p class="sum"><b>${plural(t.sticks, "stick")}</b>${t.cutoffs && t.full ? ` (${plural(t.cutoffs, "cutoff")} and ${t.full} full)` : t.cutoffs ? ` (${t.cutoffs === 1 ? "a cutoff" : "all cutoffs"})` : ""} · <b>${t.parts}</b> on the Dragon${t.sawn ? `, <b>${t.sawn}</b> by saw` : ""} · scrap ${tape(t.scrap)}${t.back > 0 ? ` · ${tape(t.back)} back on the rack` : ""}</p>`;
-      if (P.together != null && P.apart > P.together) h += `<p class="small">On full sticks alone, these jobs together take ${P.together}; one job at a time would take ${P.apart}.</p>`;
+      if (P.together != null && P.apart > P.together) h += `<p class="fine">On full sticks alone, these jobs together take ${P.together}; one job at a time would take ${P.apart}.</p>`;
       if (pl.left.length) h += `<div class="bad"><b>${plural(t.unplaced, "part")} won’t fit</b> on the tube entered and ${t.unplaced === 1 ? "stays" : "stay"} to cut: ${pl.left.map(x => { const p = partById(x.id); return `${x.n} × ${esc(p.part)} (${esc(whereOf(p))})`; }).join(", ")}.</div>`;
       h += planSticks(pl, R);
-      for (const c of pl.notUsed) h += `<p class="small">The ${tape(c.entered)} cutoff isn’t used: ${P.can.length && !pl.left.length && pl.sticks.length ? "everything is already on other sticks, or nothing fits it" : "nothing fits it"}.</p>`;
+      for (const c of pl.notUsed) h += `<p class="fine">The ${tape(c.entered)} cutoff isn’t used: ${P.can.length && !pl.left.length && pl.sticks.length ? "everything is already on other sticks, or nothing fits it" : "nothing fits it"}.</p>`;
       const old = P.can.map(readOf).filter(r => r.version !== SFNest.DRAGON_VERSION);
-      if (old.length) h += `<p class="small">Some part files were saved by Dragon ${esc([...new Set(old.map(r => r.version))].join(", "))}; this was learned on ${SFNest.DRAGON_VERSION}. Look the nest over in Dragon before cutting.</p>`;
-      h += `<div style="margin-top:16px"><button class="go big" data-act="write" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Writing…" : "Write the nest"}</button> <span class="small">Saved into ${esc(dir.name)} › ${NEST_DIR}.</span></div>`;
+      if (old.length) h += `<p class="fine">Some part files were saved by Dragon ${esc([...new Set(old.map(r => r.version))].join(", "))}; this was learned on ${SFNest.DRAGON_VERSION}. Look the nest over in Dragon before cutting.</p>`;
+      h += `<div style="margin-top:16px"><button class="go big" data-act="write" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Writing…" : "Write the nest"}</button> <span class="fine">Saved into ${esc(dir.name)} › ${NEST_DIR}.</span></div>`;
     }
     return h + `</section>`;
   }
@@ -696,30 +637,30 @@ if (typeof document !== "undefined") (function () {
   function renestScreen(r) {
     const P = renestOf(r), pl = P.plan, R = nest.board.rules;
     const stickWords = (s) => `Stick ${s.no} (${s.kind === "cutoff" ? `the ${tape(Number(s.entered))} cutoff` : `a full ${feet(Number(s.entered))} stick`})`;
-    let h = `<section class="card"><button class="link" data-act="run" data-tube="${esc(r.material)}">← Back to the nest</button><h2 style="margin-top:6px">Re-nest the misses · ${esc(r.material)}</h2>
+    let h = `<section class="card"><button class="back" data-act="run" data-tube="${esc(r.material)}">${SFLook.icon("left")}Back to the nest</button><h2 style="margin-top:14px">Re-nest the misses · ${esc(r.material)}</h2>
       <p class="sub">What came off wrong is planned again with every stick of this nest not cut yet. A stick is added only if they don’t fit. It becomes a new nest file, <b>${esc(P.name)}</b>.</p>`;
-    h += `<h3 class="step"><span>1</span> What goes in</h3><ul>`;
+    h += `<h3 class="stepno"><span>1</span> What goes in</h3><ul>`;
     for (const [id, n] of P.counts) { const m = P.missed.get(id) || 0, rest = n - m;
       h += `<li>${partWords(id, n)}: ${[m ? `${m} came off wrong` : "", rest ? `${rest} on sticks not cut yet` : ""].filter(Boolean).join(", ")}</li>`; }
     h += `</ul>`;
     if (P.cant.length) h += `<div class="bad"><b>Not in the re-nest</b>, so ${P.cant.length === 1 ? "it stays" : "they stay"} to cut: ${P.cant.map(x => { const p = partById(x.id); return `${x.n} × ${p ? esc(p.part) + " (" + esc(whereOf(p)) + ")" : "a part"}: ${esc(x.why)}`; }).join("; ")}.</div>`;
-    h += `<h3 class="step"><span>2</span> What tube is there</h3>`;
+    h += `<h3 class="stepno"><span>2</span> What tube is there</h3>`;
     h += `<p>${P.uncut.length ? `Sticks of this nest not cut yet: ${P.uncut.map(stickWords).join(" · ")}.` : "Every stick of this nest is cut, so the misses go on the leftover and, if they don’t fit, on new sticks."}</p>`;
-    h += `<form id="rnForm" class="inl"><label for="rnIn">The bad stick’s leftover, measured end to end</label> <input id="rnIn" type="text" inputmode="decimal" autocomplete="off" placeholder='96 1/2' style="width:130px"> <button type="submit">Add</button> <span class="small" id="rnMsg">Leave it off if it’s scrap. ${R.trim}" comes off for bad ends.</span></form>`;
-    if (P.d.cutoffs.length) h += `<div class="chips">${P.d.cutoffs.map((c, i) => `<span class="chip still">${tape(c)} <button class="x" data-act="rnuncut" data-i="${i}" aria-label="Take the ${tape(c)} leftover off">×</button></span>`).join("")}</div>`;
-    if (!P.row.stick) h += `<p class="small">The office hasn’t set how long a full stick of this tube is, so no stick can be added.</p>`;
-    h += `<p class="small">Parts ${r.marks ? "marked" : "not marked"}, as in the old nest.</p></section>`;
+    h += `<form id="rnForm" class="inl"><label for="rnIn">The bad stick’s leftover, measured end to end</label> <input id="rnIn" type="text" inputmode="decimal" autocomplete="off" placeholder='96 1/2' style="width:130px"> <button class="btn sm" type="submit">Add</button> <span class="fine" id="rnMsg">Leave it off if it’s scrap. ${R.trim}" comes off for bad ends.</span></form>`;
+    if (P.d.cutoffs.length) h += `<div class="chips">${P.d.cutoffs.map((c, i) => `<span class="cutchip">${tape(c)} <button class="x" data-act="rnuncut" data-i="${i}" aria-label="Take the ${tape(c)} leftover off">×</button></span>`).join("")}</div>`;
+    if (!P.row.stick) h += `<p class="fine">The office hasn’t set how long a full stick of this tube is, so no stick can be added.</p>`;
+    h += `<p class="fine">Parts ${r.marks ? "marked" : "not marked"}, as in the old nest.</p></section>`;
     h += `<section class="card"><h2>The plan</h2>`;
     if (!pl.sticks.length) h += `<p class="sub">${P.parts.length ? "Nothing fits the tube there is. Add the leftover, or ask the office to set this tube’s stick length." : "Nothing to re-nest."}</p>`;
     else {
       const t = pl.totals;
       h += `<p class="sum"><b>${plural(t.sticks, "stick")}</b>${t.cutoffs && t.full ? ` (${plural(t.cutoffs, "cutoff")} and ${t.full} full)` : ""} · <b>${t.parts}</b> on the Dragon${t.sawn ? `, <b>${t.sawn}</b> by saw` : ""} · scrap ${tape(t.scrap)}${t.back > 0 ? ` · ${tape(t.back)} back on the rack` : ""}</p>`;
       if (P.added) h += `<p class="good" style="margin:6px 0">${P.added === 1 ? "One full stick is added" : `${P.added} full sticks are added`}: the misses don’t fit on what’s there.</p>`;
-      if (P.fullUncut > t.full) h += `<p class="small">${plural(P.fullUncut - t.full, "full stick")} not cut yet ${P.fullUncut - t.full === 1 ? "isn’t" : "aren’t"} needed: back on the rack.</p>`;
+      if (P.fullUncut > t.full) h += `<p class="fine">${plural(P.fullUncut - t.full, "full stick")} not cut yet ${P.fullUncut - t.full === 1 ? "isn’t" : "aren’t"} needed: back on the rack.</p>`;
       if (pl.left.length) h += `<div class="bad"><b>${plural(t.unplaced, "part")} won’t fit</b> and ${t.unplaced === 1 ? "stays" : "stay"} to cut: ${pl.left.map(x => { const p = partById(x.id); return `${x.n} × ${esc(p.part)} (${esc(whereOf(p))})`; }).join(", ")}.</div>`;
       h += planSticks(pl, R);
-      for (const c of pl.notUsed) h += `<p class="small">The ${tape(c.entered)} ${P.d.cutoffs.includes(c.entered) ? "leftover" : "cutoff"} isn’t used: nothing fits it, or everything is already on other sticks.</p>`;
-      h += `<div style="margin-top:16px"><button class="go big" data-act="rnwrite" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Writing…" : "Write the new nest"}</button> <span class="small">Saved into ${esc(dir.name)} › ${NEST_DIR} as ${esc(P.name)}. Then close the old nest in Dragon and open the new one.</span></div>`;
+      for (const c of pl.notUsed) h += `<p class="fine">The ${tape(c.entered)} ${P.d.cutoffs.includes(c.entered) ? "leftover" : "cutoff"} isn’t used: nothing fits it, or everything is already on other sticks.</p>`;
+      h += `<div style="margin-top:16px"><button class="go big" data-act="rnwrite" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Writing…" : "Write the new nest"}</button> <span class="fine">Saved into ${esc(dir.name)} › ${NEST_DIR} as ${esc(P.name)}. Then close the old nest in Dragon and open the new one.</span></div>`;
     }
     return h + `</section>`;
   }
@@ -728,31 +669,31 @@ if (typeof document !== "undefined") (function () {
     return `<form class="errs" data-no="${st.no}"><p><b>What came off wrong on this stick?</b> How many of each came off bad or didn’t cut. The rest count as cut.</p>${(st.parts || []).map(x => { const p = partById(x.part_id), nm = p ? esc(p.part) : "Part";
         return `<div class="inl">${x.planned ? `<label>${nm} on the Dragon <input class="num" type="number" min="0" max="${x.planned}" step="1" value="${st.cut_at ? x.planned - (x.cut == null ? x.planned : x.cut) : 0}" data-miss="${x.part_id}"> of ${x.planned}</label>` : ""}
           ${x.saw ? `<label>${nm} by saw <input class="num" type="number" min="0" max="${x.saw}" step="1" value="${st.cut_at ? x.saw - (x.sawn == null ? x.saw : x.sawn) : 0}" data-sawmiss="${x.part_id}"> of ${x.saw}</label>` : ""}</div>`; }).join("")}
-      <p style="margin-top:10px"><b>Why?</b></p><div class="seg why" role="group" aria-label="Why">${WHYS.map(([k, w]) => `<button type="button" data-act="why" data-why="${k}" class="${why === k ? "on" : ""}" aria-pressed="${why === k}">${w}</button>`).join("")}</div>
-      <p class="small" id="errMsg"></p>
+      <p style="margin-top:10px"><b>Why?</b></p><div class="seg why" role="group" aria-label="Why">${WHYS.map(([k, w]) => `<button type="button" data-act="why" data-why="${k}" aria-pressed="${why === k}">${w}</button>`).join("")}</div>
+      <p class="fine" id="errMsg"></p>
       <button type="submit" class="go">Save</button> <button type="button" class="link" data-act="nofix">Never mind</button></form>`;
   }
   function runScreen(r) {
     const R = r.rules || nest.board.rules, cut = r.sticks.filter(s => s.cut_at).length, files = r.files || [];
-    let h = `<section class="card"><button class="link" data-act="home">← All tubes</button><h2 style="margin-top:6px">${esc(r.material)}</h2>`;
-    if (r.filed_at && files.length) h += `<div class="open"><span class="small">In Dragon, open</span>${files.map(f => `<b>${esc(dir.name)} › ${NEST_DIR} › ${esc(f.name)}</b>`).join("")}<span class="small">${files.length > 1 ? `${files.length} files: a nest this size is split by stick. ` : ""}Written ${esc(when(r.made_at))} · parts ${r.marks ? "marked" : "not marked"} · <button class="link" data-act="resave" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Save the file again</button></span></div>`;
-    else h += `<div class="bad"><b>The nest file isn’t in the folder yet.</b> The plan is kept. <button data-act="resave" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Saving…" : "Save the file"}</button></div>`;
+    let h = `<section class="card"><button class="back" data-act="home">${SFLook.icon("left")}All tubes</button><h2 style="margin-top:14px">${esc(r.material)}</h2>`;
+    if (r.filed_at && files.length) h += `<div class="openfile"><span class="fine">In Dragon, open</span>${files.map(f => `<b>${esc(dir.name)} › ${NEST_DIR} › ${esc(f.name)}</b>`).join("")}<span class="fine">${files.length > 1 ? `${files.length} files: a nest this size is split by stick. ` : ""}Written ${esc(when(r.made_at))} · parts ${r.marks ? "marked" : "not marked"} · <button class="link" data-act="resave" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Save the file again</button></span></div>`;
+    else h += `<div class="bad"><b>The nest file isn’t in the folder yet.</b> The plan is kept. <button class="btn sm" data-act="resave" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>${nest.busy ? "Saving…" : "Save the file"}</button></div>`;
     if (r.renest) h += `<div class="bad"><b>This nest replaces ${esc(r.renest.old_name)}.</b> In Dragon, close ${(r.renest.old_files || []).length ? r.renest.old_files.map(f => `<b>${esc(f.name)}</b>`).join(", ") : "the old nest"} and open the file above.${(r.renest.old_sticks || []).length ? ` Crossed off the old nest, so nothing is cut from it there: ${r.renest.old_sticks.map(s => `<span class="xoff">Stick ${s.no} (${s.kind === "cutoff" ? `the ${tape(Number(s.entered))} cutoff` : `a full ${feet(Number(s.entered))} stick`})</span>`).join(" · ")}.` : ""}</div>`;
     h += `<p class="sub">${cut} of ${plural(r.sticks.length, "stick")} cut. Mark each stick when it’s done; the count only moves then.</p>`;
     const missed = errorsOn() ? r.sticks.reduce((t, s) => t + missedOn(s), 0) : 0;
     if (missed) { const bad = r.sticks.filter(s => missedOn(s) > 0).length, left = r.sticks.filter(s => !s.cut_at && !s.released_at).length;
       h += `<div class="bad"><p style="margin:0 0 10px"><b>${plural(missed, "part")} came off wrong</b> on ${plural(bad, "stick")}. ${left ? `They can be planned again with the ${plural(left, "stick")} not cut yet` : "They can be planned again"}, into a new nest file.</p>
-        <button class="go" data-act="renest" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Re-nest the misses</button> <span class="small">Or leave them: Done with this nest puts them back on the list to cut.</span></div>`; }
+        <button class="go" data-act="renest" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Re-nest the misses</button> <span class="fine">Or leave them: Done with this nest puts them back on the list to cut.</span></div>`; }
     h += `</section>`;
     for (const st of r.sticks) {
       const pieces = (st.layout || []).map(id => { const p = partById(id); return p ? { len: Number(p.length), label: `${p.part} ${dec3(Number(p.length))} · ${whereOf(p)}`, short: p.part, job: p.project_id } : { len: 0, label: "", short: "", job: "" }; });
       const saw = st.parts.filter(x => x.saw > 0).map(x => ({ id: x.part_id, n: x.saw })), fixing = nest.fix === st.no;
-      h += `<section class="card sk${st.cut_at ? " done" : ""}"><div class="trow"><div><h3>${stickTitle(st.kind, st.entered, st.no)}</h3><p class="small">In Dragon: ${esc(SFNest.stickName(st.given))}${files.length > 1 ? ` · file ${st.file_no} of ${files.length}` : ""}${r.sticks.filter(x => x.given === st.given).length > 1 ? ` (number ${r.sticks.filter(x => x.given === st.given && x.no <= st.no && x.file_no === st.file_no).length} of that length in the list)` : ""}</p></div>
-        ${st.cut_at ? `<span class="tag ${errorsOn() && missedOn(st) ? "warn" : "ok"} big">${errorsOn() && missedOn(st) ? "Had errors" : "Cut"} ${esc(when(st.cut_at))}</span>` : `<button class="go big" data-act="cut" data-no="${st.no}" ${nest.busy ? "disabled" : ""}>Cut ✓</button>`}</div>
+      h += `<section class="card sk${st.cut_at ? " done" : ""}"><div class="trow"><div><h3>${stickTitle(st.kind, st.entered, st.no)}</h3><p class="fine">In Dragon: ${esc(SFNest.stickName(st.given))}${files.length > 1 ? ` · file ${st.file_no} of ${files.length}` : ""}${r.sticks.filter(x => x.given === st.given).length > 1 ? ` (number ${r.sticks.filter(x => x.given === st.given && x.no <= st.no && x.file_no === st.file_no).length} of that length in the list)` : ""}</p></div>
+        ${st.cut_at ? `<span class="tag ${errorsOn() && missedOn(st) ? "warn" : "ok"}">${errorsOn() && missedOn(st) ? "Had errors" : "Cut"} ${esc(when(st.cut_at))}</span>` : `<button class="go big" data-act="cut" data-no="${st.no}" ${nest.busy ? "disabled" : ""}>Cut ✓</button>`}</div>
         ${stickBar(st.given, pieces, Number(st.tail), Number(R.dead), !!st.cut_at)}
         <p>${groupParts(st.layout || []).map(g => partWords(g.id, g.n)).join(" · ")}</p><p class="left">${leftoverWords(Number(st.tail), st.cls, saw, null, null)}</p>`;
       if (st.cut_at) { const short = st.parts.filter(x => x.cut !== x.planned || x.sawn !== x.saw);
-        if (short.length) h += `<p class="small">${errorsOn() && st.why_words ? `<b>Had errors: ${esc(st.why_words)}.</b> ` : ""}Came off: ${st.parts.map(x => { const p = partById(x.part_id); return `${x.cut} of ${x.planned} ${p ? esc(p.part) : "part"}${x.saw ? `, ${x.sawn} of ${x.saw} by saw` : ""}`; }).join(" · ")}. The rest are still to cut.</p>`; }
+        if (short.length) h += `<p class="fine">${errorsOn() && st.why_words ? `<b>Had errors: ${esc(st.why_words)}.</b> ` : ""}Came off: ${st.parts.map(x => { const p = partById(x.part_id); return `${x.cut} of ${x.planned} ${p ? esc(p.part) : "part"}${x.saw ? `, ${x.sawn} of ${x.saw} by saw` : ""}`; }).join(" · ")}. The rest are still to cut.</p>`; }
       if (fixing && errorsOn()) h += errorsForm(st);
       else if (fixing) h += `<form class="fix" data-no="${st.no}"><p><b>How many came off this stick?</b></p>${st.parts.map(x => { const p = partById(x.part_id);
           return `<div class="inl">${x.planned ? `<label>${p ? esc(p.part) : "Part"} on the Dragon <input class="num" type="number" min="0" max="${x.planned}" step="1" value="${st.cut_at ? x.cut : x.planned}" data-cut="${x.part_id}"> of ${x.planned}</label>` : ""}
@@ -762,8 +703,8 @@ if (typeof document !== "undefined") (function () {
       h += `</section>`;
     }
     const open = r.sticks.length - cut;
-    h += `<section class="card">${nest.sure ? `<p><b>${open ? `${plural(open, "stick isn’t", "sticks aren’t")} marked cut.</b> ${open === 1 ? "Its" : "Their"} parts go back to still to cut.` : "Every stick is cut.</b>"} Finish this nest?</p><button class="go" data-act="done" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Yes, done with this nest</button> <button data-act="notsure">Not yet</button>`
-      : `<button class="${open ? "" : "go "}big" data-act="sure">Done with this nest</button> <span class="small">${open ? "Anything not marked cut goes back to still to cut." : "Then the next nest in this tube can be planned."}</span>`}</section>`;
+    h += `<section class="card">${nest.sure ? `<p><b>${open ? `${plural(open, "stick isn’t", "sticks aren’t")} marked cut.</b> ${open === 1 ? "Its" : "Their"} parts go back to still to cut.` : "Every stick is cut.</b>"} Finish this nest?</p><button class="go" data-act="done" data-run="${r.id}" ${nest.busy ? "disabled" : ""}>Yes, done with this nest</button> <button class="btn" data-act="notsure">Not yet</button>`
+      : `<button class="${open ? "btn" : "go"} big" data-act="sure">Done with this nest</button> <span class="fine">${open ? "Anything not marked cut goes back to still to cut." : "Then the next nest in this tube can be planned."}</span>`}</section>`;
     return h;
   }
 
@@ -850,7 +791,7 @@ if (typeof document !== "undefined") (function () {
     else if (a === "cut") act(() => errorsOn() ? call("metal_stick_errors", { p_run: v.run, p_stick: Number(b.dataset.no), p_why: null, p: [] }) : call("metal_stick_cut", { p_run: v.run, p_stick: Number(b.dataset.no), p: null }));
     else if (a === "uncutstick") act(() => call("metal_stick_uncut", { p_run: v.run, p_stick: Number(b.dataset.no) }));
     else if (a === "fix") { nest.fix = Number(b.dataset.no); const r = (nest.board.runs || []).find(x => x.id === v.run), st = r && r.sticks.find(s => s.no === nest.fix); nest.errWhy = st && st.cut_at && missedOn(st) ? st.why || null : null; renderNest(); }
-    else if (a === "why") { nest.errWhy = b.dataset.why; b.parentNode.querySelectorAll("button").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); }); const m = $("errMsg"); if (m) m.textContent = ""; }
+    else if (a === "why") { nest.errWhy = b.dataset.why; b.parentNode.querySelectorAll("button").forEach(x => { const on = x === b; x.setAttribute("aria-pressed", String(on)); }); const m = $("errMsg"); if (m) m.textContent = ""; }
     else if (a === "renest") { nest.view = { kind: "renest", run: b.dataset.run, tube: v.tube }; nest.error = ""; nest.note = ""; renderNest(); }
     else if (a === "rnuncut") { renestDraft(v.run).cutoffs.splice(Number(b.dataset.i), 1); renderNest(); }
     else if (a === "rnwrite") act(() => writeRenest(b.dataset.run), () => { if (!nest.error) nest.note = "The new nest is written. Close the old one in Dragon and open this one."; });

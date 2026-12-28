@@ -1,123 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#181D2E">
 <title>Project Handoff · Production</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="sf-look.css" onerror="var l=this;setTimeout(function(){l.replaceWith(l.cloneNode())},3000)">
 <style>
-  :root{
-    --midnight:#181D2E; --orange:#ED5E0F; --bright:#F0A721; --teal:#00B4B2;
-    --teal-ink:#00807E; --teal-bg:#DDF2F1; --sawdust:#FFF4D5; --gray:#C2BAA0;
-    --paper:#EFEDE6; --line:#E4DFCF; --ink2:#6B7082; --warn:#7A4400;
-  }
-  *{box-sizing:border-box}
-  body{margin:0; background:var(--paper); color:var(--midnight); font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:17px; line-height:1.45}
-  header{background:var(--midnight); color:var(--sawdust); padding:16px 20px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
-  .brand{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.16em; color:var(--orange)}
-  .brand span{color:var(--sawdust)}
-  header h1{margin:0; font-size:20px; font-weight:600}
-  header .toofc{margin-left:auto; color:var(--sawdust); font-weight:600; text-decoration:none; border-bottom:1.5px solid var(--orange)}
-  main{max-width:900px; margin:0 auto; padding:22px 16px 70px}
-  .card{background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px}
-  h2{margin:0 0 4px; font-size:22px} h3{margin:0 0 8px; font-size:18px}
-  .sub{color:var(--ink2); margin:0 0 12px}
-  label.f{display:block; font-weight:600; margin:12px 0 4px}
-  input[type=email],input[type=password],input[type=text],select{font:inherit; padding:9px 11px; border:1px solid var(--gray); border-radius:9px; background:#fff; color:var(--midnight)}
-  input[type=email],input[type=password]{width:100%}
-  button{font:inherit; font-weight:600; border-radius:9px; padding:10px 16px; cursor:pointer; border:1px solid var(--gray); background:#fff; color:var(--midnight)}
-  button.go{background:var(--orange); color:#fff; border-color:transparent}
-  button.wide{width:100%; margin-top:16px; padding:13px 18px}
-  button:disabled{opacity:.45; cursor:default}
-  button.link{background:none; border:none; padding:4px; color:var(--ink2); text-decoration:underline; font-weight:500}
-  button:focus-visible,.drop:focus-within,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--bright); outline-offset:2px}
-  .who{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; color:var(--ink2); margin-bottom:14px}
-  .who b{color:var(--midnight)}
-  .drop{position:relative; display:block; border:2px dashed var(--gray); border-radius:12px; background:#fff; padding:30px 20px; text-align:center; cursor:pointer; margin-bottom:16px}
-  .drop.over{border-color:var(--orange); background:var(--sawdust)}
-  .drop b{display:block; font-size:19px; margin-bottom:4px} .drop span{color:var(--ink2)}
-  .drop input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
-  .bad{background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright); border-radius:10px; padding:14px 16px}
-  .bad p{margin:0 0 6px} .bad p:last-child{margin:0}
-  .alarm{background:var(--midnight); color:var(--sawdust); border-radius:12px; padding:20px}
-  .alarm h2{color:var(--bright)}
-  .tally{display:flex; gap:10px; flex-wrap:wrap; margin:12px 0 0}
-  .t{border-radius:9px; padding:8px 12px; min-width:120px}
-  .t b{display:block; font-family:'Barlow Condensed',sans-serif; font-size:30px; line-height:1}
-  .t span{font-size:14px}
-  .st-made{background:var(--teal-bg); color:var(--teal-ink)}
-  .st-flag{background:var(--sawdust); color:var(--warn); box-shadow:inset 4px 0 0 var(--bright)}
-  .st-stuck{background:transparent; color:#4A5063; border:1.5px dashed var(--gray)}
-  .need{border-left:5px solid var(--orange)}
-  .need ul{margin:6px 0 0; padding-left:20px} .need li{margin:10px 0}
-  .ctl{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px}
-  .small{font-size:15px; color:var(--ink2)}
-  ul.checks{list-style:none; padding:0; margin:0}
-  ul.checks li{display:flex; gap:10px; align-items:baseline; padding:7px 0; border-bottom:1px solid var(--line)}
-  ul.checks li:last-child{border-bottom:none}
-  .badge{font-size:13px; font-weight:700; border-radius:6px; padding:2px 8px; white-space:nowrap; flex-shrink:0}
-  details.sheet{border-top:1px solid var(--line)} details.sheet:first-of-type{border-top:none}
-  details.sheet>summary{list-style:none; cursor:pointer; padding:12px 0; display:flex; gap:12px; align-items:center; flex-wrap:wrap}
-  details.sheet>summary::-webkit-details-marker{display:none}
-  .sn{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:20px; min-width:30px; color:var(--ink2)}
-  .sid{font-weight:700} .sdim{color:var(--ink2)}
-  .chips{margin-left:auto; display:flex; gap:6px; flex-wrap:wrap}
-  .chip{font-size:14px; font-weight:600; border-radius:7px; padding:3px 9px}
-  .out{margin:0 0 14px 42px}
-  .out h4{margin:10px 0 4px; font-size:16px; display:flex; gap:8px; align-items:center}
-  .out p{margin:4px 0}
-  .scroll{overflow-x:auto}
-  table.math{border-collapse:collapse; font-size:15px; margin:6px 0}
-  table.math th,table.math td{padding:4px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap}
-  table.math th:first-child,table.math td:first-child{text-align:left}
-  table.math tr.win td{font-weight:700; color:var(--teal-ink)}
-  table.math tr.no td{color:var(--ink2)}
-  .flagline{color:var(--warn)}
-  ul.taught{list-style:none; padding:0; margin:8px 0 0}
-  /* 4 Nov: the long lists fold away, closed to start (Luke); the line says how many and what needs you */
-  details.fold{border-top:1px solid var(--line); margin-top:10px}
-  details.fold>summary{list-style:none; cursor:pointer; display:flex; gap:10px; align-items:center; flex-wrap:wrap; min-height:44px; padding:6px 0; font-weight:600}
-  details.fold>summary::-webkit-details-marker{display:none}
-  details.fold>summary::before{content:""; width:0; height:0; border-left:7px solid currentColor; border-top:5px solid transparent; border-bottom:5px solid transparent; transition:transform .15s}
-  details.fold[open]>summary::before{transform:rotate(90deg)}
-  details.fold>summary .small{font-weight:400}
-  ul.taught li{display:flex; gap:10px; align-items:baseline; padding:8px 0; border-bottom:1px solid var(--line); flex-wrap:wrap}
-  ul.taught li:last-child{border-bottom:none}
-  ul.taught .what{flex:1; min-width:220px}
-  .saved{font-size:14px; color:var(--ink2); margin:-8px 0 14px}
-  .fform{display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:4px 14px; align-items:end}
-  .fform label{display:block; font-weight:600; font-size:15px; margin:8px 0 4px}
-  .fform input[type=text],.fform select{width:100%}
-  .tag{font-size:13px; font-weight:700; border-radius:6px; padding:2px 8px; white-space:nowrap}
-  [hidden]{display:none!important}
-  @media (max-width:600px){ .out{margin-left:0} .chips{margin-left:0} }
-  @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
-  .plan{margin:8px 0 0; padding:0; list-style:none}
-  .plan li{padding:6px 0; border-bottom:1px solid var(--line)}
-  .plan li:last-child{border-bottom:none}
-  .grp{margin-top:14px} .grp h4{margin:0 0 2px; font-size:16px}
-  .prog{font-weight:600}
-  table.lines{border-collapse:collapse; width:100%; font-size:15px; margin-top:6px}
-  table.lines th, table.lines td{text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top}
-  table.lines th{color:var(--ink2); font-weight:600}
-  .d3lookhead{display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:6px 0 8px}
-  #d3look:not(:empty){margin:10px 0 16px; padding-bottom:12px; border-bottom:1px solid var(--line)}
+  /* Project Handoff's own layout; everything else is sf-look.css's */
+  main{max-width:1000px; padding:4px 28px 48px}
+  h2{margin:0 0 4px} .card>h3{margin:0 0 6px; font-size:var(--t4)}
+  .who{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; font-size:var(--t2); color:var(--sub)} .who b{color:var(--ink)}
+  /* the zip goes here */
+  #drop{position:relative; margin:0 0 16px; padding:34px 20px} #drop b{font-size:var(--t4)} #drop span{display:block; max-width:70ch; margin:4px auto 0} #drop input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+  .ctl{display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:8px} .prog{font-weight:600} .flagline{color:var(--ink); font-weight:600}
+  /* what Send does, part by part */
+  .grp{margin-top:14px} .grp h4{margin:0 0 2px; font-size:var(--t3)} .plan{list-style:none; margin:6px 0 0; padding:0} .plan li{padding:7px 0; border-top:1px solid var(--line)} .plan li:first-child{border-top:0}
+  ul.checks{list-style:none; margin:0; padding:0} ul.checks li{display:flex; align-items:baseline; gap:10px; padding:7px 0; border-top:1px solid var(--line)} ul.checks li:first-child{border-top:0}
+  /* the long lists: closed to start, the line says how many and what needs you */
+  details.fold{margin-top:8px; border-top:1px solid var(--line)} details.fold>summary{display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-height:var(--h); font-weight:600; cursor:pointer; list-style:none} details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary::before{content:""; width:8px; height:8px; margin:0 3px; border:solid var(--sub); border-width:2px 2px 0 0; transform:rotate(45deg); transition:transform .18s var(--ease)} details.fold[open]>summary::before{transform:rotate(135deg)} details.fold>summary .fine{font-weight:400}
+  ul.taught{list-style:none; margin:0; padding:0} ul.taught li{display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:9px 0; border-top:1px solid var(--line)} ul.taught .what{flex:1; min-width:220px; overflow-wrap:anywhere} ul.taught .link{min-height:0; padding:4px 0}
+  .fform{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:4px 14px; align-items:start} .fform label{display:block; margin:8px 0 4px; font-size:var(--t2); font-weight:600} .fform input[type=text],.fform select,#signIn input{width:100%; min-height:var(--h); padding:7px 10px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)}
+  .d3lookhead{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:6px 0 8px} #d3look:not(:empty){margin:10px 0 16px; padding-bottom:12px; border-bottom:1px solid var(--line)}
+  @media (max-width:899px){main{padding:4px 14px 30px}}
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">PURPOSEFUL <span>DESIGN</span></div>
-  <h1>Project Handoff</h1>
-  <a class="toofc" href="office.html#drop">← Office</a>
+<header class="pagehead">
+  <div class="hrow"><a class="back alone" href="office.html#drop"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Office</a><h1>Project Handoff</h1></div>
 </header>
 
 <main>
   <section id="configProblem" class="alarm" hidden><h2 id="configTitle">This page isn’t set up yet</h2><p id="configBody"></p></section>
 
-  <section id="signIn" class="card" hidden>
+  <section id="signIn" class="signin" hidden>
     <h2>Sign in</h2>
     <p class="sub">Project Handoff (dropping zips and sending machine files) is only for the logins allowed in.</p>
     <form id="signInForm">
@@ -137,23 +55,25 @@
   </section>
 
   <section id="dropArea" hidden>
-    <div class="who"><span>Signed in as <b id="whoName"></b></span><button class="link" id="signOutBtn">Sign out</button></div>
+    <div class="who alone"><span>Signed in as <b id="whoName"></b></span><button class="link" id="signOutBtn">Sign out</button></div>
     <label class="drop" id="drop"><input type="file" id="pick" accept=".zip,application/zip"><b>Choose a job's zip</b><span>Tap here to pick one, or drop it here: the PROJ-#####.zip the Outputs project made (or a Database YYYY-MM-DD.zip). It’s read on this computer first; nothing is sent until you press Send.</span></label>
     <div id="out"></div>
     <section class="card" id="waiting"></section>
     <section class="card" id="designs"><h3>3D views</h3>
-      <p class="small">Each 3D model in a zip’s Design folder is made into a 3D view here when you press Send: Fine detail (curves within 0.002 in), Z up to start, the way your Fusion designs are drawn (change it under 3D views if one lies down). Full Custom’s tablet and the office open it, turn it and measure. If one is lying down, Look at it and change Up: the tablets show it that way from their next look.</p>
-      <div id="d3look"></div><div id="d3list"><p class="small">Loading…</p></div></section>
+      <details class="about"><summary>What this is</summary><p>Each 3D model in a zip’s Design folder is made into a 3D view here when you press Send: Fine detail (curves within 0.002 in), Z up to start, the way your Fusion designs are drawn (change it under 3D views if one lies down). Full Custom’s tablet and the office open it, turn it and measure. If one is lying down, Look at it and change Up: the tablets show it that way from their next look.</p></details>
+      <div id="d3look"></div><div id="d3list"><p class="fine">Loading…</p></div></section>
     <section class="card" id="files"></section>
-    <p class="small" id="foot"></p>
+    <p class="fine" id="foot"></p>
   </section>
 </main>
 
 <!-- the Supabase library, checked: the browser refuses it if even one byte differs from the published file -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="sf-common-2026-11-17.1.js"></script>
+<script src="sf-look.js"></script>
+<script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
+<script src="sf-common.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-22.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-27.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ----
    The zip format is 11_SHOP_FLOOR_ZIP.md (format 1; format 2 with Design/; format 3, 3 Nov: Files/Metal, one folder per item
@@ -429,7 +349,7 @@ async function runUpload(pkg, db, report) {
 function sheetList(nums) { const n = [...nums]; return n.length === 1 ? `sheet ${n[0]}` : `sheets ${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`; }
 function explainResult(r) {
   const out = [`Saved ${r.project_id} — version ${r.version}, ${r.sheets} sheets, ${r.pieces} pieces.`];
-  if (r.carried_forward?.length) out.push(`Counts kept on ${sheetList(r.carried_forward)}, because ${r.carried_forward.length === 1 ? "its drawing hasn't" : "their drawings haven't"} changed.`);
+  if (r.carried_forward?.length) out.push(`Counts kept on ${sheetList(r.carried_forward)}, because ${r.carried_forward.length === 1 ? "its" : "their"} specs (size, wood, base, finish, CNC, glue-up) haven't changed.`);
   if (r.clamped_to_new_qty?.length) out.push(`${sheetList(r.clamped_to_new_qty)} had more pieces finished than now needed, so capped at the new quantity.`);
   if (r.reset_by_change?.length) out.push(`${sheetList(r.reset_by_change)} changed, so ${r.reset_by_change.length === 1 ? "its count starts" : "their counts start"} again from zero.`);
   if (r.removed?.length) out.push(`${sheetList(r.removed)} ${r.removed.length === 1 ? "is" : "are"} no longer on the work order.`);
@@ -440,12 +360,13 @@ function explainResult(r) {
    sheets may carry "tops": [{species, shape, thickness, width, length, qty}], in inches, length after splits. Optional: a sheet
    without the list uses its own sizes on the lumber page. A list that can't be read never stops the zip: that sheet is set
    aside with the reason and uses its own sizes too. The same limits as set_sheet_tops() in lumber.sql.
-   → { sheets: [{ sheet_number, tops }], tops: number of tops, bad: [{ sheet_number, why }], without: sheets with no list } */
+   Only a sheet that goes through Milling reaches the lumber page, so a repair or a base alone with no list isn't named (27 Dec).
+   → { sheets: [{ sheet_number, tops }], tops: number of tops, bad: [{ sheet_number, why }], without: Milling's sheets with no list } */
 function sheetTops(pkg) {
-  const out = { sheets: [], tops: 0, bad: [], without: 0 };
+  const out = { sheets: [], tops: 0, bad: [], without: [] };
   const num = (v, lo, hi) => typeof v === "number" && isFinite(v) && v > lo && v <= hi;
   for (const s of ((pkg && pkg.payload && pkg.payload.sheets) || [])) {
-    if (!("tops" in s) || (Array.isArray(s.tops) && s.tops.length === 0)) { out.without++; continue; }
+    if (!("tops" in s) || (Array.isArray(s.tops) && s.tops.length === 0)) { if ((s.departments || []).includes("milling")) out.without.push(s.sheet_number); continue; }
     let why = null;
     if (!Array.isArray(s.tops)) why = "tops isn't a list";
     else if (s.tops.length > 50) why = "it has more than 50 tops";
@@ -472,8 +393,8 @@ function topsWords(t) {
   const sh = (n) => `${n} sheet${n === 1 ? "" : "s"}`;
   const words = [];
   if (t.tops) words.push(`Tops' sizes ride along for the lumber page: ${t.tops} top${t.tops === 1 ? "" : "s"} on ${sh(t.sheets.length)}.`);
-  else if (!t.bad.length) words.push("No tops' sizes in the upload file: the lumber page uses each sheet's own sizes.");
-  if (t.tops && t.without) words.push(`${sh(t.without)} ${t.without === 1 ? "has" : "have"} none and use${t.without === 1 ? "s" : ""} ${t.without === 1 ? "its" : "their"} own sizes.`);
+  else if (!t.bad.length && t.without.length) words.push("No tops' sizes in the upload file: the lumber page uses each sheet's own sizes.");
+  if (t.tops && t.without.length) words.push(`No tops for ${sheetList(t.without)}: the lumber page uses ${t.without.length === 1 ? "its" : "their"} own sizes.`);
   for (const b of t.bad) words.push(`Sheet ${b.sheet_number}'s tops can't be read (${b.why}), so it uses its own sizes. Tell the Outputs project.`);
   return words.join(" ");
 }
@@ -591,8 +512,8 @@ if (typeof document !== "undefined") (function () {
   const $ = (id) => document.getElementById(id);
   const show = (id, on = true) => { $(id).hidden = !on; };
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const fday = (t) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
-  const fwhen = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const fday = (t) => SFLook.day(t);
+  const fwhen = (t) => `${SFLook.day(t)}, ${SFLook.time(t)}`;
   const kb = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
   const problem = keyProblem(SUPABASE_URL, SUPABASE_KEY);
@@ -603,7 +524,7 @@ if (typeof document !== "undefined") (function () {
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   sfGuardDatabase(db);                          // 17 Nov: once someone signs in, the database must be the one this address means
   sfTestBar();                                  // on test only: TEST, not the real floor
-  sfEmbed("header");
+  sfEmbed(".alone");
   sfReportDevice(db, "drop", PAGE_VERSION);
   $("foot").textContent = `Project Handoff page ${PAGE_VERSION}. Zips follow 11_SHOP_FLOOR_ZIP.md, formats 1 to 4.`;
 
@@ -696,26 +617,26 @@ if (typeof document !== "undefined") (function () {
   function showPlan(result) {
     const plan = current; if (!plan) return;
     const g = planGroups(plan), same = (f) => plan.unchanged.has(f.path);
-    const tagSame = (f) => same(f) ? ` <span class="tag st-made">unchanged, skipped</span>` : "";
-    const li = (f, extra = "") => `<li><b>${esc(f.rel)}</b> <span class="small">· ${esc(f.what)} · ${kb(f.bytes)}${extra}</span>${tagSame(f)}</li>`;
+    const tagSame = (f) => same(f) ? ` <span class="tag ok">unchanged, skipped</span>` : "";
+    const li = (f, extra = "") => `<li><b>${esc(f.rel)}</b> <span class="fine">· ${esc(f.what)} · ${kb(f.bytes)}${extra}</span>${tagSame(f)}</li>`;
     const sheets = plan.pkg ? plan.pkg.payload.sheets : [];
     const arrowLines = sheets.reduce((n, s) => n + s.arrow.length, 0);
     $("out").innerHTML = `<section class="card">
-      <h2>${esc(plan.job || "The library")} <span class="small">· ${esc(plan.zipName)} · format ${plan.format} · made ${esc(fwhen(plan.made_at))}</span></h2>
+      <h2>${esc(plan.job || "The library")} <span class="fine">· ${esc(plan.zipName)} · format ${plan.format} · made ${esc(fwhen(plan.made_at))}</span></h2>
       <p class="sub">${plan.files.length} file${plan.files.length === 1 ? "" : "s"}, checked against contents.json. Here’s what Send does:</p>
-      ${plan.pkg ? `<div class="grp"><h4>Loads the floor</h4><p class="small" style="margin:0">${sheets.length} sheet${sheets.length === 1 ? "" : "s"} from the upload file (${esc(sheets.map(s => s.item_code).join(", "))}), as Upload did.
+      ${plan.pkg ? `<div class="grp"><h4>Loads the floor</h4><p class="fine" style="margin:0">${sheets.length} sheet${sheets.length === 1 ? "" : "s"} from the upload file (${esc(sheets.map(s => s.item_code).join(", "))}), as Upload did.
         ${arrowLines ? `${arrowLines} Arrow line${arrowLines === 1 ? "" : "s"} ride along.` : "No Arrow lines."}${same(plan.upload) ? " It’s the same upload file as before, so the floor isn’t loaded again." : ""}${
           lumberDrop ? ` ${esc(topsWords(sheetTops(plan.pkg)))}` : ""} ${esc(qcSectionsWords(sheetQcSections(plan.pkg)))}</p></div>` : ""}
       ${g.machines.length ? `<div class="grp"><h4>To the machines</h4><ul class="plan">${g.machines.map(f => `<li><b>${esc(f.path.split("/").pop())}</b>
-        <span class="small">· ${esc(MACH[f.machine])} · item ${esc(f.item)} · ${esc(f.part)} · revision ${f.revision} in the zip${isBtdp(f.path) ? " · Dragon part file" : ""}</span>${plan.sentBefore.has(f.path) ? ` <span class="tag st-made">already sent</span>` : ""}</li>`).join("")}</ul></div>` : ""}
-      ${g.backups.length ? `<div class="grp"><h4>Backups, filed and not sent</h4><p class="small" style="margin:0 0 4px">Each part’s Dragon part file goes to the Dragon. Its STEP is filed beside it under Files › Bend-Tech. If the Dragon won’t open a part file, send the STEP from Machine files below (same item and part): it becomes the next revision.</p><ul class="plan">${g.backups.map(f => `<li><b>${esc(f.path.split("/").pop())}</b>
-        <span class="small">· item ${esc(f.item)} · ${esc(f.part)} · backs up ${esc(f.backupFor.split("/").pop())}</span></li>`).join("")}</ul></div>` : ""}
-      ${g.design.length ? `<div class="grp"><h4>3D models</h4><p class="small" style="margin:0">${g.design.map(f => esc(f.item)).join(", ")}: each made into a 3D view on this PC for Full Custom’s tablet and the office (Fine detail, Z up to start), and filed under Files › Design.</p></div>` : ""}
-      ${hoursWords(quotedHours(plan), plan) ? `<div class="grp"><h4>Quoted hours</h4><p class="small" style="margin:0">${esc(hoursWords(quotedHours(plan), plan))}</p></div>` : ""}
+        <span class="fine">· ${esc(MACH[f.machine])} · item ${esc(f.item)} · ${esc(f.part)} · revision ${f.revision} in the zip${isBtdp(f.path) ? " · Dragon part file" : ""}</span>${plan.sentBefore.has(f.path) ? ` <span class="tag ok">already sent</span>` : ""}</li>`).join("")}</ul></div>` : ""}
+      ${g.backups.length ? `<div class="grp"><h4>Backups, filed and not sent</h4><p class="fine" style="margin:0 0 4px">Each part’s Dragon part file goes to the Dragon. Its STEP is filed beside it under Files › Bend-Tech. If the Dragon won’t open a part file, send the STEP from Machine files below (same item and part): it becomes the next revision.</p><ul class="plan">${g.backups.map(f => `<li><b>${esc(f.path.split("/").pop())}</b>
+        <span class="fine">· item ${esc(f.item)} · ${esc(f.part)} · backs up ${esc(f.backupFor.split("/").pop())}</span></li>`).join("")}</ul></div>` : ""}
+      ${g.design.length ? `<div class="grp"><h4>3D models</h4><p class="fine" style="margin:0">${g.design.map(f => esc(f.item)).join(", ")}: each made into a 3D view on this PC for Full Custom’s tablet and the office (Fine detail, Z up to start), and filed under Files › Design.</p></div>` : ""}
+      ${hoursWords(quotedHours(plan), plan) ? `<div class="grp"><h4>Quoted hours</h4><p class="fine" style="margin:0">${esc(hoursWords(quotedHours(plan), plan))}</p></div>` : ""}
       ${g.filed.length ? `<div class="grp"><h4>Filed in ${esc(plan.job)} › Production › Files</h4><ul class="plan">${g.filed.map(f => li(f)).join("")}</ul></div>` : ""}
       ${g.library.length ? `<div class="grp"><h4>Filed in the library (Claudes Shop System Folder › Database)</h4><ul class="plan">${g.library.map(f => li(f, f.replaces ? " · replaces the one there" : "")).join("")}</ul></div>` : ""}
-      <p class="small" style="margin-top:12px">Every file waits on Supabase until the office’s save, on your PC, has filed it in OneDrive and the backup folder; then it comes off Supabase.${plan.job && plan.job.startsWith("TEST-") ? " A TEST- job is never filed." : ""}</p>
-      <div class="ctl" style="margin-top:12px"><button class="go" id="send" ${result ? "disabled" : ""}>Send</button><button id="cancel" ${result ? "hidden" : ""}>Don’t send</button><span id="sendMsg" class="prog"></span></div>
+      <p class="fine" style="margin-top:12px">Every file waits on Supabase until the office’s save, on your PC, has filed it in OneDrive and the backup folder; then it comes off Supabase.${plan.job && plan.job.startsWith("TEST-") ? " A TEST- job is never filed." : ""}</p>
+      <div class="ctl" style="margin-top:12px"><button class="go" id="send" ${result ? "disabled" : ""}>Send</button><button class="btn" id="cancel" ${result ? "hidden" : ""}>Don’t send</button><span id="sendMsg" class="prog"></span></div>
       <div id="result">${result || ""}</div></section>`;
     if (!result) { $("send").onclick = send; $("cancel").onclick = () => { current = null; $("out").innerHTML = ""; }; }
   }
@@ -865,7 +786,7 @@ if (typeof document !== "undefined") (function () {
       ${backups.length ? `<p style="margin:4px 0">Kept as backups, not sent: ${backups.map(m => esc(m.path.split("/").pop())).join(", ")}.</p>` : ""}
       <p style="margin:4px 0">${sum.parked} file${sum.parked === 1 ? "" : "s"} parked for the save${sum.unchanged ? `; ${sum.unchanged} unchanged, skipped` : ""}.</p></div>
       ${viewsHtml(lastMade)}
-      ${sum.problems.length ? "" : `<p class="tag st-made" style="display:inline-block; margin-top:8px">Done</p>`}`;
+      ${sum.problems.length ? "" : `<p class="tag ok" style="display:inline-block; margin-top:8px">Done</p>`}`;
     showPlan(html); wireLooks($("out"));
     await Promise.all([loadWaiting(), loadFiles(), loadDesigns()]);
   }
@@ -929,10 +850,10 @@ if (typeof document !== "undefined") (function () {
   }
   function viewsHtml(list) {
     if (!list || !list.length) return "";
-    const tag = (o) => o.state === "ready" ? `<span class="tag st-made">Made</span>` : o.state === "unchanged" ? `<span class="tag st-made">Unchanged, kept</span>`
-      : o.state === "notsetup" ? `<span class="tag st-stuck">Not set up yet</span>` : `<span class="tag st-flag">Not made</span>`;
-    return `<div class="grp"><h4>3D views</h4><ul class="plan">${list.map(o => `<li><b>${esc(o.item)}</b> <span class="small">· ${esc(o.file)}${o.size ? ` · ${esc(sizeText(o.size))} in · ${o.parts} part${o.parts === 1 ? "" : "s"}` : ""}${o.ms ? ` · made in ${(o.ms / 1000).toFixed(1)} s` : ""}</span> ${tag(o)}
-      ${o.id && (o.state === "ready" || o.state === "unchanged") ? `<button class="link" data-d3look="${esc(o.id)}">Look at it</button>` : ""}${o.why ? `<br><span class="small flagline">${esc(o.why)}</span>` : ""}</li>`).join("")}</ul></div>`;
+    const tag = (o) => o.state === "ready" ? `<span class="tag ok">Made</span>` : o.state === "unchanged" ? `<span class="tag ok">Unchanged, kept</span>`
+      : o.state === "notsetup" ? `<span class="tag wait">Not set up yet</span>` : `<span class="tag warn">Not made</span>`;
+    return `<div class="grp"><h4>3D views</h4><ul class="plan">${list.map(o => `<li><b>${esc(o.item)}</b> <span class="fine">· ${esc(o.file)}${o.size ? ` · ${esc(sizeText(o.size))} in · ${o.parts} part${o.parts === 1 ? "" : "s"}` : ""}${o.ms ? ` · made in ${(o.ms / 1000).toFixed(1)} s` : ""}</span> ${tag(o)}
+      ${o.id && (o.state === "ready" || o.state === "unchanged") ? `<button class="link" data-d3look="${esc(o.id)}">Look at it</button>` : ""}${o.why ? `<br><span class="fine flagline">${esc(o.why)}</span>` : ""}</li>`).join("")}</ul></div>`;
   }
   function wireLooks(box) {
     box.querySelectorAll("[data-d3look]").forEach(b => b.onclick = () => look(b.dataset.d3look));
@@ -941,14 +862,14 @@ if (typeof document !== "undefined") (function () {
   async function loadDesigns() {
     const r = await db.from("item_designs").select("id, project_id, item, status, up, detail, view_path, step_path, step_name, step_bytes, step_sha256, size_in, parts, failed_why, registered_at, made_at")
       .is("superseded_at", null).order("registered_at", { ascending: false }).limit(30);
-    if (r.error) { d3rows = []; $("d3list").innerHTML = `<p class="small">${esc(d3NotSetUp(r.error) ? "Not set up in the database yet: design_viewer.sql hasn’t run." : friendly(r.error))}</p>`; return; }
+    if (r.error) { d3rows = []; $("d3list").innerHTML = `<p class="fine">${esc(d3NotSetUp(r.error) ? "Not set up in the database yet: design_viewer.sql hasn’t run." : friendly(r.error))}</p>`; return; }
     d3rows = r.data || [];
     $("d3list").innerHTML = d3rows.length ? fold("designs", plural(d3rows.length, "3D view", "3D views"), "newest first", (() => { const b = d3rows.filter(d => d.status === "failed").length; return b ? `${b} not made` : ""; })(), `<ul class="taught">${d3rows.map(d => `<li><span class="what"><b>${esc(d.project_id)}</b> · ${esc(d.item)}<br>
-        <span class="small">${esc(d.step_name)} · ${kb(d.step_bytes)}${d.status === "ready" ? ` · ${esc(sizeText(d.size_in))} in · ${d.parts} part${d.parts === 1 ? "" : "s"} · ${esc(d.up.toUpperCase())} up` : ""} · ${esc(fwhen(d.registered_at))}</span>
-        ${d.status === "failed" && d.failed_why ? `<br><span class="small flagline">${esc(d.failed_why)}</span>` : ""}</span>
-        <span class="tag ${d.status === "ready" ? "st-made" : d.status === "failed" ? "st-flag" : "st-stuck"}">${d.status === "ready" ? "Ready" : d.status === "failed" ? "Not made" : "Waiting to be made"}</span>
+        <span class="fine">${esc(d.step_name)} · ${kb(d.step_bytes)}${d.status === "ready" ? ` · ${esc(sizeText(d.size_in))} in · ${d.parts} part${d.parts === 1 ? "" : "s"} · ${esc(d.up.toUpperCase())} up` : ""} · ${esc(fwhen(d.registered_at))}</span>
+        ${d.status === "failed" && d.failed_why ? `<br><span class="fine flagline">${esc(d.failed_why)}</span>` : ""}</span>
+        <span class="tag ${d.status === "ready" ? "ok" : d.status === "failed" ? "warn" : "wait"}">${d.status === "ready" ? "Ready" : d.status === "failed" ? "Not made" : "Waiting to be made"}</span>
         ${d.status === "ready" ? `<button class="link" data-d3look="${esc(d.id)}">Look</button>` : `<button class="link" data-d3make="${esc(d.id)}">Make it again</button>`}</li>`).join("")}</ul>`)
-      : `<p class="small">None yet. A zip with a Design folder (11_SHOP_FLOOR_ZIP.md v2) brings them.</p>`;
+      : `<p class="fine">None yet. A zip with a Design folder (11_SHOP_FLOOR_ZIP.md v2) brings them.</p>`;
     wireLooks($("d3list")); wireFolds($("d3list"));
   }
   const lookSay = (t) => { const el = $("d3say"); if (el) el.textContent = t; };
@@ -956,8 +877,8 @@ if (typeof document !== "undefined") (function () {
     const d = d3rows.find(x => x.id === id) || await db.from("item_designs").select("*").eq("id", id).maybeSingle().then(r => r.data).catch(() => null);
     if (!d) return;
     lookId = id;
-    $("d3look").innerHTML = `<div class="d3lookhead"><b>${esc(d.project_id)} · ${esc(d.item)} <span class="small">· ${esc(d.step_name)}</span></b><button class="link" id="d3close">Close</button></div>
-      <div id="d3host"><p class="prog">Opening it…</p></div><p class="small" id="d3say"></p>`;
+    $("d3look").innerHTML = `<div class="d3lookhead"><b>${esc(d.project_id)} · ${esc(d.item)} <span class="fine">· ${esc(d.step_name)}</span></b><button class="link" id="d3close">Close</button></div>
+      <div id="d3host"><p class="prog">Opening it…</p></div><p class="fine" id="d3say"></p>`;
     $("d3close").onclick = () => { lookId = null; $("d3look").innerHTML = ""; };
     $("designs").scrollIntoView({ block: "start" });
     try {
@@ -976,7 +897,7 @@ if (typeof document !== "undefined") (function () {
   async function remake(id) {
     const d = d3rows.find(x => x.id === id); if (!d) return;
     lookId = null;
-    const box = $("d3look"), say = (html) => { box.innerHTML = `<div class="d3lookhead"><b>${esc(d.project_id)} · ${esc(d.item)} <span class="small">· ${esc(d.step_name)}</span></b><button class="link" id="d3close">Close</button></div>${html}`;
+    const box = $("d3look"), say = (html) => { box.innerHTML = `<div class="d3lookhead"><b>${esc(d.project_id)} · ${esc(d.item)} <span class="fine">· ${esc(d.step_name)}</span></b><button class="link" id="d3close">Close</button></div>${html}`;
       $("d3close").onclick = () => { box.innerHTML = ""; }; };
     $("designs").scrollIntoView({ block: "start" });
     let bytes = null;
@@ -1005,7 +926,7 @@ if (typeof document !== "undefined") (function () {
   // ---------- the long lists fold away (4 Nov, Luke): closed to start; one you open stays open while the page is open ----------
   const openFolds = new Set();
   function fold(key, label, note, flag, inner) {
-    return `<details class="fold" data-fold="${key}"${openFolds.has(key) ? " open" : ""}><summary><span>${esc(label)}</span>${note ? `<span class="small">${esc(note)}</span>` : ""}${flag ? `<span class="tag st-flag">${esc(flag)}</span>` : ""}</summary>${inner}</details>`;
+    return `<details class="fold" data-fold="${key}"${openFolds.has(key) ? " open" : ""}><summary><span>${esc(label)}</span>${note ? `<span class="fine">${esc(note)}</span>` : ""}${flag ? `<span class="tag warn">${esc(flag)}</span>` : ""}</summary>${inner}</details>`;
   }
   function wireFolds(box) {
     box.querySelectorAll("details.fold").forEach(d => d.addEventListener("toggle", () => { if (d.open) openFolds.add(d.dataset.fold); else openFolds.delete(d.dataset.fold); }));
@@ -1020,7 +941,7 @@ if (typeof document !== "undefined") (function () {
       db.from("zip_drops").select("id, project_id, zip_name, format, dropped_at, finished_at, summary").order("dropped_at", { ascending: false }).limit(15)]);
     if (p.error || d.error) {
       dropReady = false;
-      $("waiting").innerHTML = `<h3>Waiting for the save</h3><p class="small">${esc(notSetUp(p.error || d.error) ? "Not set up in the database yet: zip_drop.sql hasn’t run." : friendly(p.error || d.error))}</p>`;
+      $("waiting").innerHTML = `<h3>Waiting for the save</h3><p class="fine">${esc(notSetUp(p.error || d.error) ? "Not set up in the database yet: zip_drop.sql hasn’t run." : friendly(p.error || d.error))}</p>`;
       return;
     }
     dropReady = true;
@@ -1028,27 +949,27 @@ if (typeof document !== "undefined") (function () {
     // 22 Dec: a file the save filed and someone then edited in OneDrive isn't waiting on anyone: it's kept apart, quietly
     const edited = p.data.filter(f => /^Edited in OneDrive after it was filed/.test(f.held || ""));
     p.data = p.data.filter(f => !edited.includes(f));
-    const st = (f) => f.held ? [f.held, "st-flag"]
-      : f.project_id && f.project_id.startsWith("TEST-") ? ["A test job: never filed", "st-stuck"]
-      : f.onedrive_at && f.backup_at ? ["Filed in both; comes off Supabase at the next save", "st-made"]
-      : f.onedrive_at || f.backup_at ? [`Filed in ${f.onedrive_at ? "OneDrive" : "the backup folder"}; the other next save`, "st-stuck"]
-      : ["Waiting for the save on your PC", "st-stuck"];
+    const st = (f) => f.held ? [f.held, "warn"]
+      : f.project_id && f.project_id.startsWith("TEST-") ? ["A test job: never filed", "wait"]
+      : f.onedrive_at && f.backup_at ? ["Filed in both; comes off Supabase at the next save", "ok"]
+      : f.onedrive_at || f.backup_at ? [`Filed in ${f.onedrive_at ? "OneDrive" : "the backup folder"}; the other next save`, "wait"]
+      : ["Waiting for the save on your PC", "wait"];
     $("waiting").innerHTML = `<h3>Waiting for the save</h3>
-      <p class="small">Files from dropped zips stay on Supabase until the office’s save on your PC has put them in OneDrive and the backup folder. Then they come off; the record stays.</p>
+      <details class="about"><summary>What this is</summary><p>Files from dropped zips stay on Supabase until the office’s save on your PC has put them in OneDrive and the backup folder. Then they come off; the record stays.</p></details>
       ${(p.data || []).length ? fold("waiting", plural(p.data.length, "file waiting", "files waiting"), "", (() => { const h = p.data.filter(f => f.held).length; return h ? plural(h, "held: needs you", "held: need you") : ""; })(), `<ul class="taught">${p.data.map(f => { const [t, c] = st(f); return `<li><span class="what"><b>${esc(f.project_id || "Library")}</b> · ${esc(f.rel_path)}<br>
-        <span class="small">${esc(f.what)} · ${kb(f.size_bytes)}${f.filed_name && f.filed_name !== f.rel_path.split("/").pop() ? ` · filed as ${esc(f.filed_name)}` : ""}</span></span>
+        <span class="fine">${esc(f.what)} · ${kb(f.size_bytes)}${f.filed_name && f.filed_name !== f.rel_path.split("/").pop() ? ` · filed as ${esc(f.filed_name)}` : ""}</span></span>
         <span class="tag ${c}">${esc(t)}</span>${f.place === "library" && f.held && !f.replace_ok_at ? `<button class="link" data-replace="${esc(f.id)}">Replace the library’s copy</button>` : ""}</li>`; }).join("")}</ul>`)
-        : `<p class="small">Nothing waiting.</p>`}
-      ${edited.length ? `<details class="small" id="editedQuiet" style="margin:8px 0 0"><summary>${plural(edited.length, "file was", "files were")} edited in OneDrive after the save filed ${edited.length === 1 ? "it" : "them"} (cut sheets opened in Word, most often). Nothing to do: the edited ${edited.length === 1 ? "copy is" : "copies are"} kept, and the original${edited.length === 1 ? " is" : "s are"} in the backup folder.</summary>
-        <ul class="taught">${edited.map(f => `<li><span class="what"><b>${esc(f.project_id)}</b> · ${esc(f.filed_name || f.rel_path.split("/").pop())}<br><span class="small">${esc(f.what)} · ${kb(f.size_bytes)}</span></span></li>`).join("")}</ul></details>` : ""}
+        : `<p class="fine">Nothing waiting.</p>`}
+      ${edited.length ? `<details class="about" id="editedQuiet"><summary>${plural(edited.length, "file was", "files were")} edited in OneDrive after the save filed ${edited.length === 1 ? "it" : "them"} (cut sheets opened in Word, most often). Nothing to do: the edited ${edited.length === 1 ? "copy is" : "copies are"} kept, and the original${edited.length === 1 ? " is" : "s are"} in the backup folder.</summary>
+        <ul class="taught">${edited.map(f => `<li><span class="what"><b>${esc(f.project_id)}</b> · ${esc(f.filed_name || f.rel_path.split("/").pop())}<br><span class="fine">${esc(f.what)} · ${kb(f.size_bytes)}</span></span></li>`).join("")}</ul></details>` : ""}
       ${(d.data || []).length ? `<h3 style="margin-top:16px">Zips dropped</h3>` + fold("zips", plural(d.data.length, "zip", "zips"), "newest first", (() => { const b = d.data.filter(z => !z.finished_at || ((z.summary || {}).problems || []).length).length; return b ? plural(b, "didn’t finish or had problems", "didn’t finish or had problems") : ""; })(), `<ul class="taught">${d.data.map(z => { const s = z.summary || {}; return `<li><span class="what"><b>${esc(z.zip_name)}</b><br>
-        <span class="small">${esc(fwhen(z.dropped_at))} · format ${z.format}${s.parked !== undefined ? ` · ${s.parked} parked${s.unchanged ? `, ${s.unchanged} unchanged` : ""}` : ""}${s.floor ? (s.floor.ok ? (s.floor.skipped ? " · floor already had it" : ` · floor: version ${esc(s.floor.version)}`) : " · floor not loaded") : ""}${(s.machines || []).length ? ` · ${s.machines.length} machine file${s.machines.length === 1 ? "" : "s"}` : ""}</span></span>
-        <span class="tag ${!z.finished_at ? "st-flag" : (s.problems || []).length ? "st-flag" : "st-made"}">${!z.finished_at ? "Didn’t finish" : (s.problems || []).length ? `${s.problems.length} problem${s.problems.length === 1 ? "" : "s"}` : "Done"}</span></li>`; }).join("")}</ul>`) : ""}`;
+        <span class="fine">${esc(fwhen(z.dropped_at))} · format ${z.format}${s.parked !== undefined ? ` · ${s.parked} parked${s.unchanged ? `, ${s.unchanged} unchanged` : ""}` : ""}${s.floor ? (s.floor.ok ? (s.floor.skipped ? " · floor already had it" : ` · floor: version ${esc(s.floor.version)}`) : " · floor not loaded") : ""}${(s.machines || []).length ? ` · ${s.machines.length} machine file${s.machines.length === 1 ? "" : "s"}` : ""}</span></span>
+        <span class="tag ${!z.finished_at ? "warn" : (s.problems || []).length ? "warn" : "ok"}">${!z.finished_at ? "Didn’t finish" : (s.problems || []).length ? `${s.problems.length} problem${s.problems.length === 1 ? "" : "s"}` : "Done"}</span></li>`; }).join("")}</ul>`) : ""}`;
     wireFolds($("waiting"));
     document.querySelectorAll("[data-replace]").forEach(b => b.onclick = async () => {
-      if (!confirm("Replace the file in the library with this one? OneDrive keeps the old one in its version history.")) return;
+      if (!(await SFLook.ask("Replace the file in the library with this one? OneDrive keeps the old one in its version history.", { yes: "Replace it" }))) return;
       const r = await db.rpc("parked_replace_ok", { p_id: b.dataset.replace });
-      if (r.error) alert(friendly(r.error));
+      if (r.error) await SFLook.tell(friendly(r.error));
       await loadWaiting();
     });
   }
@@ -1057,15 +978,15 @@ if (typeof document !== "undefined") (function () {
   let fileRows = [], filesReady = false;
   async function loadFiles() {
     const r = await db.from("machine_files").select("*").order("uploaded_at", { ascending: false }).limit(100);
-    if (r.error) { filesReady = false; $("files").innerHTML = `<h3>Machine files</h3><p class="small">${esc(/machine_files|schema cache|does not exist|PGRST20|42P01/i.test(String(r.error.message) + String(r.error.code)) ? "Not set up in the database yet: machine_files.sql hasn’t run." : friendly(r.error))}</p>`; return; }
+    if (r.error) { filesReady = false; $("files").innerHTML = `<h3>Machine files</h3><p class="fine">${esc(/machine_files|schema cache|does not exist|PGRST20|42P01/i.test(String(r.error.message) + String(r.error.code)) ? "Not set up in the database yet: machine_files.sql hasn’t run." : friendly(r.error))}</p>`; return; }
     fileRows = r.data || []; filesReady = true; renderFiles();
   }
   function fileStatus(f) {
     const byRev = (id) => (fileRows.find(x => x.id === id) || {}).rev;
-    if (f.replaced_by) return [`Replaced by r${byRev(f.replaced_by) || "?"}${f.picked_up_at ? ", after the machine got it" : ""}`, "st-flag"];
-    if (f.picked_up_at) return [`On the ${MACH[f.machine]} since ${fday(f.picked_up_at)}`, "st-made"];
-    if (f.stored_at) return [`Waiting for the ${MACH[f.machine]}`, "st-stuck"];
-    return ["Didn’t finish uploading: send it again", "st-flag"];
+    if (f.replaced_by) return [`Replaced by r${byRev(f.replaced_by) || "?"}${f.picked_up_at ? ", after the machine got it" : ""}`, "warn"];
+    if (f.picked_up_at) return [`On the ${MACH[f.machine]} since ${fday(f.picked_up_at)}`, "ok"];
+    if (f.stored_at) return [`Waiting for the ${MACH[f.machine]}`, "wait"];
+    return ["Didn’t finish uploading: send it again", "warn"];
   }
   function renderFiles() {
     if (!filesReady) return;
@@ -1074,20 +995,20 @@ if (typeof document !== "undefined") (function () {
     const job = keep("fJob") || (current && current.job) || "", prevMachine = keep("fMachine");
     const wasAssembly = !!($("fAssembly") && $("fAssembly").checked);
     $("files").innerHTML = `<h3>Machine files</h3>
-      <p class="small">Send a Dragon part file, a STEP file or a program to a machine by hand, outside a zip. On the Bend-Tech they’re filed by hundreds › job › item, with each item’s whole assembly beside its parts. Each machine gets them with its own login on its own computer (machine.html). Once a machine has a file, it’s cleared from the app’s storage; the record below stays. A new file for the same part is the next revision.</p>
+      <details class="about"><summary>What this is</summary><p>Send a Dragon part file, a STEP file or a program to a machine by hand, outside a zip. On the Bend-Tech they’re filed by hundreds › job › item, with each item’s whole assembly beside its parts. Each machine gets them with its own login on its own computer (machine.html). Once a machine has a file, it’s cleared from the app’s storage; the record below stays. A new file for the same part is the next revision.</p></details>
       <div class="fform">
         <div><label for="fJob">Job</label><input type="text" id="fJob" placeholder="PROJ-00451" value="${esc(job)}"></div>
         <div><label for="fItem">Item</label><input type="text" id="fItem" list="fItems" placeholder="TA-02" value="${esc(keep("fItem"))}"><datalist id="fItems">${[...new Set(items)].map(i => `<option value="${esc(i)}">`).join("")}</datalist></div>
         <div><label for="fMachine">Machine</label><select id="fMachine"><option value="bendtech">Bend-Tech (.btdp, STEP, DXF)</option><option value="homag">Homag router (.mprx)</option></select></div>
         <div><label for="fPart">Part</label><input type="text" id="fPart" placeholder="Leg Long, or Program" value="${esc(keep("fPart"))}">
-          <label class="small" style="font-weight:500"><input type="checkbox" id="fAssembly"${wasAssembly ? " checked" : ""}> This is the whole assembly</label></div>
+          <label class="fine" style="font-weight:500"><input type="checkbox" id="fAssembly"${wasAssembly ? " checked" : ""}> This is the whole assembly</label></div>
         <div style="grid-column:1/-1"><label for="fNote">What it is, or what changed</label><input type="text" id="fNote" style="width:100%" placeholder="Cope to X per STEP file" value="${esc(keep("fNote"))}"></div>
-        <div style="grid-column:1/-1"><label for="fFiles">Files</label><input type="file" id="fFiles" multiple accept=".btdp,.step,.stp,.dxf,.mprx,.mpr"> <span class="small">Several files at once: each file’s own name is its part.</span></div>
+        <div style="grid-column:1/-1"><label for="fFiles">Files</label><input type="file" id="fFiles" multiple accept=".btdp,.step,.stp,.dxf,.mprx,.mpr"> <span class="fine">Several files at once: each file’s own name is its part.</span></div>
       </div>
-      <div class="ctl" style="margin-top:12px"><button class="go" id="fSend">Send to the machine</button><span id="fMsg" class="small"></span></div>
+      <div class="ctl" style="margin-top:12px"><button class="go" id="fSend">Send to the machine</button><span id="fMsg" class="fine"></span></div>
       ${fileRows.length ? fold("sent", plural(fileRows.length, "file sent", "files sent"), "newest first", (() => { const b = fileRows.filter(f => !f.stored_at && !f.replaced_by && !f.picked_up_at).length; return b ? plural(b, "didn’t finish uploading", "didn’t finish uploading") : ""; })(), `<ul class="taught">${fileRows.map(f => { const [t, c] = fileStatus(f); return `<li><span class="what"><b>${esc(f.file_name)}</b><br>
-        <span class="small">${esc(MACH[f.machine])} · revision ${f.rev} · sent ${esc(fday(f.uploaded_at))}${f.note ? " · " + esc(f.note) : ""}${f.picked_up_at && !f.cleared_at ? " · still in storage" : ""}</span></span>
-        <span class="tag ${c}">${esc(t)}</span>${f.picked_up_at && !f.cleared_at ? `<button class="link" data-clear="${esc(f.id)}">Clear it</button>` : ""}</li>`; }).join("")}</ul>`) : `<p class="small">Nothing sent yet.</p>`}`;
+        <span class="fine">${esc(MACH[f.machine])} · revision ${f.rev} · sent ${esc(fday(f.uploaded_at))}${f.note ? " · " + esc(f.note) : ""}${f.picked_up_at && !f.cleared_at ? " · still in storage" : ""}</span></span>
+        <span class="tag ${c}">${esc(t)}</span>${f.picked_up_at && !f.cleared_at ? `<button class="link" data-clear="${esc(f.id)}">Clear it</button>` : ""}</li>`; }).join("")}</ul>`) : `<p class="fine">Nothing sent yet.</p>`}`;
     wireFolds($("files"));
     if (prevMachine) $("fMachine").value = prevMachine;
     const syncPart = () => { const a = $("fAssembly").checked; $("fPart").disabled = a; if (a) $("fPart").value = "Assembly"; };

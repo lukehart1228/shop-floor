@@ -1,0 +1,242 @@
+/* Production: the one look (26 Dec 2026). Every page loads this sheet and draws from it; test_one_look.js fails a page
+   that brings its own colours, text sizes or corners, or that draws a part named here again.
+   <html class="floor"> is for tablets and the Delivery phone (bigger), <html class="office"> for the office pages (denser):
+   the same parts, two sizes. To change the lettering everywhere, change --font.
+
+   Text      --t0 a caption on a picture or a chart · --t1 small print · --t2 second line · --t3 body · --t4 card title · --t5 page title · --t6 big number · --t7 the count
+   Corners   --r1 tags · --r2 everything else · --r3 pills and bars · --r4 boxes over the page
+   Space     4 · 8 · 12 · 16 · 24
+   Colour    navy and cream carry it. Turquoise means complete, always with dark text. Orange is for what needs someone:
+             flags, work stopped, and the one main button on a floor screen. No red, no other colour. */
+/* Open Sans, the company's lettering: copyright 2020 The Open Sans Project Authors, SIL Open Font License 1.1 (openfontlicense.org). Kept here so nothing is fetched from Google */
+@font-face{font-family:"Open Sans"; src:url(open-sans.woff2) format("woff2"); font-weight:300 800; font-display:swap}
+:root{
+  color-scheme:light;
+  --font:"Open Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --navy:#181D2E; --navy2:#2C324B; --navy3:#454C69;
+  --orange:#ED5E0F; --orange-ink:#B5420A; --orange-deep:#C94E0A;
+  --teal:#00B4B2; --teal-ink:#006D6B; --teal-bg:#DFF4F3; --teal-line:#9EDCDA;
+  --cream:#FAF8F0; --white:#FFFFFF; --saw:#FFF4D5; --saw-line:#F0DDA6; --sand:#F1EDDF; --track:#E9E3D1; --line:#E6DFCA; --edge:#9B957E;
+  --ink:#181D2E; --sub:#645B4D; --dim:#CFCABB;
+  --r1:4px; --r2:8px; --r3:999px; --r4:12px;
+  --shadow:0 1px 3px rgba(24,29,46,.07); --lift:0 14px 40px rgba(24,29,46,.24); --rise:0 -6px 18px rgba(24,29,46,.09);
+  --ease:cubic-bezier(.22,.61,.36,1);
+  /* the names the pages used before, so a page's own rules keep working */
+  --midnight:var(--navy); --midnight2:var(--navy2); --paper:var(--cream); --ink2:var(--sub); --sawdust:var(--saw); --gray:#C2BAA0; --warn:var(--ink); --warn-bg:var(--saw);
+}
+html.floor{--t0:12px; --t1:14px; --t2:16px; --t3:18px; --t4:20px; --t5:27px; --t6:36px; --t7:64px; --h:52px; --hs:44px; --pad:16px}
+html.office{--t0:12px; --t1:13px; --t2:14.5px; --t3:16px; --t4:18px; --t5:25px; --t6:32px; --t7:56px; --h:42px; --hs:36px; --pad:14px}
+@media (max-width:699px){html.office{--t1:14px; --t2:15px; --t3:16px; --t4:18px; --t5:24px; --h:46px; --hs:44px}}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0; background:var(--cream); color:var(--ink)}
+body{font-family:var(--font); font-size:var(--t3); line-height:1.4; -webkit-tap-highlight-color:transparent; font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit; color:inherit}
+button{cursor:pointer; touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--orange); outline-offset:2px}
+[hidden]{display:none!important}
+img{max-width:100%}
+.vh{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}      /* read out, not drawn */
+a{color:var(--orange-ink)}
+h1,h2,h3,h4{margin:0; line-height:1.2; letter-spacing:-.2px}
+h1{font-size:var(--t5); font-weight:800}
+h2{font-size:var(--t4); font-weight:700}
+h3{font-size:var(--t3); font-weight:700}
+svg.ic{display:block; width:1.35em; height:1.35em; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
+.num,.n{font-variant-numeric:tabular-nums}
+.sub{color:var(--sub); margin:2px 0 14px; font-size:var(--t2)}
+.meta2,.muted,.fine{color:var(--sub); font-size:var(--t2)}
+.fine{font-size:var(--t1)}
+/* a job is its PROJ number, then its name, in that order everywhere: the shop talks in project numbers */
+.pid{font-weight:800; white-space:nowrap} .jname{font-weight:500}
+h1 .jname,h1 small{margin-left:4px; font-size:var(--t4); font-weight:600; letter-spacing:0}
+h2.sec{font-size:var(--t3); font-weight:700; margin:24px 0 8px; display:flex; align-items:baseline; gap:8px}
+h2.sec .c,.sec .meta2{font-weight:600; color:var(--sub); font-size:var(--t2)}
+
+/* ---- buttons: .go is the one main thing to do · .btn anything else · .btn.dark a strong second · .link words only ---- */
+.go,.btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:var(--h); padding:6px 18px; border-radius:var(--r2); font-weight:700; font-size:var(--t3); line-height:1.2; text-align:center; border:1px solid var(--navy); background:var(--white); color:var(--ink); text-decoration:none; transition:background .15s var(--ease)}
+.go{background:var(--orange); border-color:var(--orange); color:var(--white); font-size:max(var(--t3),18.7px)}
+.go:hover{background:var(--orange-deep); border-color:var(--orange-deep)}
+.btn:hover{background:var(--sand)}
+.btn.dark,html.office .go{background:var(--navy); border-color:var(--navy); color:var(--white); font-size:var(--t3)}
+.btn.dark:hover,html.office .go:hover{background:var(--navy2)}
+html.office .go.hot{background:var(--orange); border-color:var(--orange); font-size:max(var(--t3),18.7px)}
+html.office .go.hot:hover{background:var(--orange-deep)}
+.btn.quiet{border-color:var(--line)}
+.btn.sm,.go.sm{min-height:var(--hs); padding:4px 14px; font-size:var(--t2)}
+.go:disabled,.btn:disabled,html.office .go:disabled,.go[aria-disabled="true"],html.office .go[aria-disabled="true"]{background:var(--track); border-color:var(--track); color:var(--sub); opacity:1}      /* aria-disabled: grey, but it can be pressed, and .lacks says what's missing */
+.wide{width:100%}
+.link{background:none; border:0; padding:6px 2px; min-height:var(--hs); color:var(--sub); font-weight:600; font-size:var(--t2); text-decoration:underline; text-underline-offset:3px; text-align:left}
+.link:hover{color:var(--ink)}
+.btns,.rowbtns{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px}
+.back{display:inline-flex; align-items:center; gap:6px; min-height:var(--h); padding:0 16px 0 8px; border:1px solid var(--navy); border-radius:var(--r2); background:var(--white); font-weight:700; font-size:var(--t3); white-space:nowrap}
+.back:hover{background:var(--sand)} a.back{color:var(--ink); text-decoration:none}
+.step{display:grid; place-items:center; width:64px; height:64px; padding:0; border-radius:50%; border:1px solid var(--gray); background:var(--sand); font-size:var(--t6); font-weight:600; line-height:1}
+.step:active{background:var(--track)}
+.step:disabled{opacity:.35}
+
+/* ---- tags ---- */
+.tag,.rchip,.st{display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:2px 8px; border-radius:var(--r1); border:1px solid var(--edge); background:var(--white); font-size:var(--t1); font-weight:700; line-height:1.35; white-space:nowrap}
+.tag svg.ic,.flagtag svg.ic,.stoptag svg.ic{width:1.1em; height:1.1em}
+.tag.dark{background:var(--navy); border-color:var(--navy); color:var(--white)}
+.tag.ok,.st.ok{background:var(--teal-bg); border-color:var(--teal-line)}
+.tag.quiet,.st.quiet{border-color:var(--line); color:var(--sub)}
+.tag.wait{border-style:dashed; color:var(--sub)}
+.tag.warn{background:var(--saw); border-color:var(--saw-line)}
+.pill{display:inline-flex; align-items:center; padding:3px 12px; border-radius:var(--r3); background:var(--navy); color:var(--white); font-size:var(--t1); font-weight:700; white-space:nowrap}
+.pill.off{background:var(--sand); color:var(--sub)}
+.flagtag,.stoptag{display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:2px 9px 2px 7px; border-radius:var(--r1); font-size:var(--t1); font-weight:700; line-height:1.35; background:var(--saw); color:var(--ink)}
+.flagtag svg.ic,.stoptag svg.ic,.band svg.ic,.banner>svg.ic{color:var(--orange-deep); fill:var(--orange)}
+.flagtag.critical{background:var(--orange)} .flagtag.critical svg.ic{color:var(--ink); fill:var(--ink)}
+.flagtag.priority{box-shadow:inset 0 0 0 1.5px var(--orange)}
+.badge{display:inline-grid; place-items:center; min-width:21px; height:21px; padding:0 6px; border-radius:var(--r3); background:var(--orange); color:var(--ink); font-size:var(--t1); font-weight:800; line-height:1}
+.badge.quiet{background:var(--sand); color:var(--sub)}
+.ktag{font-size:var(--t1); font-weight:700; color:var(--sub)}
+
+/* ---- strips and messages across a page ---- */
+.band,.banner{display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:11px 16px; margin:0 0 12px; border-radius:var(--r2); background:var(--saw); font-weight:700; font-size:var(--t3)}
+.band small,.banner small{font-weight:400; font-size:var(--t2); color:var(--sub); margin-left:auto}
+.band>svg.ic,.banner>svg.ic{width:20px; height:20px} .band>span{flex:1 1 0; min-width:min(100%,220px)}
+.band.critical{background:var(--orange)} .band.critical svg.ic{color:var(--ink); fill:var(--ink)} .band.critical small{color:var(--ink)}
+.band.priority{box-shadow:inset 0 0 0 1.5px var(--orange)}
+.band.stop{background:var(--saw); box-shadow:inset 0 0 0 2px var(--orange)}
+.band.info,.banner.info{background:var(--sand); font-weight:600}
+.band.ok,.banner.ok{background:var(--teal-bg)}
+.banner{display:block; font-weight:600} .banner b{font-weight:700} .banner small{display:block; margin:0; font-weight:400}
+.bad,.good{margin:10px 0; padding:12px 16px; border-radius:var(--r2); background:var(--saw)} .good{background:var(--teal-bg)} .bad p,.good p{margin:0 0 6px} .bad p:last-child,.good p:last-child{margin:0}      /* something went wrong · it worked */
+.empty{padding:34px 20px; text-align:center; color:var(--sub); background:var(--white); border:1px solid var(--line); border-radius:var(--r2)}
+.empty b{display:block; color:var(--ink); font-size:var(--t4); margin-bottom:4px}
+.toast{position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:16px; max-width:min(92vw,680px); padding:10px 20px; min-height:52px; background:var(--navy); color:var(--white); border-radius:var(--r2); font-weight:600; font-size:var(--t3); box-shadow:var(--lift); animation:sfup .2s var(--ease)}
+.toast button{min-height:44px; padding:0 18px; margin-right:-10px; border:1px solid var(--navy3); border-radius:var(--r1); background:none; color:var(--white); font-weight:700}
+@keyframes sfup{from{opacity:0; transform:translate(-50%,10px)}}
+
+/* ---- white panels, lists, tables ---- */
+.card,.panel{background:var(--white); border:1px solid var(--line); border-radius:var(--r2); padding:var(--pad) calc(var(--pad) + 2px); margin:0 0 12px}
+.card>h2:first-child,.panel>h2:first-child{margin-bottom:8px}
+.list{background:var(--white); border:1px solid var(--line); border-radius:var(--r2); overflow:hidden; margin:0 0 12px}
+.list>*{border-top:1px solid var(--line)} .list>:first-child{border-top:0}
+.lrow{display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; min-height:var(--h); padding:8px 16px; width:100%; text-align:left}
+.li{background:var(--white); border:1px solid var(--line); border-radius:var(--r2); padding:14px 16px; margin:0 0 10px}
+.li-top{display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center}
+.li-top .st{margin-left:auto}
+.msg{margin-top:8px; font-size:var(--t3)}
+.msg-meta{color:var(--sub); font-size:var(--t1); font-weight:600; margin-top:2px}
+.msg.answer,.msg.office_note{background:var(--sand); border-radius:var(--r2); padding:10px 12px}
+.tw,.scroll{overflow-x:auto}
+.tw{background:var(--white); border:1px solid var(--line); border-radius:var(--r2); margin:0 0 12px}
+.bar{display:block; height:10px; border-radius:var(--r3); background:var(--track); overflow:hidden}
+.bar i{display:block; height:100%; background:var(--navy); transition:width .35s var(--ease)}
+.bar i.full,.done>.bar i{background:var(--teal)}
+
+/* ---- choosing ---- */
+.seg{display:inline-flex; max-width:100%; border:1px solid var(--navy); border-radius:var(--r2); overflow:hidden; background:var(--white)}
+.seg button{flex:1 1 auto; min-height:calc(var(--h) - 2px); padding:0 18px; border:0; background:none; font-weight:700; white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"],.seg button[aria-current="true"]{background:var(--navy); color:var(--white)}
+.tabs{display:flex; gap:26px; overflow-x:auto; scrollbar-width:none} .tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none; display:flex; align-items:center; gap:8px; min-height:var(--h); padding:0; border:0; border-bottom:4px solid transparent; border-top:4px solid transparent; background:none; color:var(--sub); font-weight:700; font-size:var(--t4); white-space:nowrap}
+.tabs button small{font-size:var(--t2); font-weight:600}
+.tabs button[aria-current="true"],.tabs button[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--orange)}
+.chk{display:flex; gap:12px; align-items:flex-start; padding:12px 14px; margin-top:12px; border:1px solid var(--line); border-radius:var(--r2); background:var(--white); font-weight:600; cursor:pointer}
+input[type=checkbox],input[type=radio]{accent-color:var(--navy)}
+.chk input{flex:none; width:24px; height:24px; margin:1px 0 0}
+.chk small{display:block; font-weight:400; color:var(--sub); font-size:var(--t2)}
+
+.chips{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px}
+.chip{min-height:var(--hs); padding:4px 14px; border:1px solid var(--edge); border-radius:var(--r3); background:var(--white); font-size:var(--t2); font-weight:600}
+.chip[aria-pressed="true"]{background:var(--navy); border-color:var(--navy); color:var(--white)}
+
+/* ---- typing ---- */
+label.f,.f{display:block; font-weight:700; font-size:var(--t2); margin:14px 0 5px} .f .meta2{font-weight:400}
+.in,textarea.in,select.in{width:100%; min-height:var(--h); padding:9px 12px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); font-size:max(var(--t3),16px)}
+textarea.in{min-height:96px; resize:vertical; line-height:1.4}
+.in::placeholder{color:var(--edge)}
+.in:disabled{background:var(--sand)}
+/* a form that can't go yet: what it still needs, just above its send button, and .miss on each box it means */
+.lacks{margin:14px 0 0; padding:10px 14px; border-radius:var(--r2); background:var(--saw); font-weight:700} .lacks:empty{display:none} .lacks ul{margin:4px 0 0; padding-left:20px; font-weight:400}
+input.miss,select.miss,textarea.miss{border-color:var(--orange)!important; background:var(--saw)!important; box-shadow:0 0 0 1px var(--orange)}
+
+.form{display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; align-items:end}
+.form label{display:flex; flex-direction:column; gap:5px; font-size:var(--t2); font-weight:600}
+.form input,.form select,.form textarea,.pickbox{width:100%; min-height:var(--h); padding:7px 10px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); font-size:var(--t3)}
+.form textarea{min-height:84px} .form input[type=checkbox]{width:22px; min-height:22px}
+.pickbox{width:auto; max-width:100%}
+
+.about{margin:6px 0 12px; font-size:var(--t1); color:var(--sub)} .about>summary{display:inline-block; padding:4px 0; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; list-style:none} .about>summary::-webkit-details-marker{display:none} .about p{margin:4px 0 8px; max-width:90ch}      /* the long explanation, a tap away */
+
+/* ---- a place to drop a file ---- */
+.drop{display:block; width:100%; margin:4px 0 0; padding:18px; border:2px dashed var(--gray); border-radius:var(--r2); background:var(--white); text-align:center; cursor:pointer} .drop b{display:block} .drop span{font-size:var(--t1); color:var(--sub)}
+.drop:hover{border-color:var(--navy)} .drop.over{border-color:var(--orange); background:var(--saw)} .drop:focus-within{outline:3px solid var(--orange); outline-offset:2px}
+
+/* ---- numbers in columns ---- */
+.nums{width:100%; border-collapse:collapse; font-size:var(--t2)}
+.nums th,.nums td{padding:9px 12px; border-top:1px solid var(--line); text-align:right; white-space:nowrap}
+.nums th{font-size:var(--t1); font-weight:600; color:var(--sub)} .nums thead th,.nums tr:first-child th{border-top:0}
+.nums th:first-child,.nums td:first-child,.nums .l{text-align:left} .nums th:first-child,.nums td:first-child{padding-left:16px} .nums td.wrap{white-space:normal; min-width:200px}
+.nums tr.click{cursor:pointer} .nums tr.click:hover td{background:var(--cream)} .nums tr.open td,.nums tr.sel td{background:var(--saw)}
+.nums tr.subtot td{background:var(--cream); font-weight:700} .nums tr.grand td{font-weight:800; font-size:var(--t3)} .nums tr.off td,.nums tr.mistake td{color:var(--sub); text-decoration:line-through}
+.nums td input,.nums td select{width:100%; min-height:38px; padding:4px 8px; border:1px solid var(--edge); border-radius:var(--r1); background:var(--white)} .nums td input{text-align:right}
+.stats{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; margin-bottom:12px}
+.stat{padding:12px 16px; border:1px solid var(--line); border-radius:var(--r2); background:var(--white)}
+.stat .o{font-size:var(--t1); font-weight:600; color:var(--sub)} .stat .t{font-size:var(--t5); font-weight:800; line-height:1.25} .stat .s{margin-top:2px; font-size:var(--t1); color:var(--sub)}
+
+/* ---- a job in one sentence, then its facts (the office's job page, Job status) ---- */
+.say{margin:0 0 12px} .say p{margin:0; font-size:calc(var(--t4) + 1px); line-height:1.4; font-weight:600} .say small{color:var(--sub); font-size:var(--t1)}
+.facts{display:flex; flex-wrap:wrap; margin:0 0 14px; border:1px solid var(--line); border-radius:var(--r2); background:var(--white); overflow:hidden}
+.fact{padding:9px 16px; border-left:1px solid var(--line)} .fact:first-child{border-left:0} .fact small{display:block; font-size:var(--t1); color:var(--sub)} .fact b{font-weight:700}
+@media (max-width:560px){.fact{display:flex; flex:1 1 100%; align-items:baseline; justify-content:space-between; gap:14px; border-left:0; border-top:1px solid var(--line)} .fact:first-child{border-top:0} .fact b{text-align:right}}
+
+/* ---- one page of the office: its name and its tabs along the top. In the office's frame .alone is hidden (sfEmbed) ---- */
+.pagehead{position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; align-items:center; gap:0 30px; padding:0 28px; background:var(--cream)}
+.pagehead .hrow{display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; min-height:62px} .pagehead h1{white-space:nowrap}
+.pagehead .tabs{align-self:stretch; flex:1 1 auto} .pagehead .tabs button{min-height:62px; font-size:var(--t3)} .pagehead .tabs button .badge{margin-left:2px}
+.tabs .setupbtn{margin-left:auto} .tabs button.back{align-self:center; min-height:var(--hs); padding:0 14px 0 8px; border:1px solid var(--navy); color:var(--ink); font-size:var(--t2)} .tabs .ttl{align-self:center; font-weight:700; font-size:var(--t4); white-space:nowrap}
+.pagehead .me{margin-left:auto; font-size:var(--t1); color:var(--sub)} .pagehead .me button,.pagehead .me a{padding:4px; border:0; background:none; color:inherit; font-weight:600; text-decoration:underline; text-underline-offset:3px}
+.pagehead .do{display:flex; gap:8px; margin-left:auto} .pagehead .do:empty{display:none}
+html:not(.sf-embedded) .pagehead .hrow{flex:1 1 100%}
+.row{display:flex; flex-wrap:wrap; align-items:center; gap:10px} .row.end{justify-content:flex-end} .grow{flex:1 1 240px; min-width:0}
+.titlerow{display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-bottom:12px}
+@media (max-width:899px){.sf-embedded .pagehead h1{display:none} .pagehead{padding:0 14px; gap:0 18px} .sf-embedded .pagehead .hrow{min-height:0}}
+
+/* the page can't run: not set up, or the wrong key */
+.alarm{width:min(560px,calc(100vw - 32px)); margin:9vh auto 0; padding:26px 28px; border-radius:var(--r4); background:var(--navy); color:var(--white)} .alarm h2{margin-bottom:8px} .alarm p{margin:0; color:var(--dim)}
+
+/* ---- signing in: the same box on every page ---- */
+.signin{grid-column:1 / -1; justify-self:center; align-self:start; width:min(420px,calc(100vw - 32px)); height:max-content; margin:9vh auto 0; padding:26px 28px 28px; border:1px solid var(--line); border-radius:var(--r4); background:var(--white)}
+.signin h1,.signin h2,.signin h3{margin:0; font-size:var(--t5); font-weight:800; line-height:1.2} .signin .sub{margin:4px 0 0} .signin .form{display:block; margin:0}
+.signin label{display:block; margin:16px 0 0; font-size:var(--t2); font-weight:700} .signin input{display:block; width:100%; min-height:var(--h); margin-top:6px; padding:9px 12px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); font-weight:400}
+.signin .go{width:100%; margin-top:20px} .signin .banner,.signin .bad{margin:14px 0 0}
+
+/* ---- boxes over the page ---- */
+.ovl{position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(24,29,46,.55); animation:sffade .16s var(--ease)}
+.mdl{width:100%; max-width:620px; max-height:92vh; overflow:auto; background:var(--cream); border-radius:var(--r4); padding:22px 24px; box-shadow:var(--lift); animation:sfrise .2s var(--ease)}
+.mdl h3{font-size:calc(var(--t4) + 3px); font-weight:800}
+.mdl-btns{display:flex; gap:10px; margin-top:20px} .mdl>.mdl-btns:last-child{position:sticky; bottom:-22px; z-index:1; margin:14px -24px -22px; padding:12px 24px 22px; background:var(--cream)} .mdl-btns>*{flex:1 1 0; min-height:calc(var(--h) + 4px)}
+.askbox{z-index:90} .askbox .mdl{max-width:480px} .askbox .sub{margin:6px 0 0; white-space:pre-line} .askbox label{display:block; margin:14px 0 6px} .askbox input{width:100%}
+@keyframes sffade{from{opacity:0}} @keyframes sfrise{from{opacity:0; transform:translateY(14px)}}
+
+/* ---- photos ---- */
+.phs{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+.ph{position:relative; flex:none; width:100px; height:100px; padding:0; border:1px solid var(--line); border-radius:var(--r2); overflow:hidden; background:var(--sand)}
+.ph img{display:block; width:100%; height:100%; object-fit:cover}
+.ph .cap{position:absolute; inset:auto 0 0; padding:2px 6px; background:rgba(24,29,46,.8); color:var(--white); font-size:var(--t0); font-weight:600; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ph .x{position:absolute; top:4px; right:4px; width:32px; height:32px; padding:0; border:0; border-radius:50%; background:rgba(24,29,46,.85); color:var(--white); font-weight:700; font-size:var(--t4); line-height:1}
+.ph.nofile{display:flex; align-items:center; justify-content:center; padding:6px; text-align:center; font-size:var(--t0); color:var(--sub)}
+.addph{display:flex; align-items:center; gap:10px; width:100%; min-height:var(--h); margin-top:12px; padding:8px 16px; border:1.5px dashed var(--edge); border-radius:var(--r2); background:var(--white); font-weight:700; text-align:left}
+.addph small{font-weight:400; color:var(--sub); font-size:var(--t2)}
+.viewer{width:100%; max-width:960px; max-height:94vh; overflow:auto; padding:14px; background:var(--navy); color:var(--white); border-radius:var(--r4)}
+.viewer img{display:block; max-width:100%; max-height:74vh; margin:0 auto; border-radius:var(--r2)}
+.viewer .vcap{margin:12px 2px 0} .viewer .vcap small{display:block; color:var(--dim); font-size:var(--t2)}
+.viewer button{background:var(--navy2); border:0; color:var(--white); border-radius:var(--r2); font-weight:700; min-height:var(--h); padding:0 18px}
+
+/* ---- the shop's table and truck, drawn by sf-holidays.js: a tablet's celebrations, and the office's look at each holiday ---- */
+.shoptable svg{display:block; width:190px; height:101px; margin:0 auto; overflow:visible} .shoptable svg.hs{height:125px}
+.shoptruck .trk{position:relative; width:270px; height:106px} .shoptruck svg{display:block; width:100%; height:100%; overflow:visible} .shoptruck i{position:absolute; left:42px; top:22px; width:116px; height:34px; background:var(--orange); -webkit-mask:var(--pdlogo) center/contain no-repeat; mask:var(--pdlogo) center/contain no-repeat}
+
+/* ---- the test app's bar sits above everything, in the header's own colours (the site block draws it) ---- */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important; transition:none!important}}
+@media print{.rail,.leftmenu,.bottombar,.toast{display:none!important}}
+/* the company's name as a shape, kept here so it's there the moment a page opens: a mask, coloured by whatever wears it */
+:root{--pdlogo:url(data:image/png;base64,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)}

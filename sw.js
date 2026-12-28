@@ -1,5 +1,5 @@
 /* Shop Floor — lets the app open with no Wi-Fi.
-   Pages, and the shop's own scripts and stylesheets (sf-common…js, sf-style…css):
+   Pages, and the shop's own scripts and stylesheets (sf-common…js, sf-look.css and .js):
    fetched fresh when there's a connection (so updates arrive), the saved copy when
    there isn't. Libraries from the CDN, fonts and icons: saved copy first.
    Database requests are never touched — the app handles those itself.
@@ -148,13 +148,15 @@ const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png",
 // 12 Dec: the lumber page and its two scripts, so the lumber tablet opens with no signal even before it has opened them once.
 // Saved one by one at install when GitHub has them; one that's missing never holds the install up. (A renamed shared script
 // is named here too.)
-const LUMBER = ["./lumber.html", "./sf-lumber.js", "./sf-common-2026-11-17.1.js"];
+const LUMBER = ["./lumber.html", "./sf-lumber.js", "./sf-common.js"];
+// 26 Dec: the one look every page draws with (its stylesheet, drawings and lettering), and the holidays' drawings, saved the same way.
+const LOOK = ["./sf-look.css", "./sf-look.js", "./open-sans.woff2", "./sf-holidays.js"];
 // Pages taken off GitHub for good (the kit's testing/RETIRED_PAGES; test_sw_assets.js checks the two lists agree).
 const RETIRED = ["upload.html", "lab.html", "step.html"];
 const retired = (url) => RETIRED.some((p) => url.pathname.endsWith("/" + p));
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES).then(() => Promise.all(LUMBER.map((f) => c.add(f).catch(() => null)))))
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES).then(() => Promise.all(LOOK.concat(LUMBER).map((f) => c.add(f).catch(() => null)))))
     .then(() => self.skipWaiting()));
 });
 

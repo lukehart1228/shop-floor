@@ -1,330 +1,150 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#181D2E">
 <title>Office · Production</title>
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="sf-style-2026-10-20.1.css">   <!-- the colours and the scale: one sheet for every page (20 Oct) -->
+<link rel="stylesheet" href="sf-look.css" onerror="var l=this;setTimeout(function(){l.replaceWith(l.cloneNode())},3000)">
 <style>
-  *{box-sizing:border-box}
-  html,body{margin:0; background:var(--paper); color:var(--midnight)}
-  body{font-family:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; font-size:17px; line-height:1.45}
-  button{font:inherit; color:inherit; cursor:pointer}
-  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--bright); outline-offset:2px}
-  .num{font-family:'Barlow Condensed',sans-serif; font-variant-numeric:tabular-nums}
-  [hidden]{display:none!important}
+  /* The office's own layout. Colours, lettering, buttons, tags, lists and boxes come from sf-look.css; only where things
+     sit on these screens is here (test_one_look.js holds this page to that). */
+  html.is-test{--bar:26px}
+  #app{--bar0:var(--bar,0px); display:grid; grid-template-columns:212px minmax(0,1fr); min-height:calc(100vh - var(--bar0))}
 
-  /* the header: one row — brand, the tabs, who's signed in */
-  .top{position:sticky; top:0; z-index:10; background:var(--midnight); color:var(--sawdust); padding:0 24px}
-  .top-row{display:flex; align-items:center; gap:14px; min-height:50px}
-  .brand{font-family:'Barlow Condensed',sans-serif; font-weight:700; letter-spacing:.14em; color:var(--orange); font-size:17px}
-  .place{font-weight:600; font-size:18px}
-  .who{margin-left:auto; font-size:15px; color:#CFC9B8; white-space:nowrap}
-  .who b{color:var(--sawdust)}
-  .lockbtn{background:#2C3348; border:none; color:var(--sawdust); border-radius:8px; padding:6px 14px; font-weight:600; font-size:15px}
-  .tabs{display:flex; gap:2px; overflow-x:auto; align-self:stretch; min-width:0; flex:0 1 auto; scrollbar-width:none}
-  .tab{background:none; border:none; color:var(--dim); padding:0 13px; font-weight:600; border-top:4px solid transparent; border-bottom:4px solid transparent; white-space:nowrap}
-  .tab[aria-current="true"]{color:var(--sawdust); border-bottom-color:var(--orange)}
-  .tab .n{font-family:'Barlow Condensed',sans-serif; margin-left:6px; color:var(--bright)}
-  @media (max-width: 900px){ .place{display:none} }
-  @media (max-width: 520px){ .top{padding:0 12px} .tab{padding:0 10px} .brand{display:none} main{padding:18px 14px 60px} }
+  /* the menu down the left: every page of the office, one tap each */
+  .leftmenu{position:sticky; top:var(--bar0); align-self:start; height:calc(100vh - var(--bar0)); display:flex; flex-direction:column; padding:14px 0 12px; background:var(--navy); color:var(--dim); z-index:12}
+  .leftmenu .brand{padding:4px 20px 12px; color:var(--white); font-size:var(--t4); font-weight:800}
+  .leftmenu nav{flex:1; min-height:0; overflow-y:auto; scrollbar-width:none} .leftmenu nav::-webkit-scrollbar{display:none}
+  .mitem{display:flex; align-items:center; gap:12px; width:100%; min-height:42px; padding:0 20px; border:0; background:none; color:inherit; font-size:var(--t2); font-weight:600; text-align:left; text-decoration:none; white-space:nowrap}
+  .mitem svg.ic{width:20px; height:20px} .mitem:hover{color:var(--white)}
+  .mitem[aria-current="true"]{background:var(--navy2); color:var(--white)}
+  .mitem .badge{margin-left:auto}
+  .mline{height:1px; margin:8px 20px; background:var(--navy2)}
+  .me{padding:10px 20px 0; border-top:1px solid var(--navy2); font-size:var(--t1)}
+  .me b{display:block; color:var(--white); font-size:var(--t2)} .me button{padding:5px 0; border:0; background:none; color:var(--dim); font-size:var(--t1); font-weight:600} .me button:hover{color:var(--white)}
+  .me .acts{display:flex; flex-wrap:wrap; gap:0 16px} .me .ver{margin-top:2px; opacity:.75}
+  .strip,.bottombar{display:none}
+  /* the pages in frames sit beside the menu */
+  #secs{position:fixed; top:var(--bar,0px); left:212px; right:0; bottom:0; z-index:5; background:var(--cream)} #secs iframe{display:block; width:100%; height:100%; border:0}
+  html.in-section,html.in-section body{overflow:hidden}
 
-  main{max-width:1160px; margin:0 auto; padding:16px 24px 80px}
+  main{min-width:0; width:100%; max-width:1360px; padding:16px 28px 40px}
+  .narrow{max-width:880px}
+  .hd{display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; min-height:48px; margin-bottom:8px} .hd .r{margin-left:auto; display:flex; gap:10px; align-items:center}
+  .hd+.sub{margin-top:-6px; max-width:80ch}
+  .sechead{display:flex; align-items:center; gap:10px; min-height:var(--hs); margin:0 0 6px} .sechead h2{font-size:var(--t3)} .sechead .btn{margin-left:auto}
+  .pidlink{padding:0; border:0; background:none; color:inherit; font-weight:800; text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--gray)} .pidlink:hover{text-decoration-color:var(--orange)}
 
-  /* Needs you */
-  .need{margin-bottom:22px}
-  .need > h2{display:flex; align-items:baseline; gap:8px; margin:0 0 6px; font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2)}
-  .need > h2 .cnt{font-family:'Barlow Condensed',sans-serif; font-size:17px; color:var(--midnight); letter-spacing:0}
-  .need > .sub{font-size:15px; margin-bottom:8px}
-  .need{scroll-margin-top:72px}
-  .need .panel{padding:8px 22px}
-  .later{margin-top:28px; border-top:1px solid var(--line); padding-top:8px}
-  .later > details{border-bottom:1px solid var(--line); padding:4px 0}
-  .later > details[open]{padding-bottom:12px}
-  h1{font-size:26px; margin:0 0 4px}
-  h2{font-size:20px; margin:0 0 4px}
-  .sub{color:var(--ink2); margin:0 0 18px; max-width:70ch}
-  .banner{border-radius:10px; padding:12px 16px; margin-bottom:16px; font-weight:600}
-  .banner.warn{background:var(--sawdust); color:var(--warn); border-left:5px solid var(--bright)}
-  .banner.ok{background:var(--teal-bg); color:var(--teal-ink)}
-  .panel{background:#fff; border:none; border-radius:10px; padding:16px 18px; margin-bottom:16px}
-  .panel[id], .setgroup, .ops-flags{scroll-margin-top:84px}
-  .jumps{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 20px}
-  .jumps button{min-height:44px}
-  .sethead{font-size:24px; margin:26px 0 4px}
-  .setsub{font-size:18px; margin:0 0 6px}
-  .opshead, .ops-flags > h2{font-size:14px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); margin:22px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line)}
-  .ops-flags{margin-top:30px}
-  .ops-flags > h2 .meta2{text-transform:none; letter-spacing:0}
-  .panel > .sub:last-child{margin-bottom:0}
-  .empty{border:1px dashed var(--gray); border-radius:12px; padding:28px 20px; text-align:center; color:var(--ink2); background:#fff}
-  .empty b{display:block; color:var(--midnight); font-size:19px; margin-bottom:4px}
-  .go{background:var(--orange); color:#fff; border:none; border-radius:9px; padding:12px 20px; font-weight:700}
-  .go:disabled{opacity:.45; cursor:default}
-  .plain{background:#fff; border:1px solid var(--gray); border-radius:9px; padding:10px 16px; font-weight:600}
-  .link{background:none; border:none; color:var(--ink2); text-decoration:underline; padding:6px}
-  .link:disabled{opacity:.3; text-decoration:none; cursor:default}
+  /* Operations: what needs you, each thing once; beside it, what's only good to know */
+  .ops{display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:0 26px; align-items:start; margin-bottom:26px} .ops>*{min-width:0}
+  .needs>.need+.need{border-top:1px solid var(--line)}
+  .nrow{display:grid; grid-template-columns:104px minmax(0,1fr) auto; gap:2px 14px; align-items:center; min-height:52px; padding:7px 12px 7px 16px} .nrow+.nrow{border-top:1px solid var(--line)}
+  .nrow .kind{font-size:var(--t1); font-weight:700; color:var(--sub)} .nrow .kind .stoptag{margin-left:-8px}
+  .nrow .main{min-width:0; line-height:1.35} .nrow .main>b,.nrow .main>.b{display:block; font-weight:600; overflow-wrap:anywhere} .nrow .main small{display:block; font-size:var(--t1); color:var(--sub)} .nrow small .jname{color:var(--ink)}
+  .nrow .acts{display:flex; align-items:center; gap:8px} .nrow .when{text-align:right; font-size:var(--t1); color:var(--sub); white-space:nowrap} .nrow .when b{color:var(--ink); font-size:var(--t3)}
+  .nrow .full{grid-column:2 / -1; padding:2px 0 8px} .nrow .phs{margin-top:4px} .nrow .ph{width:56px; height:56px} .nrow.open .ph{width:100px; height:100px}
+  .nfold>summary{display:block; padding:10px 16px 10px 134px; border-top:1px solid var(--line); font-weight:600; font-size:var(--t2); color:var(--sub); cursor:pointer; list-style:none} .nfold>summary::-webkit-details-marker{display:none} .nfold[open]>summary{border-bottom:1px solid var(--line)}
+  .know{margin-bottom:18px}
+  /* statuses for Monday (monday_status.sql): the same rows, each with its tick */
+  .mst{margin:24px 0 18px} .mst .nrow{grid-template-columns:24px minmax(0,1fr) auto} .mst .nrow .kind{grid-column:auto} .mst input{display:block; width:22px; height:22px; margin:0} .mst label{cursor:pointer} .mst .btns{margin:0; padding:12px 16px} .mhead{padding:12px 16px 4px; font-size:var(--t1); color:var(--sub)}
+  .fold>summary{display:block; padding:9px 14px; cursor:pointer; list-style:none; line-height:1.35} .fold>summary::-webkit-details-marker{display:none} .fold>summary:hover{background:var(--cream)}
+  .fold>summary>.jname{font-size:var(--t2)} .fold>summary small{display:block; margin-top:2px; font-size:var(--t1); color:var(--sub)} .fold>summary small b{color:var(--ink)}
+  .fold[open]>summary{background:var(--cream)} .fold .in2{padding:4px 14px 12px; font-size:var(--t2)} .fold .btns{margin-top:8px}
 
-  /* ☰ menu: the other pages, Setup, sign out */
-  .menubtn{display:flex; align-items:center; justify-content:center; width:44px; height:40px; border:none; border-radius:8px; background:#2C3348; flex-shrink:0}
-  /* the office app's sections (Deliveries, Inventory, Pace, Upload): each its own page, shown under the header */
-  #secs{position:fixed; left:0; right:0; bottom:0; top:56px; z-index:5; background:var(--bg, #F4F1EA)}
-  #secs iframe{display:block; width:100%; height:100%; border:0}
-  html.in-section, html.in-section body{overflow:hidden}
-  .mshade{position:fixed; inset:0; z-index:30; background:rgba(24,29,46,.35); border:none; padding:0; cursor:default}
-  .menu{position:fixed; z-index:31; top:0; left:0; bottom:0; width:min(320px, 88vw); background:#fff; box-shadow:8px 0 28px rgba(24,29,46,.25); padding:14px 12px; display:flex; flex-direction:column; gap:2px; overflow:auto}
-  .menu .mhead{display:flex; align-items:center; justify-content:space-between; padding:2px 6px 10px 12px}
-  .menu .mhead b{font-family:'Barlow Condensed',sans-serif; letter-spacing:.14em; color:var(--orange)}
-  .menu .mlabel{font-size:13px; font-weight:700; letter-spacing:.08em; color:var(--ink2); padding:6px 12px; text-transform:uppercase}
-  .menu a,.menu .mitem{display:flex; flex-direction:column; justify-content:center; min-height:56px; padding:4px 14px; border-radius:10px; color:var(--midnight); text-decoration:none; font-weight:700; background:none; border:none; text-align:left; width:100%}
-  .menu a small,.menu .mitem small{font-size:14px; font-weight:400; color:var(--ink2)}
-  .menu a:hover,.menu .mitem:hover{background:var(--paper)}
-  .menu [aria-current="page"],.menu [aria-current="true"]{background:var(--midnight); color:var(--sawdust)}
-  .menu [aria-current="page"] small,.menu [aria-current="true"] small{color:#CFC9B8}
-  .menu .mline{border-top:1px solid var(--line); margin:10px 4px}
-  .menu .ver{margin-top:auto; padding:12px 14px 4px; font-size:14px; color:var(--ink2)}
+  /* jobs by department: a bar each */
+  .jt{width:100%; border-collapse:collapse; font-size:var(--t2)} .jt th{padding:8px 6px; text-align:left; font-size:var(--t1); font-weight:600; color:var(--sub); white-space:nowrap}
+  .jt td{height:38px; padding:0 6px; border-top:1px solid var(--line)} .jt th:first-child,.jt td:first-child{padding-left:16px} .jt th:last-child,.jt td:last-child{padding-right:14px}
+  .jt tr[data-openjob]{cursor:pointer} .jt tr[data-openjob]:hover td,.jt tr.first td{background:var(--cream)}
+  .jt .dt{white-space:nowrap; font-weight:600} .jt .dt small{font-weight:400; color:var(--sub)}
+  .jt .jn{max-width:0; width:42%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .jt .jn button{max-width:100%; overflow:hidden; text-overflow:ellipsis; padding:0; border:0; background:none; text-align:left} .jt .pid{margin-right:6px}
+  .cell{display:grid; grid-template-columns:minmax(26px,1fr) auto; gap:7px; align-items:center; min-width:76px; font-size:var(--t1); color:var(--sub)} .cell .bar{height:8px} .cell.none{color:var(--gray)} .cell.sum{color:var(--sub)}
+  .jobsearch{display:flex; align-items:center; gap:10px; width:min(520px,100%); min-height:var(--h); padding:0 14px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); color:var(--sub)} .jobsearch:focus-within{outline:3px solid var(--orange); outline-offset:1px}
+  .jobsearch input{flex:1; min-width:0; min-height:40px; border:0; outline:0; background:none; color:var(--ink)} .jobsearch svg.ic{width:20px; height:20px}
 
-  /* find a job, in the header */
-  .find{position:relative; margin-left:auto; flex:0 1 250px; min-width:150px}
-  .find input{width:100%; background:#2C3348; border:none; border-radius:8px; color:var(--sawdust); padding:8px 12px; font-size:15px}
-  .find input::placeholder{color:var(--dim)}
-  .hits{position:absolute; right:0; top:calc(100% + 6px); width:min(420px, 92vw); background:#fff; color:var(--midnight); border:1px solid var(--gray); border-radius:12px; box-shadow:0 12px 32px rgba(24,29,46,.25); padding:6px; z-index:32}
-  .hits button{display:flex; gap:10px; align-items:baseline; width:100%; text-align:left; background:none; border:none; border-radius:8px; padding:10px 12px}
-  .hits button:hover,.hits button.first{background:var(--paper)}
-  .hits b{white-space:nowrap}
-  .hits .hn{flex:1 1 auto; min-width:0; color:var(--ink2); font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .hits .hp{margin-left:auto; font-size:13px; color:var(--ink2); white-space:nowrap}
-  .hits .none{padding:10px 12px; color:var(--ink2)}
-  .who{margin-left:0}
-  .pidlink{background:none; border:none; padding:0; font-weight:700; color:inherit; border-bottom:1.5px solid var(--orange); cursor:pointer}
+  /* one job */
+  .fact.flag{flex:1 1 300px; background:var(--saw)} .fact.flag.critical{background:var(--orange)} .fact.flag.critical small{color:var(--ink)}
+  .jobcols{display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; align-items:start} .jobcols>*{min-width:0}
+  .grid{display:grid; gap:5px; min-width:min-content; font-size:var(--t2)}
+  .gh{align-self:end; padding:4px 2px; font-size:var(--t1); font-weight:700; line-height:1.2; text-align:center} .gh .fbd{display:block; margin-top:3px; font-weight:400; color:var(--sub)} .gh .fbd b{color:var(--ink); font-weight:600}
+  .gs{padding:5px 0; line-height:1.2; white-space:nowrap} .gs small{display:block; color:var(--sub)}
+  .grid .c{padding:8px 4px; border:1px solid transparent; border-radius:var(--r1); font-weight:700; text-align:center} .c.done{background:var(--teal-bg); border-color:var(--teal-line)} .c.part{background:var(--sand); border-color:var(--gray)} .grid .c.zero{background:var(--white); border-color:var(--line); color:var(--sub)} .c.no{color:var(--gray)}
+  .grid .tot{padding:2px 2px 8px; border-bottom:1px solid var(--line)} .grid .tot .c{padding:2px; border:0}
+  .itemlink{padding:0; border:0; background:none; text-align:left} .itemlink b{text-decoration:underline; text-underline-offset:3px; text-decoration-color:var(--gray)} .itemlink:hover b{text-decoration-color:var(--orange)}
+  .d3b{margin-top:4px; padding:2px 10px; border:1px solid var(--edge); border-radius:var(--r1); background:var(--white); font-size:var(--t1); font-weight:700}
+  .gkey{display:flex; flex-wrap:wrap; gap:14px; font-size:var(--t1); color:var(--sub)} .gkey span{display:inline-flex; align-items:center; gap:6px} .gkey i{width:13px; height:13px; border:1px solid var(--line); border-radius:var(--r1)} .gkey i.d{background:var(--teal-bg); border-color:var(--teal-line)} .gkey i.p{background:var(--sand); border-color:var(--gray)} .gkey i.z{background:var(--white)}
+  .srow{display:grid; grid-template-columns:92px minmax(0,1fr) auto; gap:4px 12px; align-items:baseline; padding:9px 0; border-top:1px solid var(--line); font-size:var(--t2)} .srow:first-of-type{border-top:0}
+  .srow .k{font-weight:700} .srow .k .n{margin-left:5px; color:var(--sub); font-weight:600} .srow .v{min-width:0; overflow-wrap:anywhere} .srow .m{display:block; font-size:var(--t1); color:var(--sub)}
+  .srow .a{padding:0; border:0; background:none; font-size:var(--t1); font-weight:600; color:var(--sub); text-decoration:underline; text-underline-offset:3px; white-space:nowrap}
+  .drow{display:grid; grid-template-columns:minmax(0,1fr) 170px; gap:2px 12px; align-items:center; padding:9px 0; border-top:1px solid var(--line)} .drow:first-of-type{border-top:0} .drow .dn{font-weight:600} .drow .why{display:block; font-size:var(--t1); font-weight:400; color:var(--sub)}
+  .drow .prog{display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:center; font-weight:700} .drow .due{grid-column:1 / -1; font-size:var(--t1); color:var(--sub)}
+  .pg{display:block; width:100%; padding:0; border:1px solid var(--line); border-radius:var(--r1); background:var(--white); overflow:hidden; cursor:zoom-in} .pg img{display:block; width:100%; max-height:640px; object-fit:contain} .pg.big{cursor:zoom-out} .pg.big img{max-height:none}
+  .pgwait,.d3wait{padding:40px 20px; border-radius:var(--r2); background:var(--cream); color:var(--sub); text-align:center} .d3wait{min-height:300px; display:grid; place-items:center}
+  .d3ovl{align-items:flex-start; overflow:auto} .d3panel{width:100%; max-width:1100px; margin:auto 0; padding:14px; border-radius:var(--r4); background:var(--white)} .d3head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 2px 10px} .d3head b{font-size:var(--t4)} .d3head small{display:block; color:var(--sub); font-size:var(--t1)} .d3from{margin:8px 2px 0; font-size:var(--t1); color:var(--sub); text-align:center}
 
-  /* the Monday sync alert, top of Needs you */
-  .syncalert{display:flex; gap:18px; align-items:flex-start; background:var(--sawdust); border:2px solid var(--bright); border-radius:12px; padding:16px 20px; margin-bottom:22px; color:var(--warn)}
-  .syncalert h2{margin:0 0 4px; color:var(--warn)}
-  .syncalert .reply{color:var(--ink2); font-size:15px; margin-top:8px}
-  .syncalert .go{background:var(--midnight); white-space:nowrap}
+  /* rows of a panel: words on the left, what to do on the right */
+  .line,.typ,.fbrow,.tj,.batch,.dept{display:flex; align-items:center; gap:14px; padding:10px 0; border-top:1px solid var(--line)} .line:first-child,.typ:first-of-type,.dept:first-child,.tj:first-child{border-top:0}
+  .line{align-items:flex-start} .line .body,.typ>span:first-child,.tj .nm{flex:1; min-width:0} .tj .nm span{color:var(--sub)} .typ.off>span:first-child{color:var(--sub); text-decoration:line-through} .typ .link{min-height:32px}
+  .deptname{margin:14px 0 4px; font-size:var(--t2); font-weight:700; color:var(--sub)}
+  .countline{display:flex; gap:10px; padding:7px 0; border-top:1px solid var(--line)} .countline .n{margin-left:auto; font-weight:700}
+  details.more>summary{padding:8px 0; font-weight:600; color:var(--sub); cursor:pointer} .later{border:1px solid var(--line); border-radius:var(--r2); background:var(--white); padding:4px 16px} .later>details+details{border-top:1px solid var(--line)}
+  .task{display:flex; align-items:center; gap:14px; padding:10px 0; border-top:1px solid var(--line)} .task .what{flex:1; min-width:0} .task .what b{font-weight:700}
 
-  /* the job page */
-  .jobhead h1{font-size:26px; margin-bottom:8px}
-  .jobhead .jn{font-size:20px; font-weight:600; margin-left:10px}
-  .jobband{border-radius:10px; padding:10px 16px; font-weight:700; margin:0 0 16px}
-  .jobband.priority{background:var(--bright); color:var(--midnight)}
-  .jobband.critical{background:var(--orange); color:#fff}
-  .jobband.watch{background:#fff; border:1.5px solid var(--midnight)}
-  .jobband small{font-weight:400; margin-left:8px; font-size:15px}
-  .jobcols{display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start}
-  /* 11 Nov: the Jobs tab, the one sentence, and an item's page */
-  .jobsearch{display:flex; align-items:center; gap:10px; background:#fff; border:2px solid var(--midnight); border-radius:10px; padding:0 14px; margin:4px 0 14px; max-width:560px; color:var(--ink2)}
-  .jobsearch input{flex:1; min-width:0; border:none; outline:none; background:transparent; font:inherit; font-size:17px; padding:12px 0; color:var(--midnight)}
-  .joblist{background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden}
-  .jrow{display:grid; grid-template-columns:140px minmax(0,1.4fr) minmax(0,1fr) 170px; gap:14px; align-items:center; width:100%; text-align:left; background:#fff; border:none; border-bottom:1px solid var(--line); border-radius:0; padding:12px 16px; min-height:56px; font-size:16px; color:var(--midnight); font-weight:400}
-  .jrow:last-child{border-bottom:none}
-  .jrow:hover, .jrow.first{background:#F7F5EF}
-  .jrow .pid{font-family:'Barlow Condensed',sans-serif; font-size:19px; white-space:nowrap}
-  .jrow .sum, .jrow .due{color:var(--ink2)} .jrow .due{text-align:right}
-  @media (max-width: 760px){ .jrow{grid-template-columns:1fr; gap:2px} .jrow .due{text-align:left} }
-  .say{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin:6px 0 12px}
-  .say p{margin:0; font-size:20px; line-height:1.4; font-weight:500}
-  .say small{color:var(--ink2)}
-  .grid .gs .itemlink{background:none; border:none; padding:0; min-height:0; text-align:left; color:var(--midnight); font:inherit; cursor:pointer}
-  .grid .gs .itemlink b{text-decoration:underline; text-underline-offset:3px}
-  .grid .gs .itemlink small{display:block; color:var(--ink2); font-size:14px; font-weight:400}
-  .drow{display:grid; grid-template-columns:minmax(0,1fr) 120px; gap:4px 10px; padding:10px 0; border-top:1px solid var(--line)}
-  .drow .dn{font-weight:600} .drow .why{display:block; font-weight:400; font-size:14px; color:var(--ink2)}
-  .drow .prog .num{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:18px}
-  .drow .tbar{display:block; height:8px; background:var(--paper); border-radius:99px; overflow:hidden; margin-top:3px}
-  .drow .tbar i{display:block; height:100%; background:var(--orange); border-radius:99px} .drow .tbar i.full{background:var(--teal)}
-  .drow .due{grid-column:1 / -1; font-size:14px; color:var(--ink2)}
-  .drow.done .dn{color:var(--teal-ink)}
-  .pg{display:block; width:100%; padding:0; border:1px solid var(--line); background:#fff; border-radius:8px; overflow:hidden; cursor:zoom-in; min-height:0}
-  .pg img{display:block; width:100%; max-height:560px; object-fit:contain}
-  .pg.big{cursor:zoom-out} .pg.big img{max-height:none}
-  .pgwait{padding:40px 20px; text-align:center; color:var(--ink2); background:var(--paper); border-radius:8px}
-  @media (max-width: 1000px){ .jobcols{grid-template-columns:minmax(0,1fr)} }
-  .grid{display:grid; gap:6px; font-size:15px; min-width:min-content}
-  .grid .gh{font-weight:700; text-align:center; padding:4px 2px; line-height:1.15; align-self:end}
-  .grid .gh .fbd{display:block; font-weight:400; font-size:12px; color:var(--ink2); margin-top:3px}
-  .grid .gh .fbd b{color:var(--midnight); font-weight:600}
-  .fbrow{display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap}
-  .fbrow .nm{flex:0 0 140px; font-weight:600; white-space:nowrap}
-  .panel .fbrow input.in{width:84px; flex:none; text-align:center}
-  .fbrow .who{flex:1 1 200px; color:var(--ink2); font-size:13px}
-  .grid .gs{padding:6px 0; line-height:1.15; white-space:nowrap}
-  .grid .gs small{display:block; color:var(--ink2); font-size:14px}
-  .grid .c{font-family:'Barlow Condensed',sans-serif; font-variant-numeric:tabular-nums; text-align:center; border-radius:8px; padding:9px 4px; font-weight:700; font-size:18px}
-  .grid .c.done{background:var(--teal); color:var(--midnight)}
-  .grid .c.part{background:var(--sawdust); border:1px solid var(--gray)}
-  .grid .c.zero{background:#fff; border:1px solid var(--gray); color:var(--ink2)}
-  .grid .c.no{color:var(--gray); font-weight:600}
-  .grid .tot{padding:4px 2px 8px; border-bottom:1px solid var(--line)}
-  .grid .tot .c{padding:2px; font-size:18px}
-  .grid .tbar{height:8px; background:var(--paper); border-radius:99px; overflow:hidden}
-  .grid .tbar i{display:block; height:100%; background:var(--orange); border-radius:99px}
-  .grid .tbar i.full{background:var(--teal)}
-  .gkey{display:flex; flex-wrap:wrap; gap:14px; font-size:14px; color:var(--ink2); align-items:center}
-  .gkey span{display:inline-flex; align-items:center; gap:6px}
-  .gkey i{display:inline-block; width:14px; height:14px; border-radius:3px}
-  main.wide{max-width:1300px}
-  .brand{white-space:nowrap}
-  @media (max-width: 1420px){ .place{display:none} }
-  .side .panel{padding:12px 16px; margin-bottom:12px}
-  .side h2{font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); margin:0 0 4px}
-  .side .row{font-size:15px; padding:6px 0; border-top:1px solid var(--line)}
-  .side .row:first-of-type{border-top:none}
+  /* Setup: the sections listed down the left */
+  .setup{display:grid; grid-template-columns:200px minmax(0,820px); gap:0 34px; align-items:start}
+  .jumps{position:sticky; top:calc(var(--bar0) + 16px); display:flex; flex-direction:column; gap:1px} .jumps button{min-height:36px; padding:0 12px; border:0; border-radius:var(--r2); background:none; font-size:var(--t2); font-weight:600; text-align:left} .jumps button:hover{background:var(--sand)} .jumps .mlabel{margin:12px 12px 4px; font-size:var(--t1); font-weight:700; color:var(--sub)} .jumps .mlabel:first-child{margin-top:0}
+  .panel[id],.setgroup,.need,.know{scroll-margin-top:calc(var(--bar0) + 14px)} .panel>.sub{max-width:72ch} .setgroup>.panel{margin-top:0}
+  .grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:0 16px} .grid2 label{display:block; margin:12px 0 5px; font-size:var(--t2); font-weight:700}
+  .switch{position:relative; flex:none; width:52px; height:30px; padding:0; border:1px solid var(--edge); border-radius:var(--r3); background:var(--track)} .switch::after{content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:var(--white); box-shadow:var(--shadow); transition:left .15s var(--ease)} .switch[aria-checked="true"]{background:var(--navy); border-color:var(--navy)} .switch[aria-checked="true"]::after{left:25px} .switch:disabled{opacity:.5}
+  .dept .nm{min-width:140px; font-weight:700} .dept .state{width:32px; font-weight:700; font-size:var(--t2)} .dept .hist{flex:1; font-size:var(--t1); color:var(--sub)}
+  /* Holidays: a look at each one (sf-holidays.js), on the dark the tablets show it on */
+  .holsee{position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 34px; min-height:210px; margin:0 0 14px; padding:18px; border-radius:var(--r2); background:var(--navy); color:var(--white); text-align:center; overflow:hidden} .holsee canvas{position:absolute; inset:0; width:100%; height:100%} .holsee>div{position:relative} .holsee b{display:block; margin-top:6px; font-size:var(--t4)}
+  .fbrow .nm{flex:0 0 130px; font-weight:600} .fbrow input.in,.btns input.in[type=number]{width:84px; text-align:center} .fbrow .who{flex:1 1 180px; font-size:var(--t1); color:var(--sub)}
+  .known{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px 18px; margin-top:10px} .known div{padding-top:8px; border-top:1px solid var(--line); font-weight:600} .known small{display:block; font-size:var(--t1); font-weight:400; color:var(--sub)}
+  table.rules{width:100%; margin:6px 0 18px; border-collapse:collapse; font-size:var(--t2)} .rules caption{padding:8px 0 6px; font-weight:700; text-align:left} .rules th,.rules td{padding:6px 8px; border-top:1px solid var(--line); text-align:center} .rules th{font-size:var(--t1); font-weight:600; color:var(--sub)} .rules td:first-child,.rules th:first-child{text-align:left} .rules input{width:20px; height:20px} .rules .changed{font-size:var(--t1); color:var(--sub)}
+  .cu{display:flex; align-items:flex-start; gap:14px; padding:12px 0; border-top:1px solid var(--line)} .cu input{flex:none; width:22px; height:22px; margin-top:2px} .cu .body{flex:1} .cu .t{font-weight:700} .cu .m,.cu .l{font-size:var(--t2)} .cu .m,.cu.none .t,.cu.none .l{color:var(--sub)}
+  .banner ul{flex:1 1 100%; margin:4px 0 0 18px; padding:0; font-weight:400}
+  .row select{flex:1 1 260px; min-width:0} select{min-height:var(--h); padding:8px 12px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)}
+  .tvlink{display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:10px} .tvlink code{flex:1 1 300px; padding:8px 10px; border-radius:var(--r1); background:var(--cream); font-size:var(--t1); word-break:break-all}
+  .meter{height:10px; max-width:520px; margin:8px 0 4px; border-radius:var(--r3); background:var(--track); overflow:hidden} .meter i{display:block; height:100%; background:var(--navy)}
 
-  /* your tasks */
-  .task{display:grid; grid-template-columns:1fr auto; gap:4px 18px; padding:14px 0; border-bottom:1px solid var(--line)}
-  .task:last-child{border-bottom:none}
-  .task .what{font-weight:700}
-  .task .what .pid{letter-spacing:.02em}
-  .task .detail{color:var(--ink2); font-size:15px; grid-column:1}
-  .task .when{grid-row:1 / span 2; grid-column:2; text-align:right; align-self:center}
-  .task .when .d{font-size:30px; font-weight:700; line-height:1}
-  .task .when .l{font-size:14px; color:var(--ink2)}
+  /* signing in, and the PIN */
+  .pinwrap,.alarm{grid-column:1 / -1; justify-self:center; width:min(420px,calc(100vw - 32px)); margin-top:9vh} .pinwrap{width:min(320px,calc(100vw - 32px)); text-align:center}
+  .alarm{height:max-content}
+  .dots{display:flex; justify-content:center; gap:16px; margin:18px 0 22px} .dot{width:16px; height:16px; border:2px solid var(--navy); border-radius:50%} .dot.on{background:var(--navy)}
+  .pad{display:grid; grid-template-columns:repeat(3,1fr); gap:10px} .key{display:grid; place-items:center; min-height:62px; border:1px solid var(--line); border-radius:var(--r2); background:var(--white); font-size:var(--t5); font-weight:700} .key:hover{background:var(--sand)} .key.small{font-size:var(--t2)}
 
-  /* live switches */
-  .dept{display:flex; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line)}
-  .dept:last-child{border-bottom:none}
-  .dept .nm{font-weight:700; font-size:19px; min-width:150px}
-  .dept .hist{color:var(--ink2); font-size:14px; flex:1}
-  .switch{position:relative; width:64px; height:34px; border-radius:99px; border:2px solid var(--gray); background:var(--paper); flex-shrink:0; padding:0}
-  .switch::after{content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; border:1px solid var(--gray); transition:left .15s}
-  .switch[aria-checked="true"]{background:var(--orange); border-color:var(--orange)}
-  .switch[aria-checked="true"]::after{left:33px; border-color:var(--orange)}
-  .switch:disabled{opacity:.5}
-  .state{width:44px; font-weight:700; font-size:15px}
-  @media (prefers-reduced-motion: reduce){ .switch::after{transition:none} }
-
-  /* setup */
-  .facts{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px 18px; margin:10px 0 0}
-  .fact{border-top:1px solid var(--line); padding-top:8px}
-  .fact .k{font-size:14px; color:var(--ink2)}
-  .fact .v{font-weight:600}
-  .fact .v.missing{color:var(--warn)}
-  table.rules{border-collapse:collapse; width:100%; margin:6px 0 18px; font-size:15px}
-  .rules caption{text-align:left; font-weight:700; font-size:17px; padding:8px 0 6px}
-  .rules th,.rules td{border-bottom:1px solid var(--line); padding:7px 8px; text-align:center}
-  .rules th{font-weight:600; color:var(--ink2); font-size:14px}
-  .rules td:first-child,.rules th:first-child{text-align:left}
-  .rules input{width:22px; height:22px; accent-color:var(--orange)}
-  .rules .changed{color:var(--ink2); font-size:13px}
-  .scroll{overflow-x:auto}
-  .cu{display:flex; gap:14px; align-items:flex-start; padding:12px 0; border-bottom:1px solid var(--line)}
-  .cu:last-child{border-bottom:none}
-  .cu input{width:24px; height:24px; margin-top:2px; accent-color:var(--orange); flex-shrink:0}
-  .cu .body{flex:1}
-  .cu .t{font-weight:700}
-  .cu .m{color:var(--ink2); font-size:15px}
-  .cu .l{font-size:15px}
-  .cu.none .t,.cu.none .l{color:var(--ink2); font-weight:500}
-  .bar-actions{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:14px}
-  .result{margin-top:14px}
-  .result ul{margin:6px 0 0 18px; padding:0}
-  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
-  select{font:inherit; padding:10px 12px; border:1px solid var(--gray); border-radius:9px; background:#fff; min-width:280px}
-  .tj{display:flex; align-items:center; gap:14px; padding:10px 0; border-bottom:1px solid var(--line)}
-  .tj:last-child{border-bottom:none}
-  .tag{border:1.5px solid var(--midnight); border-radius:4px; font-size:12px; font-weight:700; letter-spacing:.06em; padding:1px 5px}
-  .tj .nm{flex:1}
-  .tj .nm span{color:var(--ink2)}
-
-  /* the floor log: problems, flags, ordering, Arrow, routine tasks */
-  .li{background:#fff; border:none; border-radius:10px; padding:12px 16px; margin-bottom:8px}
-  .li.open{border-left:6px solid var(--midnight)}
-  .li.stop{border-left:6px solid var(--warn)}
-  .li-top{display:flex; gap:10px; align-items:baseline; flex-wrap:wrap}
-  .meta2{font-size:15px; color:var(--ink2)}
-  .st{font-size:13px; font-weight:700; padding:2px 8px; border-radius:5px; border:1.5px solid var(--midnight)}
-  .st.quiet{border-color:var(--gray); color:var(--ink2)}
-  .ktag{display:inline-block; font-size:12px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; padding:2px 7px; border-radius:4px; margin-right:2px}
-  .ktag.issue{background:var(--midnight); color:var(--sawdust)}
-  .ktag.defect{border:1.5px solid var(--midnight); color:var(--midnight); padding:1px 6px}
-  .st.ok{background:var(--teal-bg); color:var(--teal-ink); border-color:transparent}
-  .stoptag{font-size:13px; font-weight:700; padding:2px 8px; border-radius:5px; background:var(--sawdust); color:var(--warn); border:1.5px solid var(--warn)}
-  .msg{background:var(--paper); border-radius:6px; padding:8px 12px; margin-top:6px}
-  .msg.answer,.msg.office_note{background:#fff; border:1.5px solid var(--midnight)}
-  .msg-meta{font-size:13px; color:var(--ink2); margin-top:3px; font-weight:600}
-  textarea.in,input.in,select.in{width:100%; font:inherit; padding:11px 12px; border:1px solid var(--gray); border-radius:9px; background:#fff; color:var(--midnight); min-width:0}
-  textarea.in{min-height:78px; resize:vertical}
-  .btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; align-items:center}
-  .flagtag{display:inline-block; font-size:14px; font-weight:700; padding:3px 10px; border-radius:6px}
-  .flagtag.critical{background:var(--orange); color:#fff}
-  .flagtag.priority{background:var(--bright); color:var(--midnight)}
-  .flagtag.watch{border:1.5px solid var(--midnight)}
-  .grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px 16px}
-  .grid2 label{display:block; font-weight:600; margin:10px 0 4px}
-  .seg{display:flex; gap:8px; flex-wrap:wrap}
-  .seg button{background:#fff; border:1.5px solid var(--gray); border-radius:9px; padding:9px 14px; font-weight:700}
-  .seg button[aria-pressed="true"]{background:var(--midnight); color:var(--sawdust); border-color:var(--midnight)}
-  .line{display:flex; gap:12px; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--line)}
-  .line:last-child{border-bottom:none}
-  .line input[type=checkbox]{width:24px; height:24px; margin-top:2px; accent-color:var(--orange); flex-shrink:0}
-  .line .body{flex:1; min-width:0}
-  .line .qty{font-family:'Barlow Condensed',sans-serif; font-size:26px; font-weight:700; min-width:44px; text-align:right}
-  .deptname{font-weight:700; margin:14px 0 2px; color:var(--ink2); font-size:15px}
-  .deptname:first-child{margin-top:0}
-  .countline{display:flex; gap:10px; padding:7px 0; border-bottom:1px solid var(--line)}
-  .countline:last-child{border-bottom:none}
-  .countline .n{margin-left:auto; font-weight:700}
-  details.more > summary{cursor:pointer; font-weight:600; color:var(--ink2); padding:6px 0}
-  .tvlink{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px}
-  .tvlink code{background:var(--paper); padding:8px 10px; border-radius:8px; word-break:break-all; flex:1 1 300px; font-size:14px}
-  .typ{display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line)}
-  .typ:last-child{border-bottom:none}
-  .typ span{flex:1}
-  .typ.off span{color:var(--ink2); text-decoration:line-through}
-  .typ small{display:block; color:var(--ink2); font-size:14px}
-  .typ.off small{text-decoration:none}
-  .supform{background:var(--paper); border-radius:10px; padding:12px 14px; margin:8px 0}
-  .supform label{display:block; font-weight:600; font-size:14px; color:var(--ink2); margin:10px 0 4px}
-  .supform label:first-child{margin-top:0}
-  .supform .grp{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2.4fr); gap:8px; margin-top:6px}
-
-  /* photos */
-  .phs{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
-  .ph{position:relative; width:112px; height:112px; padding:0; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--paper); flex-shrink:0}
-  .ph img{display:block; width:100%; height:100%; object-fit:cover}
-  .ph .cap{position:absolute; left:0; right:0; bottom:0; background:rgba(24,29,46,.78); color:var(--sawdust); font-size:12px; font-weight:600; padding:2px 5px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .ph.nofile{display:flex; align-items:center; justify-content:center; text-align:center; font-size:12px; color:var(--ink2); padding:6px}
-  .ovl{position:fixed; inset:0; background:rgba(24,29,46,.6); display:flex; align-items:center; justify-content:center; padding:16px; z-index:40}
-  .viewer{background:var(--midnight); border-radius:14px; width:100%; max-width:960px; max-height:94vh; overflow:auto; padding:14px; color:var(--sawdust)}
-  .viewer img{display:block; max-width:100%; max-height:72vh; margin:0 auto; border-radius:6px}
-  .viewer .vcap{margin:10px 2px 0}
-  .viewer .vcap small{display:block; color:#CFC9B8; font-size:14px}
-  .viewer .btns button{background:#2C3348; color:var(--sawdust); border:none}
-  .grid .gs .d3b{display:inline-block; margin:3px 0 0; padding:2px 10px; min-height:30px; font-size:14px; font-weight:700; border-radius:7px; border:1.5px solid var(--gray); background:#fff; color:var(--midnight); cursor:pointer}
-  .d3ovl{align-items:flex-start; overflow:auto}
-  .d3panel{background:#fff; border-radius:14px; width:100%; max-width:1100px; padding:12px; margin:auto 0}
-  .d3head{display:flex; gap:12px; align-items:center; justify-content:space-between; margin:0 2px 10px}
-  .d3head b{font-size:20px} .d3head small{display:block; color:var(--ink2); font-size:14px}
-  .d3head button{min-height:44px; padding:8px 16px; border-radius:10px; border:1.5px solid var(--gray); background:#fff; color:var(--midnight); font-weight:600; cursor:pointer}
-  .d3wait{min-height:300px; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; background:var(--paper); border-radius:12px}
-  .d3from{margin:8px 2px 0; color:var(--ink2); font-size:14px; text-align:center}
-  .meter{height:12px; background:var(--paper); border-radius:99px; overflow:hidden; margin:8px 0 4px; max-width:520px}
-  .meter i{display:block; height:100%; background:var(--gray); border-radius:99px}
-  .batch{display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; padding:9px 0; border-bottom:1px solid var(--line)}
-  .batch:last-child{border-bottom:none}
-  .batch b{min-width:90px}
-
-  /* sign in and PIN */
-  .card{max-width:440px; margin:8vh auto 0; background:#fff; border:1px solid var(--line); border-radius:14px; padding:26px}
-  .card label{display:block; font-weight:600; margin:14px 0 4px}
-  .card input{width:100%; font:inherit; padding:13px; border:1px solid var(--gray); border-radius:10px}
-  .card .go{width:100%; margin-top:18px; padding:15px}
-  .pinwrap{max-width:340px; margin:8vh auto 0; text-align:center}
-  .dots{display:flex; justify-content:center; gap:16px; margin:18px 0 22px}
-  .dot{width:18px; height:18px; border-radius:50%; border:2px solid var(--midnight)}
-  .dot.on{background:var(--midnight)}
-  .pad{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
-  .key{background:#fff; border:1px solid var(--gray); border-radius:12px; padding:16px 0; font-size:26px; font-weight:700}
-  .key.small{font-size:16px}
-  .alarm{max-width:560px; margin:8vh auto 0; background:var(--midnight); color:var(--sawdust); border-radius:14px; padding:24px}
-  .alarm h1{color:var(--bright)}
+  @media (max-height:780px){.mitem{min-height:36px} .mline{margin:5px 20px} .leftmenu .brand{padding-bottom:6px}}
+  /* less room for the table: each count sits over its bar, so the job's name keeps its place */
+  @media (max-width:1599px){.cell{grid-template-columns:minmax(0,1fr); gap:3px; min-width:52px} .cell .bar{order:2; height:6px} .cell.none{padding-bottom:9px} .cell.sum{padding:0} .jt td{height:48px} .jt .dt small{display:block; line-height:1.3}}
+  @media (max-width:1180px){.jt th{padding:8px 4px; white-space:normal; line-height:1.2; vertical-align:bottom} .jt td{padding:5px 4px} .jt .jn{max-width:none; min-width:150px; width:auto; white-space:normal} .jt .pid{display:block; margin:0} .cell{min-width:44px} .ops,.jobcols{grid-template-columns:minmax(0,1fr)} .setup{grid-template-columns:minmax(0,1fr)} .jumps{position:static; flex-direction:row; flex-wrap:wrap; gap:6px; margin-bottom:16px} .jumps button{border:1px solid var(--line); background:var(--white)} .jumps .mlabel{display:none}}
+  /* a tablet held upright, or half a screen: what a line is goes over it, so its words get the room */
+  @media (max-width:899px){.nrow{grid-template-columns:minmax(0,1fr) auto; padding:9px 14px} .nrow .kind{grid-column:1 / -1} .nrow .kind .stoptag{margin-left:0} .nrow .full{grid-column:1 / -1}}
+  /* a phone (the same line as the tablet app's): a strip along the top, the pages used most along the bottom, the rest under More */
+  @media (max-width:699px){
+    #app{display:flex; flex-direction:column; padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+    .strip{position:sticky; top:var(--bar0); z-index:11; display:flex; align-items:center; gap:10px; min-height:52px; padding:0 6px 0 16px; background:var(--navy); color:var(--white); font-size:var(--t4); font-weight:800} .strip button{display:grid; place-items:center; width:44px; height:44px; margin-left:auto; border:0; background:none; color:var(--white)}
+    .bottombar{position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; padding-bottom:env(safe-area-inset-bottom,0px); background:var(--navy)} .bottombar button{position:relative; flex:1; display:grid; place-content:center; justify-items:center; gap:3px; min-height:64px; padding:0; border:0; background:none; color:var(--dim); font-size:var(--t0); font-weight:600} .bottombar svg.ic{width:23px; height:23px} .bottombar button[aria-current="true"]{background:var(--navy2); color:var(--white)} .bottombar .badge{position:absolute; top:6px; left:calc(50% + 6px)}
+    .leftmenu{display:none} .leftmenu.on{position:fixed; inset:var(--bar0) auto 0 0; z-index:31; display:flex; width:min(300px,86vw); height:auto; box-shadow:var(--lift)} .leftmenu.on .mitem{min-height:46px; font-size:var(--t3)}
+    .mshade{position:fixed; inset:0; z-index:30; padding:0; border:0; background:rgba(24,29,46,.45)}
+    #secs{top:calc(var(--bar,0px) + 52px); left:0; bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+    main{padding:12px 14px 28px} .hd h1{font-size:var(--t5)} .hd:not(.jobhead)>h1,main>h1,main>.narrow>h1{display:none} .hd:not(.jobhead):not(:has(label)){display:none}      /* the strip along the top already says which page */
+    .nrow{grid-template-columns:minmax(0,1fr); gap:4px; padding:11px 14px} .nrow .kind .stoptag{margin-left:0} .nrow .acts .btn,.nrow .acts .go{flex:1} .nrow .when{text-align:left} .nrow .full{grid-column:1} .nfold>summary{padding-left:14px}
+    .fbrow{flex-wrap:wrap; gap:8px 12px}
+    #set-holidays .dept{flex-wrap:wrap; gap:2px 14px} #set-holidays .nm{flex:1 1 40%; min-width:0} #set-holidays .hist{order:5; flex:1 0 60%} #set-holidays .link{order:6}
+    .mst .nrow{grid-template-columns:24px minmax(0,1fr)} .mst .acts{grid-column:2}
+    .srow{grid-template-columns:84px minmax(0,1fr)} .srow>:nth-child(3){grid-column:2}
+  }
+  /* the jobs table on a phone or in half a screen: the job and its day, and one bar in pieces under them, a piece for each department it goes through */
+  @media (max-width:1040px){
+    .jt,.jt tbody{display:block} .jt thead{display:none}
+    .jt tr{display:flex; flex-wrap:wrap; gap:0 4px; padding:11px 14px 13px; border-top:1px solid var(--line)} .jt tr:first-child{border-top:0}
+    .jt td,.jt td:first-child,.jt td:last-child{flex:1 1 20px; order:3; height:auto; margin-top:9px; padding:0; border:0}
+    .jt td.jn{flex:1 1 calc(100% - 100px); order:1; width:auto; max-width:calc(100% - 100px); margin:0; white-space:normal} .jt td.dt{flex:0 0 96px; order:2; margin:0; text-align:right} .jt tr.first{background:var(--cream)} .jt tr.first td{background:none}
+    .jt td:has(.none):not(:has(.sum)){display:none} .cell{display:block; min-width:0; font-size:0} .cell.sum{font-size:var(--t1)} .cell .bar{height:7px}
+  }
+  @media (min-width:700px){.mshade{display:none}}
 </style>
 </head>
 <body>
@@ -332,10 +152,13 @@
 
 <!-- the Supabase library, checked: the browser refuses it if even one byte differs from the published file -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="sf-common-2026-11-17.1.js"></script>
+<script src="sf-look.js"></script>
+<script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
+<script src="sf-common.js"></script>
+<script async src="sf-holidays.js"></script>
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
-   Feedback button are in the shared file loaded above, sf-common-2026-11-17.1.js. */
+   Feedback button are in the shared file loaded above, sf-common.js. */
 
 /* How long the office view waits, untouched, before asking for the PIN again. */
 const LOCK_AFTER_MINUTES = 15;
@@ -558,6 +381,23 @@ function tvLink(pageUrl, key) {
 }
 
 /** Routine tasks past their due day and not done — they wait on Operations, most overdue first */
+/* Statuses for Monday (21 Dec, monday_status.sql). What the office sees of the list: the ones waiting (a plain step forward is
+   ticked to start with; one to look at, or No Metal, isn't), the ones on their way, the ones Monday didn't take. */
+function mstGroups(list, ticks = {}) {
+  const open = (list && list.open) || [], w = open.filter(x => x.state === "waiting");
+  const on = (x) => x.id in ticks ? !!ticks[x.id] : x.kind === "forward";
+  return { forward: w.filter(x => x.kind === "forward"), look: w.filter(x => x.kind !== "forward"), going: open.filter(x => x.state === "approved"),
+           failed: open.filter(x => x.state === "failed"), ticked: w.filter(on).map(x => x.id), on };
+}
+const mstLabel = (x) => x ? `“${x}”` : "empty";
+function mstRecentWords(r) {
+  const chg = `${r.what}: ${mstLabel(r.from)} → ${mstLabel(r.to)}`, by = r.decided_by === "By itself" ? "by itself" : `by ${r.decided_by || "someone"}`;
+  if (r.state === "sent") return `${chg}. Sent, approved ${by}.`;
+  if (r.state === "tried") return `${chg}. Approved ${by}. The test app would have sent it; nothing went to Monday.`;
+  if (r.state === "left") return `${chg}. Left as Monday had it, ${by}.`;
+  return `${chg}. Not sent: it had been changed to ${mstLabel(r.found)} in Monday first.`;
+}
+
 function overdueRoutine(tasks) {
   return (tasks || []).filter(t => !t.done_today && Number(t.days_until) < 0).sort((a, b) => a.days_until - b.days_until);
 }
@@ -1167,7 +1007,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-22.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-26.5";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -1302,10 +1142,7 @@ if (typeof document !== "undefined") (function () {
       secBox.appendChild(f); frames[sec.key] = f;
     }
     for (const [k, f] of Object.entries(frames)) f.hidden = k !== sec.key;
-    requestAnimationFrame(placeSections);
   }
-  function placeSections() { const h = app.querySelector("header.top"); if (h) secBox.style.top = Math.round(h.getBoundingClientRect().bottom) + "px"; }
-  window.addEventListener("resize", placeSections);
   function closeSections() { for (const k of Object.keys(frames)) { frames[k].remove(); delete frames[k]; } secBox.hidden = true; document.documentElement.classList.remove("in-section"); }
   function openSection(k) {
     S.section = k && sectionOf(k) ? k : null; S.menu = false; S.jobView = null; S.job = null; S.msg = null;
@@ -1334,16 +1171,14 @@ if (typeof document !== "undefined") (function () {
     photos: [], photoStatus: null, photoMissing: false, phText: "", phJob: null, viewer: null, arch: null, jobZip: null,
     // this build: the menu, the sync alert, find a job, the job page
     menu: false, sync: null, allJobs: null, jobFind: "", jobView: null, job: null,
+    mst: null, mstTicks: {},                                   // 21 Dec: statuses for Monday (monday_status.sql); null without it
     lumberOn: false, metalOn: false, lumberFlags: [],          // 13 Dec: the inventory switch (lumber.sql) and the floor's lumber flags
   };
   // Setup lives in the ☰ menu now (it's the least-used); it still opens as a screen of its own
   // Operations = what used to be Needs you, with Flags; Routine tasks and Departments live in Setup
   // 4 Nov: Photos is called OneDrive (its key stays "photos", so a computer that remembers it still opens there);
   // Job status sits beside Operations but is a section (status.html in the frame), hence data-section
-  // 11 Nov (Luke): the tabs are the daily work, Operations · Job status · Purchasing · Deliveries. Arrow's list moved onto
-  // Operations and its POs to Purchasing; OneDrive went to the ☰ menu (Operations says when the save needs you)
-  // 11 Nov (later): Jobs replaced the Job status tab and the corner Find a job: one list, one job page (Walkthrough 59)
-  const TABS = [["tasks", "Operations"], ["jobs", "Jobs"], ["purchasing", "Purchasing", "section"], ["deliveries", "Deliveries", "section"]];
+  // 26 Dec: every page is in the menu down the left (SIDE, by topBar)
 
   // ---------- data ----------
   const q = async (p) => { const { data, error } = await p; if (error) throw error; return data; };
@@ -1378,7 +1213,14 @@ if (typeof document !== "undefined") (function () {
     if (arr) S.arrow = arr.concat((S.arrow || []).filter(a => !a.at_vendor));
     if (set) { const a = set.find(s => s.key === "arrow_alert_days"); if (a) S.arrowDays = Number(a.value);
                const t = set.find(s => s.key === "tv_link_made"); S.tvMade = t ? t : null; }
-    await Promise.all([loadPhotoStatus(), loadSync(), loadSaveStatus()]);
+    await Promise.all([loadPhotoStatus(), loadSync(), loadSaveStatus(), loadMst()]);
+  }
+  // 21 Dec: the floor's statuses waiting to go to Monday; quiet without monday_status.sql, nothing while it's switched off
+  async function loadMst() {
+    const m = await quiet(db.rpc("monday_status_list", {}));
+    S.mst = m && m.mode && m.mode !== "off" ? m : null;
+    const ids = new Set(((S.mst || {}).open || []).map(x => x.id));
+    for (const k of Object.keys(S.mstTicks)) if (!ids.has(k)) delete S.mstTicks[k];
   }
   async function loadSync() {
     const [last, good] = await Promise.all([
@@ -1405,6 +1247,15 @@ if (typeof document !== "undefined") (function () {
     S.photos = [...byId.values()];
   }
 
+  /** How far every job in production has got in every department (finish_by.sql's v_finish_by), a page of rows at a time. */
+  async function loadProgress() {
+    const fb = await allRows(() => db.from("v_finish_by").select("job_id, department, department_name, pieces_done, pieces_required, finish_by").eq("is_active", true).order("job_id").order("department")).catch(() => null);
+    if (!fb) return;                                                  // couldn't be read: the last bars stay
+    const prog = {}; for (const r of fb) if (r.pieces_required > 0) (prog[r.job_id] = prog[r.job_id] || []).push({ key: r.department, name: r.department_name, done: r.pieces_done, req: r.pieces_required, by: r.finish_by });
+    const order = Object.keys(DEPT_NAME); for (const k in prog) prog[k].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+    S.jobProg = prog;
+  }
+
   async function loadTab() {
     S.notice = null; S.missing = false;
     if (!isManager(S.me)) return;
@@ -1412,12 +1263,8 @@ if (typeof document !== "undefined") (function () {
       if (S.tab === "jobs") {
         S.allJobs = null;
         // every job, a page at a time: Supabase hands back 1,000 rows a request, and the jobs table only grows
-        const [jj, fb] = await Promise.all([allRows(() => db.from("jobs").select("id, project_id, name, phase, delivery_date, is_active, is_test").order("id")).catch(() => null),
-          allRows(() => db.from("v_finish_by").select("job_id, department, department_name, pieces_done, pieces_required").eq("is_active", true).order("job_id").order("department")).catch(() => null)]);
+        const [jj] = await Promise.all([allRows(() => db.from("jobs").select("id, project_id, name, phase, delivery_date, is_active, is_test").order("id")).catch(() => null), loadProgress()]);
         S.allJobs = jj || [];
-        const prog = {}; for (const r of fb || []) if (r.pieces_required > 0) (prog[r.job_id] = prog[r.job_id] || []).push({ key: r.department, name: r.department_name, done: r.pieces_done, req: r.pieces_required });
-        const order = Object.keys(DEPT_NAME); for (const k in prog) prog[k].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-        S.jobProg = prog;
         return;
       }
       if (S.tab === "photos") {
@@ -1426,7 +1273,7 @@ if (typeof document !== "undefined") (function () {
       }
       if (S.tab === "tasks") {          // Operations: problems, ordering, stale flags, overdue routine tasks, Arrow, saving, handoffs, then flags
         await loadCounts();
-        await Promise.all([loadFlags(), loadRoutine()]);
+        await Promise.all([loadFlags(), loadRoutine(), loadProgress()]);
         const ar = await soft(db.from("v_outside_jobs").select("*").eq("voided", false));   // 11 Nov: Arrow's list lives on Operations
         if (ar) S.arrow = ar.filter(x => x.at_vendor || daysSince(x.returned_on) <= 92);
         const [h, cols, r] = await Promise.all([soft(db.from("v_handoff_tasks").select("*")), soft(db.from("monday_columns").select("*")),
@@ -1456,6 +1303,7 @@ if (typeof document !== "undefined") (function () {
         const [fbd, fbh] = await Promise.all([quiet(db.from("v_finish_by_days").select("*")),
           quiet(db.from("finish_by_days").select("*").order("set_at", { ascending: false }))]);   // finish_by.sql
         S.fbMissing = !fbd; if (fbd) { S.fbDays = fbd.sort((a, b) => a.sort_order - b.sort_order); S.fbHist = fbh || []; }
+        S.cel = await quiet(db.rpc("celebrations"));                                              // holidays.sql
         S.columns = await q(db.from("monday_columns").select("*"));
         const log = await q(db.from("monday_sync_log").select("run_at, ok, summary, problems").order("run_at", { ascending: false }).limit(1));
         S.lastSync = (log || [])[0] || null;
@@ -1508,76 +1356,71 @@ if (typeof document !== "undefined") (function () {
     };
     // everything that needs the office is on one tab, so only that tab carries a number
     c.sync = syncProblem() ? 1 : 0;
-    c.tasks = c.handoffs + c.problems + c.metal + c.flags + c.routine + c.ordering + c.arrow + c.photos + c.sync + c.inventory;
+    const mg = mstGroups(S.mst); c.mst = mg.forward.length + mg.look.length + mg.failed.length ? 1 : 0;   // one, however long the list: it's one sitting
+    c.tasks = c.handoffs + c.problems + c.metal + c.flags + c.routine + c.ordering + c.arrow + c.photos + c.sync + c.inventory + c.mst;
     return c;
   }
+  /** A drawing from sf-look.js; nothing at all when that file didn't load. */
+  const ic = (n) => (window.SFLook ? SFLook.icon(n) : "");
+  // 26 Dec, the new look: the menu down the left is the whole office, one tap each (it was four tabs and a ☰ list).
+  // What to open, its name, its drawing; null is a line. The pages a login may open are still mySections()'s to say.
+  const SIDE = [["tab:tasks", "Operations", "grid"], ["tab:jobs", "Jobs", "list"], ["section:deliveries", "Deliveries", "truck"], ["section:purchasing", "Purchasing", "cart"],
+    ["section:inventory", "Inventory", "count"], ["section:lumber", "Lumber", "wood"], ["section:metal", "Metal", "metal"], ["section:pace", "Data", "bars"], ["section:drop", "Project Handoff", "inbox"], null,
+    ["tab:photos", "OneDrive", "save"], ["tab:feedback", "Feedback", "note"], ["tab:setup", "Setup", "gear"]];
+  const ON_PHONE = ["tab:tasks", "tab:jobs", "section:deliveries", "section:purchasing"];          // along the bottom of a phone; the rest is under More
   function topBar() {
-    const c = counts();
-    return `<header class="top"><div class="top-row">
-        <button class="menubtn" data-menu="1" aria-label="Menu" aria-haspopup="true" aria-expanded="${!!S.menu}"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#FFF4D5" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16"/></svg></button>
-        <span class="brand">PRODUCTION</span><span class="place">${S.section ? esc(sectionOf(S.section).label) : "Office"}</span>
-        ${isManager(S.me) ? `<nav class="tabs">${TABS.map(([k, label, kind]) => kind === "section"
-          ? `<button class="tab" data-section="${k}" aria-current="${S.section === k && !S.jobView}">${label}</button>`
-          : `<button class="tab" data-tab="${k}" aria-current="${(S.tab === k && !S.jobView && !S.section) || (k === "jobs" && !!S.jobView)}">${label}${k === "tasks" && c.tasks ? `<span class="n">${c.tasks}</span>` : ""}</button>`).join("")}</nav>
-        <span style="flex:1"></span>` : `<span style="flex:1"></span>`}
-        <span class="who"><b>${esc(S.me.name)}</b></span>
-        <button class="sf-fb-btn" data-sffb="1" aria-label="Feedback"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h14v9H8l-4 3v-3H3z"/></svg><span>Feedback</span></button>
-        ${(store.get("pin", null) || {}).hash ? `<button class="lockbtn" data-lock="1">Lock</button>` : ""}
-      </div></header>`;
+    const c = counts(), mgr = isManager(S.me), pin = (store.get("pin", null) || {}).hash;
+    const here = (k) => { const [kind, key] = k.split(":"); return kind === "section" ? S.section === key && !S.jobView : !S.section && (S.jobView ? key === "jobs" : S.tab === key); };
+    const mine = ([k]) => { const [kind, key] = k.split(":"); return kind === "section" ? mySections().some(x => x.key === key) : mgr; };
+    const badge = (k) => k === "tab:tasks" && c.tasks ? `<span class="badge">${c.tasks}</span>` : "";
+    const item = (x, cls) => `<button class="${cls}" data-${x[0].replace(":", '="')}" aria-current="${here(x[0])}">${ic(x[2])}<span>${esc(x[1])}</span>${badge(x[0])}</button>`;
+    const at = SIDE.find(x => x && here(x[0]));
+    return `<header class="top strip"><span class="place">${esc(at ? at[1] : "Office")}</span>${mgr ? "" : `<button data-menu="1" aria-label="Menu" aria-expanded="${!!S.menu}">${ic("menu") || "☰"}</button>`}</header>
+      ${S.menu ? `<button class="mshade" data-menuclose="1" aria-label="Close the menu"></button>` : ""}
+      <aside class="leftmenu menu${S.menu ? " on" : ""}"><div class="brand">Production</div>
+        <nav aria-label="Office">${SIDE.map(x => !x ? (mgr ? `<div class="mline"></div>` : "") : mine(x) ? item(x, "mitem") : "").join("")}
+          ${mgr ? `<a class="mitem" href="index.html">${ic("tablet")}<span>Tablet app</span></a>` : ""}</nav>
+        <div class="me"><b>${esc(S.me.name)}</b><div class="acts"><button data-sffb="1">Send feedback</button>${pin ? `<button data-lock="1">Lock</button>` : ""}<button data-signout="1">Sign out</button></div>
+          <div class="ver">Version ${esc(OFFICE_VERSION)}</div></div></aside>
+      ${mgr ? `<nav class="bottombar" aria-label="Pages">${SIDE.filter(x => x && ON_PHONE.includes(x[0]) && mine(x)).map(x => item(x, "")).join("")}
+        <button data-menu="1" aria-expanded="${!!S.menu}">${ic("menu")}<span>More</span></button></nav>` : ""}`;
   }
 
-  /** The Jobs tab's list (11 Nov): every job in production, soonest delivery first; typing finds any job, in production or not. */
-  function jobProgress(id) {
-    const L = (S.jobProg || {})[id]; if (!L || !L.length) return "";
-    const done = L.reduce((a, d) => a + d.done, 0), req = L.reduce((a, d) => a + d.req, 0);
-    if (!req) return "";
-    if (done >= req) return "Built";
-    if (!done) return "Not started";
-    let pct = Math.round(100 * done / req); if (pct === 100) pct = 99; if (pct === 0) pct = 1;
-    const act = L.filter(d => d.done > 0 && d.done < d.req);
-    return act.length ? `In ${act[0].name}${act.length > 1 ? " +" + (act.length - 1) : ""} · ${pct}%` : `${pct}% done`;
+  /** Jobs as a table, a bar for every department that has them (26 Dec): Operations' next 90 days, and the Jobs page. */
+  function jobTable(list, first = false) {
+    const prog = S.jobProg || {}, of = (j) => prog[j.id] || [];
+    const used = Object.keys(DEPT_NAME).filter(k => list.some(j => of(j).some(d => d.key === k)));
+    const cell = (j, k) => { const d = of(j).find(x => x.key === k); if (!d) return `<td><span class="cell none" aria-label="Not in ${esc(DEPT_NAME[k])}">–</span></td>`;
+      const full = d.done >= d.req, by = d.by && !full ? `, done by ${fmtDate(d.by)}` : "";
+      return `<td><span class="cell" title="${esc(DEPT_NAME[k])}: ${d.done} of ${d.req} pieces${esc(by)}"><span class="bar"><i class="${full ? "full" : ""}" style="width:${Math.round(100 * Math.min(d.done, d.req) / d.req)}%"></i></span>${d.done}/${d.req}</span></td>`; };
+    return `<div class="tw"><table class="jt"><thead><tr><th>Delivery</th><th>Job</th>${used.map(k => `<th>${esc(DEPT_NAME[k])}</th>`).join("")}</tr></thead><tbody>${list.map((j, i) => {
+      const n = daysLeft(j.delivery_date), L = of(j);
+      return `<tr class="jrow${first && i === 0 ? " first" : ""}" data-openjob="${esc(j.id)}"><td class="dt">${j.delivery_date ? `${esc(fmtDate(j.delivery_date))}${j.is_active === false ? "" : ` <small>${esc(daysText(n))}</small>`}` : `<small>no date</small>`}</td>
+        <td class="jn"><button type="button">${jobHtml(j)}</button></td>
+        ${L.length ? used.map(k => cell(j, k)).join("") : `<td colspan="${Math.max(1, used.length)}"><span class="cell none sum" style="display:block">${esc(j.is_active === false ? j.phase || "Not in production" : "No work order yet")}</span></td>`}</tr>`; }).join("")}</tbody></table></div>`;
   }
+  /** The Jobs page's list (11 Nov): every job in production, soonest delivery first; typing finds any job, in production or not. */
   function jobsListHtml() {
     if (!S.allJobs) return `<div class="empty">Loading the jobs…</div>`;
     const q = S.jobFind.trim();
     const list = q ? jobMatches(S.allJobs, q).slice().sort((a, b) => a.is_test - b.is_test)   // a real job before its test copy
       : S.allJobs.filter(j => j.is_active).sort((a, b) => (a.is_test - b.is_test) || String(a.delivery_date || "9999").localeCompare(String(b.delivery_date || "9999")) || String(a.project_id).localeCompare(String(b.project_id)));
     if (!list.length) return `<div class="empty"><b>${q ? `No job matches “${esc(q)}”` : "No jobs in production"}</b>${q ? "Try the PROJ number, or fewer letters of the name." : "Jobs show here when Monday's Phase says In Production."}</div>`;
-    return `<div class="joblist">${list.map((j, i) => `<button class="jrow${i === 0 && q ? " first" : ""}" data-openjob="${esc(j.id)}">
-        <b class="pid">${testTag(j)}${esc(j.project_id || "(no PROJ number)")}</b><span class="nm">${esc(j.name)}</span>
-        <span class="sum">${esc(j.is_active ? jobProgress(j.id) || "In production" : j.phase || "Not in production")}</span>
-        <span class="due">${j.delivery_date ? `${esc(fmtDate(j.delivery_date))}${daysLeft(j.delivery_date) !== null ? ` · ${esc(daysText(daysLeft(j.delivery_date)))}` : ""}` : "no date"}</span></button>`).join("")}</div>`;
+    return jobTable(list, !!q);
   }
   function jobsScreen() {
-    return `<h1>Jobs</h1>
+    return `<div class="hd"><h1>Jobs</h1><label class="jobsearch r">${ic("search")}
+        <input data-jobfind="1" value="${esc(S.jobFind)}" placeholder="PROJ number or job name (just 418 works)" aria-label="Find a job" autocomplete="off" inputmode="search"></label></div>
       <p class="sub">Every job in production, soonest delivery first. Search finds any job, in production or not.</p>
-      <label class="jobsearch"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
-        <input data-jobfind="1" value="${esc(S.jobFind)}" placeholder="PROJ number or job name (just 418 works)" aria-label="Find a job" autocomplete="off" inputmode="search"></label>
       <div id="jobhits">${jobsListHtml()}</div>`;
   }
 
-
-  function menuHtml() {
-    if (!S.menu) return "";
-    return `<button class="mshade" data-menuclose="1" aria-label="Close the menu"></button>
-      <nav class="menu" aria-label="Menu">
-        <div class="mhead"><b>PRODUCTION</b><button class="link" data-menuclose="1">Close</button></div>
-        <div class="mlabel">Office</div>
-        ${isManager(S.me) ? `<button class="mitem" data-section="" aria-current="${!S.section && !S.jobView && S.tab === "tasks"}">Operations</button>` : ""}
-        ${mySections().filter(x => !x.tab || !isManager(S.me)).map(x => `<button class="mitem" data-section="${x.key}" aria-current="${S.section === x.key}">${esc(x.label)}</button>`).join("")}
-        ${isManager(S.me) ? `<button class="mitem" data-tab="photos" aria-current="${S.tab === "photos" && !S.jobView && !S.section}">OneDrive</button>
-        <a href="index.html">Tablet app</a>
-        <div class="mline"></div>
-        <button class="mitem" data-tab="setup" aria-current="${S.tab === "setup" && !S.jobView && !S.section}">Setup</button>
-        <button class="mitem" data-tab="feedback" aria-current="${S.tab === "feedback" && !S.jobView && !S.section}">Feedback</button>` : `<div class="mline"></div>`}
-        <button class="mitem" data-signout="1">Sign out</button>
-        <div class="ver">Version ${esc(OFFICE_VERSION)}</div>
-      </nav>`;
-  }
-
-  const testTag = (x) => x && x.is_test ? `<span class="tag">TEST</span> ` : "";
+  const testTag = (x) => x && x.is_test ? `<span class="tag dark">TEST</span> ` : "";
+  /** A job, one way on every screen: its PROJ number first, then its name (the shop talks in project numbers). Safe html. */
+  const jobHtml = (x) => `<span class="pid">${testTag(x)}${esc(x.project_id || "(no PROJ number)")}</span> <span class="jname">${esc(x.job_name || x.name || "")}</span>`;
   const missingNote = () => S.missing ? `<div class="banner warn">This part isn't in the database yet. Run the SQL files from the latest walkthrough, then reload this page.</div>` : "";
   const msgBanner = () => S.msg ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}">${esc(S.msg.text)}</div>` : "";
+  const backBtn = (attr, words) => `<button class="back" ${attr}>${ic("left") || "← "}${esc(words)}</button>`;
 
   // ---------- pieces of Needs you ----------
   // ---------- the job page ----------
@@ -1645,12 +1488,13 @@ if (typeof document !== "undefined") (function () {
   function jobScreen() {
     const J = S.job;
     if (J && S.item !== null && S.item !== undefined && J.st) return itemScreen();
-    const back = `<button class="link" data-jobback="1" style="padding-left:0">← ${S.jobBack === "jobs" ? "Jobs" : "Back"}</button>`;
+    const back = backBtn(`data-jobback="1"`, S.jobBack === "jobs" ? "Jobs" : "Back");
     if (!J) return back + `<div class="empty">Loading the job…</div>`;
     if (J.missing) return back + `<div class="empty"><b>Can't find that job</b>It may have been removed from Monday, or the connection dropped.</div>`;
     const j = J.job;
     const g = jobGrid(J.sheets, J.progress);
-    const pieces = J.sheets.length ? g.totals.reduce((a, t) => a + t.req, 0) : 0;
+    const most = {}; for (const p of J.progress) most[p.sheet_id] = Math.max(most[p.sheet_id] || 0, p.qty_required || 0);
+    const pieces = Object.values(most).reduce((a, n) => a + n, 0);
     const flag = J.flags.slice().sort((a, b) => ({ critical: 0, priority: 1, watch: 2 }[a.level] - { critical: 0, priority: 1, watch: 2 }[b.level]))[0];
     const facts = [j.phase || (j.is_active ? "In Production" : "Not in production"), j.delivery_date ? `due ${fmtDate(j.delivery_date)}` : "no delivery date",
                    J.wo ? `work order version ${J.wo.version} · ${J.sheets.length} sheet${J.sheets.length === 1 ? "" : "s"}` : "no work order uploaded"];
@@ -1663,13 +1507,13 @@ if (typeof document !== "undefined") (function () {
     const cols = `grid-template-columns: minmax(110px, auto) repeat(${Math.max(1, g.depts.length)}, minmax(76px, 1fr))`;
 
     const grid = !J.wo ? `<div class="empty"><b>No work order uploaded</b>Counts start once the job’s zip is dropped on Project Handoff.</div>`
-      : `<div class="gkey" style="margin-bottom:10px"><span><i style="background:var(--teal)"></i>Complete</span><span><i style="background:var(--sawdust); border:1px solid var(--gray)"></i>Started</span>
-           <span><i style="background:#fff; border:1px solid var(--gray)"></i>Not started</span><span>— not this department</span></div>
+      : `<div class="gkey" style="margin-bottom:10px"><span><i class="d"></i>Complete</span><span><i class="p"></i>Started</span>
+           <span><i class="z"></i>Not started</span><span>— not this department</span></div>
          <div class="scroll"><div class="grid" style="${cols}">
            <div></div>${g.depts.map(d => { const f = finishByLabel(J.finishBy.find(x => x.department === d));
              return `<div class="gh">${esc(DEPT_NAME[d])}${f ? `<small class="fbd">${esc(f.main)}${f.when ? `<br><b>${esc(f.when)}</b>` : ""}</small>` : ""}</div>`; }).join("")}
            <div class="gs tot"><b>Whole job</b><small>${pieces} pieces</small></div>
-           ${g.totals.map(t => `<div class="tot"><div class="c">${t.done}/${t.req}</div><div class="tbar"><i class="${t.done >= t.req ? "full" : ""}" style="width:${t.pct}%"></i></div></div>`).join("")}
+           ${g.totals.map(t => `<div class="tot"><div class="c">${t.done}/${t.req}</div><div class="bar"><i class="${t.done >= t.req ? "full" : ""}" style="width:${t.pct}%"></i></div></div>`).join("")}
            ${g.rows.map(r => `<div class="gs">${J.st && (J.st.sheets || []).some(x => x.n === r.n) ? `<button class="itemlink" data-item="${r.n}" aria-label="Sheet ${r.n}, ${esc(r.code)}: open the item"><b>Sheet ${r.n}</b> ›<small>${esc(r.code)}</small></button>` : `<b>Sheet ${r.n}</b><small>${esc(r.code)}</small>`}${d3Button(J, r.code)}</div>${r.cells.map(c => `<div class="c ${c.kind}">${esc(c.text)}</div>`).join("")}`).join("")}
          </div></div>`;
 
@@ -1686,7 +1530,7 @@ if (typeof document !== "undefined") (function () {
     const tvA = !tv.length ? "" : jobHidden ? `<button class="a" data-tvjob="${esc(J.id)}" data-hide="0">Show again</button>` : withCopy ? `<button class="a" data-tvjob="${esc(J.id)}" data-hide="1">Hide from the TV</button>` : "";
     const loV = J.loadouts.slice().sort((a, b) => String(b.scheduled_for || b.started_at).localeCompare(String(a.scheduled_for || a.started_at))).map(l => `<div><b>${esc(tripWord(l))}</b> · ${l.completed_at ? `${l.kind === "delivery" ? "delivered" : "picked up"} ${esc(fmtWhen(l.completed_at))}${l.signed_name ? ` · signed by ${esc(l.signed_name)}` : ""}`
               : l.scheduled_for ? `scheduled ${esc(fmtWhen(l.scheduled_for))}` : l.ready_at ? `ready for pickup since ${esc(fmtWhen(l.ready_at))}` : l.is_open ? `started ${esc(fmtWhen(l.started_at))}` : `finished ${esc(fmtWhen(l.finished_at))}`}
-            ${l.pieces_total ? `<span class="m">${l.pieces_here || 0} of ${l.pieces_total} pieces${l.scheduled_by_name ? ` · scheduled by ${esc(l.scheduled_by_name)}` : ""}</span>` : ""}</div>`).join("") || "None yet";
+            ${l.pieces_total ? `<span class="m">${(l.pieces_here || []).length} of ${l.pieces_total} pieces${l.scheduled_by_name ? ` · scheduled by ${esc(l.scheduled_by_name)}` : ""}</span>` : ""}</div>`).join("") || "None yet";
     const side = `
       <section class="panel"><h2>Status</h2>
         <div class="srow"><span class="k">Issues${openP.length + askedD.length ? `<span class="n">${openP.length + askedD.length} open</span>` : ""}</span><span class="v">${issuesV}</span>${openP.length + askedD.length ? `<button class="a" data-tab="tasks">Answer</button>` : "<span></span>"}</div>
@@ -1699,8 +1543,7 @@ if (typeof document !== "undefined") (function () {
       </section>`;
 
     const done = J.sheets.length ? g.totals.reduce((a, t) => a + t.done, 0) : 0;
-    return `${back}
-      <div class="jobhead"><h1>${testTag(j)}${esc(j.project_id || "(no PROJ number)")}<span class="jn">${esc(j.name)}</span></h1></div>
+    return `<div class="hd jobhead">${back}<h1>${jobHtml(j)}</h1></div>
       ${J.st ? `<div class="say"><p>${esc(JS.summary(J.st, J.st.departments || []))}</p><small>The sentence sales see on their Job status page${J.at ? ` · updated ${esc(clockOf(J.at))}` : ""}</small></div>` : ""}
       <div class="facts">
         <div class="fact"><small>Phase</small><b>${esc(facts[0])}</b></div>
@@ -1724,7 +1567,7 @@ if (typeof document !== "undefined") (function () {
       const w = JS.itemWhy(j, s, D, L), done = JS.itemComplete(s, D), pct = D.total ? Math.round(100 * D.done / D.total) : 0;
       const dt = D.done >= D.total ? "Done" : D.finish_by ? `Done by ${fmtDate(D.finish_by)}` : "";
       return `<div class="drow${done ? " done" : ""}"><div class="dn">${esc(D.name)}${w ? `<span class="why">${esc(w)}</span>` : ""}</div>
-        <div class="prog"><span class="num">${D.done}/${D.total}</span><span class="tbar"><i class="${D.done >= D.total ? "full" : ""}" style="width:${pct}%"></i></span></div><div class="due">${esc(dt)}</div></div>`;
+        <div class="prog"><span class="num">${D.done}/${D.total}</span><span class="bar"><i class="${D.done >= D.total ? "full" : ""}" style="width:${pct}%"></i></span></div><div class="due">${esc(dt)}</div></div>`;
     }).join("");
     const a = s.arrow, arrow = !a ? "" : a.back ? `Back from Arrow ${fmtDate(a.back)}${a.po ? ` (${a.po})` : ""}` : a.waiting ? "Waiting to go to Arrow" : `At Arrow${a.po ? " on " + a.po : ""} since ${fmtDate(a.since)}`;
     const img = s.page ? S.pgImg[s.page] : null, err = s.page ? S.pgErr[s.page] : null;
@@ -1733,8 +1576,7 @@ if (typeof document !== "undefined") (function () {
       : !s.page ? `<div class="pgwait">This sheet's page hasn't been uploaded.</div>`
       : img ? `<button class="pg${S.pgBig ? " big" : ""}" data-pgbig="1" aria-label="${S.pgBig ? "Make the page smaller" : "Make the page bigger"}"><img src="${esc(img)}" alt="Work order page for sheet ${s.n}"></button>`
       : `<div class="pgwait">${esc(err || "Loading the work order page…")}</div>`;
-    return `<button class="link" data-itemback="1" style="padding-left:0">← ${esc(J.job.project_id || "Job")}</button>
-      <div class="jobhead"><h1>${testTag(J.job)}Sheet ${s.n}${s.code ? " · " + esc(s.code) : ""}<span class="jn">${s.qty} ${s.qty === 1 ? "piece" : "pieces"}</span></h1></div>
+    return `<div class="hd jobhead">${backBtn(`data-itemback="1"`, J.job.project_id || "Job")}<h1>${testTag(J.job)}Sheet ${s.n}${s.code ? " · " + esc(s.code) : ""} <span class="jname">${esc(J.job.name)}</span></h1><b class="meta2">${s.qty} ${s.qty === 1 ? "piece" : "pieces"}</b></div>
       <div class="say"><p>${esc(JS.itemSentence(j, s))}</p><small>${esc(J.job.project_id || "")} · ${esc(J.job.name)}</small></div>
       <div class="facts"><div class="fact"><small>This item's trip</small><b>${esc(JS.itemTripFact(j, s))}</b></div>
         ${arrow ? `<div class="fact"><small>Arrow</small><b>${esc(arrow)}</b></div>` : ""}
@@ -1742,8 +1584,8 @@ if (typeof document !== "undefined") (function () {
         ${(() => { const q = j.qc && (j.qc.sheets || []).find(x => x.n === s.n); return q ? `<div class="fact"><small>QC at Assembly / QC</small><b>${esc(qcFact(q))}</b></div>` : ""; })()}</div>
       <div class="jobcols"><section class="panel"><h2>Work order page</h2>${pic}${s.page && img ? `<p class="sub" style="margin:6px 0 0">Tap the page to make it ${S.pgBig ? "smaller" : "bigger"}.</p>` : ""}</section>
         <div class="side"><section class="panel"><h2>Departments</h2>${rows || `<p class="sub">No departments on this sheet.</p>`}
-          ${design ? `<button class="go" style="width:100%; margin-top:12px" data-d3="${esc(design.id)}">Open the 3D design</button>` : ""}
-          <div class="btns" style="margin-top:12px">${prev ? `<button class="plain" data-item="${prev.n}">‹ Sheet ${prev.n}</button>` : ""}${next ? `<button class="plain" data-item="${next.n}">Sheet ${next.n} ›</button>` : ""}</div></section></div></div>`;
+          ${design ? `<button class="btn wide" style="margin-top:12px" data-d3="${esc(design.id)}">${ic("cube")}Open the 3D design</button>` : ""}
+          <div class="btns" style="margin-top:12px">${prev ? `<button class="btn" data-item="${prev.n}">${ic("left")}Sheet ${prev.n}</button>` : ""}${next ? `<button class="btn" data-item="${next.n}">Sheet ${next.n}${ic("right")}</button>` : ""}</div></section></div></div>`;
   }
   async function loadItemPage(path) {
     if (S.pgBusy[path]) return; S.pgBusy[path] = true;
@@ -1962,8 +1804,8 @@ if (typeof document !== "undefined") (function () {
   }
   function designOvlHtml() {
     const o = S.d3; if (!o) return "";
-    return `<div class="ovl d3ovl"><div class="d3panel" role="dialog" aria-modal="true" aria-label="3D design">
-      <div class="d3head"><div><b>3D design · ${esc(o.item)}</b><small>${esc(o.pid)} · ${esc(o.job)}${o.step ? ` · from ${esc(o.step)}` : ""}</small></div><button data-d3close="1">Close</button></div>
+    return `<div class="ovl d3ovl"><div class="d3panel" data-of="3d-${esc(o.id)}" role="dialog" aria-modal="true" aria-label="3D design">
+      <div class="d3head"><div><b>3D design · ${esc(o.item)}</b><small>${esc(o.pid)} · ${esc(o.job)}${o.step ? ` · from ${esc(o.step)}` : ""}</small></div><button class="btn" data-d3close="1">Close</button></div>
       <div id="d3host"><div class="d3wait">${esc(o.msg || "Opening the design…")}</div></div>
       <p class="d3from" id="d3from">${esc(o.from || "")}</p></div></div>`;
   }
@@ -2024,17 +1866,16 @@ if (typeof document !== "undefined") (function () {
     const h = syncProblem();
     if (!h) return "";
     const when = h.since ? `The last good sync was ${esc(fmtWhenLocal(h.since))}. ` : "";
-    return `<section class="syncalert" data-need="sync"><div style="flex:1">
-        <h2>${esc(h.title)}</h2>
-        <div>${when}Until it works again, new jobs won't reach the floor and finished jobs won't leave it.
-          ${h.stopped ? "The sync hasn't run at all lately, so its timer may have stopped — the build spec's Monday tab says how to check it."
-                      : "If Monday refused access, the token needs replacing — the build spec's Monday tab walks through it."}</div>
-        ${h.reply ? `<div class="reply">Monday's last reply: “${esc(h.reply)}”</div>` : ""}
-      </div><button class="go" data-tab="setup">Open Setup</button></section>`;
+    return `<section class="band stop syncalert" data-need="sync">${ic("stop")}<div style="flex:1; min-width:240px"><h2>${esc(h.title)}</h2>
+        <div style="font-weight:400">${when}Until it works again, new jobs won't reach the floor and finished jobs won't leave it.
+          ${h.stopped ? "The sync hasn't run at all lately, so its timer may have stopped: the build spec's Monday tab says how to check it."
+                      : "If Monday refused access, the token needs replacing: the build spec's Monday tab walks through it."}</div>
+        ${h.reply ? `<div class="reply meta2">Monday's last reply: “${esc(h.reply)}”</div>` : ""}
+      </div><button class="btn" data-tab="setup">Open Setup</button></section>`;
   }
   const fmtWhenLocal = (ts) => {
     const d = new Date(ts), today = localISO(new Date()) === localISO(d);
-    const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const t = SFLook.time(d);
     return today ? `at ${t} today` : `on ${fmtDate(localISO(d))} at ${t}`;
   };
 
@@ -2052,7 +1893,7 @@ if (typeof document !== "undefined") (function () {
       ${p.status !== "open" ? "" : !(S.answering.has(p.id) || d.trim()) ? `<div class="btns"><button class="go" data-openanswer="${esc(p.id)}">Answer…</button></div>`
         : `<textarea class="in" style="margin-top:10px" data-draft="${esc(p.id)}" placeholder="Your answer — what did you decide, or what should they do?">${esc(d)}</textarea>
         <div class="btns"><button class="go" data-answer="${esc(p.id)}" data-close="1" ${d.trim() ? "" : "disabled"}>Answer and close</button>
-          <button class="plain" data-answer="${esc(p.id)}" data-close="0" ${d.trim() ? "" : "disabled"}>Reply, keep it open</button>
+          <button class="btn" data-answer="${esc(p.id)}" data-close="0" ${d.trim() ? "" : "disabled"}>Reply, keep it open</button>
           <button class="link" data-closeanswer="${esc(p.id)}">Not now</button></div>`}
     </div>`;
   }
@@ -2069,7 +1910,7 @@ if (typeof document !== "undefined") (function () {
       ${waiting && !(S.answering.has(d.id) || dr.trim()) ? `<div class="btns"><button class="go" data-openanswer="${esc(d.id)}">Answer…</button></div>`
       : waiting ? `<textarea class="in" style="margin-top:10px" data-draft="${esc(d.id)}" placeholder="Your answer — what did you decide, or what should they do?">${esc(dr)}</textarea>
         <div class="btns"><button class="go" data-danswer="${esc(d.id)}" data-close="1" ${dr.trim() ? "" : "disabled"}>Answer and close</button>
-          <button class="plain" data-danswer="${esc(d.id)}" data-close="0" ${dr.trim() ? "" : "disabled"}>Reply, keep it open</button>
+          <button class="btn" data-danswer="${esc(d.id)}" data-close="0" ${dr.trim() ? "" : "disabled"}>Reply, keep it open</button>
           <button class="link" data-closeanswer="${esc(d.id)}">Not now</button></div>`
       : !d.office_status && S.noteOpen === d.id ? `<textarea class="in" style="margin-top:10px" data-draft="${esc(d.id)}" placeholder="A note to ${esc(d.logged_by_name)}. It shows on their tablet; the defect still won't wait on you.">${esc(dr)}</textarea>
         <div class="btns"><button class="go" data-danswer="${esc(d.id)}" data-close="0" ${dr.trim() ? "" : "disabled"}>Send the note</button><button class="link" data-dnote="">Cancel</button></div>`
@@ -2089,54 +1930,82 @@ if (typeof document !== "undefined") (function () {
       ${recent.length ? `<div class="deptname" style="margin-top:14px">Most recent</div>${recent.map(defectCard).join("")}` : ""}`;
   }
 
-  // ---------- Flags ----------
-  function flagsSection() {
-    const open = openFlags(S.flags);
-    const cleared = (S.flags || []).filter(f => !f.is_open).sort((a, b) => String(b.cleared_at).localeCompare(String(a.cleared_at)));
+  // ---------- Operations (26 Dec): each thing that needs the office once, with what to do about it beside it ----------
+  const shWords = (a) => [a.sheet_numbers && a.sheet_numbers.length ? `sheet${a.sheet_numbers.length === 1 ? "" : "s"} ${a.sheet_numbers.join(", ")}` : "", a.description].filter(Boolean).join(" — ");
+  /** One line that needs somebody: its kind, what it says, who and when under it, and the button. full: what opens under the line.
+   *  job: whose job it is. Its number starts the line, and opens the job; its name starts the line under it. */
+  const nrow = ({ kind, main, job = null, small = "", act = "", when = "", full = "", cls = "" }) => `<div class="nrow${cls ? " " + cls : ""}"><span class="kind">${kind}</span>
+      <div class="main"><b>${job ? `<span class="pid">${testTag(job)}${pidLink(job)}</span> ` : ""}${main}</b>${small || job ? `<small>${[job && job.job_name ? `<span class="jname">${esc(job.job_name)}</span>` : "", small].filter(Boolean).join(" · ")}</small>` : ""}</div>${act || when ? `<div class="acts">${when ? `<span class="when">${when}</span>` : ""}${act}</div>` : "<span></span>"}${full ? `<div class="full">${full}</div>` : ""}</div>`;
+  const daysWhen = (n) => n === null ? "no delivery date" : `<b>${Math.abs(n)}</b> ${n < 0 ? `day${n === -1 ? "" : "s"} late` : n === 1 ? "day left" : "days left"}`;
+
+  /** An issue, or a defect the floor asked about: the words on one line; the rest of the conversation, the photos and the answer open under it. */
+  function issueRow(x) {
+    const isD = x.kind === "defect", d = S.drafts[x.id] || "", open = S.answering.has(x.id) || !!d.trim(), st = isD ? defectOfficeState(x) : problemState(x);
+    const at = x.raised_at || x.logged_at, by = x.raised_by_name || x.logged_by_name, pics = photoStrip(S.photos.filter(p => (isD ? p.defect_id : p.problem_id) === x.id));
+    const thread = (x.thread || []).map(m => `<div class="msg ${esc(m.kind)}"><div>${esc(m.body)}</div><div class="msg-meta">${esc(m.by)} · ${esc(fmtDay(m.at))}${m.kind === "answer" ? " · answered" : ""}</div></div>`).join("");
+    const say = isD ? `${esc(x.defect_type)}${x.note ? ` — ${esc(x.note)}` : ""}` : esc(x.body);
+    const sm = [x.sheet_number !== null ? `sheet ${x.sheet_number}` : "whole job", esc(x.department_name), `${esc(by)}, ${esc(ago(at))}`,
+                /^Waiting/.test(st.label) ? "" : `<b>${esc(st.label)}</b>`].filter(Boolean).join(" · ");
+    const key = isD ? "danswer" : "answer";
+    const box = open ? `<textarea class="in" style="margin-top:8px" data-draft="${esc(x.id)}" placeholder="Your answer: what did you decide, or what should they do?" aria-label="Your answer">${esc(d)}</textarea>
+        <div class="btns"><button class="go" data-${key}="${esc(x.id)}" data-close="1" ${d.trim() ? "" : "disabled"}>Answer and close</button>
+          <button class="btn" data-${key}="${esc(x.id)}" data-close="0" ${d.trim() ? "" : "disabled"}>Reply, keep it open</button><button class="link" data-closeanswer="${esc(x.id)}">Not now</button></div>` : "";
+    return nrow({ kind: x.work_stopped ? `<span class="stoptag">${ic("stop")}Stopped</span>` : isD ? "Defect" : "Issue", job: x, main: say, small: sm, cls: `issue${x.work_stopped ? " stop" : ""}${open ? " open" : ""}`,
+      act: open ? "" : `<button class="go sm" data-openanswer="${esc(x.id)}">Answer</button>`, full: (thread || pics || box) ? thread + pics + box : "" });
+  }
+
+  function flagForm() {
+    if (!S.flagFormOpen) return "";
     const f = S.flagForm;
-    const scope = (x) => x.department_name ? `${x.department_name} only` : "whole job";
-    const fmsg = S.msg && S.msgFrom === "flags" ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}">${esc(S.msg.text)}</div>` : "";
-    const form = !S.flagFormOpen ? `<div class="btns" style="margin:0 0 14px"><button class="go" data-flagform="1">Set a flag</button></div>` : `
-      <section class="panel"><h2>Set a flag</h2>
-        <p class="sub">Put something in front of the floor. <b>Watch</b> is a marker on the job card. <b>Priority</b> pins the job to the top of the queue, in colour. <b>Critical</b> puts it at the top of every affected queue and gives it its own band on the TV. The note is the important part — say what has to happen by when.</p>
-        <div class="grid2">
-          <div><label for="ffJob">Job</label><select class="in" id="ffJob" data-ff="jobId"><option value="">Pick a job…</option>
-            ${S.activeJobs.map(j => `<option value="${esc(j.id)}" ${f.jobId === j.id ? "selected" : ""}>${j.is_test ? "TEST · " : ""}${esc(j.project_id)} · ${esc(j.name)}</option>`).join("")}</select></div>
-          <div><label for="ffDept">For</label><select class="in" id="ffDept" data-ff="department"><option value="">The whole job — every department</option>
-            ${DEPT_ORDER.map(d => `<option value="${d}" ${f.department === d ? "selected" : ""}>${esc(DEPT_NAME[d])} only</option>`).join("")}</select></div>
-        </div>
-        <label style="display:block; font-weight:600; margin:12px 0 6px">Level</label>
+    return `<div class="ovl" data-flagform="0"><div class="mdl" role="dialog" aria-modal="true" aria-label="Set a flag"><h3>Set a flag</h3>
+        <p class="sub">Puts something in front of the floor. The note is the important part: say what has to happen, and by when.</p>
+        <label class="f" for="ffJob">Job</label><select class="in" id="ffJob" data-ff="jobId"><option value="">Pick a job…</option>
+          ${S.activeJobs.map(j => `<option value="${esc(j.id)}" ${f.jobId === j.id ? "selected" : ""}>${j.is_test ? "TEST · " : ""}${esc(j.project_id)} · ${esc(j.name)}</option>`).join("")}</select>
+        <label class="f" for="ffDept">For</label><select class="in" id="ffDept" data-ff="department"><option value="">The whole job, every department</option>
+          ${DEPT_ORDER.map(d => `<option value="${d}" ${f.department === d ? "selected" : ""}>${esc(DEPT_NAME[d])} only</option>`).join("")}</select>
+        <div class="f">Level</div>
         <div class="seg">${["watch", "priority", "critical"].map(l => `<button data-fflevel="${l}" aria-pressed="${f.level === l}">${LEVEL_NAME[l]}</button>`).join("")}</div>
-        <label style="display:block; font-weight:600; margin:12px 0 4px" for="ffNote">Note</label>
-        <textarea class="in" id="ffNote" data-ff="note" placeholder="e.g. Customer on site Thursday — tops must be through finishing Wednesday">${esc(f.note)}</textarea>
-        <div class="btns"><button class="go" data-setflag="1" ${f.jobId && f.note.trim() && !S.busy ? "" : "disabled"}>Set the flag</button>
-          <button class="link" data-flagform="0">Cancel</button>
-          <span class="meta2">A job has one flag at a time (per department): a new one replaces the old, and both stay in history.</span></div>
-      </section>`;
-    return `<section class="ops-flags" id="opsflags"><h2>Flags${open.length ? ` <span class="meta2" style="font-weight:600">· ${open.length} open</span>` : ""}</h2>
-      ${fmsg}${form}
-      ${open.length ? open.map(x => `<div class="li"><div class="li-top"><span class="flagtag ${x.level}">${LEVEL_NAME[x.level]}</span>
-          <b>${testTag(x)}${esc(x.project_id)}</b><span class="meta2">${esc(x.job_name)} · ${esc(scope(x))}</span></div>
-          <div style="margin-top:6px">${esc(x.note)}</div>
-          <div class="meta2">Set by ${esc(x.set_by_name)}, ${esc(fmtDay(x.set_at))}${x.age_days ? ` — ${x.age_days} day${x.age_days === 1 ? "" : "s"} ago` : ", today"}${x.age_days > 14 ? " · <b>over two weeks: still right?</b>" : ""}${x.job_active ? "" : " · the job has left production"}</div>
-          <div class="btns"><button class="plain" data-clearflag="${esc(x.id)}">Clear it</button></div></div>`).join("")
-        : `<div class="empty"><b>No open flags</b>The floor is working in delivery-date order.</div>`}
-      <details class="more" data-keep="clearedflags" ${S.openDetails.has("clearedflags") ? "open" : ""}><summary>Flags cleared in the last 30 days (${cleared.length})</summary>
-        ${cleared.map(x => `<div class="li"><div class="li-top"><span class="flagtag ${x.level}">${LEVEL_NAME[x.level]}</span><b>${testTag(x)}${esc(x.project_id)}</b>
-          <span class="meta2">${esc(scope(x))}</span></div><div>${esc(x.note)}</div>
-          <div class="meta2">Set by ${esc(x.set_by_name)} ${esc(fmtDay(x.set_at))} · cleared by ${esc(x.cleared_by_name)} ${esc(fmtDay(x.cleared_at))}${x.clear_note ? " — " + esc(x.clear_note) : ""}</div></div>`).join("") || `<p class="sub">None.</p>`}
-      </details></section>`;
+        <p class="fine" style="margin:6px 0 0">${{ watch: "Watch is a marker on the job.", priority: "Priority pins the job to the top of the queue, in color.", critical: "Critical goes to the top of every affected queue and gets its own band on the TV." }[f.level]}</p>
+        <label class="f" for="ffNote">Note</label>
+        <textarea class="in" id="ffNote" data-ff="note" placeholder="e.g. Customer on site Thursday: tops must be through finishing Wednesday">${esc(f.note)}</textarea>
+        <p class="fine" style="margin:6px 0 0">A job has one flag at a time (per department): a new one replaces the old, and both stay in history.</p>
+        <div class="mdl-btns"><button class="btn" data-flagform="0">Cancel</button><button class="go" data-setflag="1" ${f.jobId && f.note.trim() && !S.busy ? "" : "disabled"}>Set the flag</button></div></div></div>`;
+  }
+  const flagScope = (x) => x.department_name ? `${x.department_name} only` : "whole job";
+  const keepOpen = (k) => `data-keep="${esc(k)}"${S.openDetails.has(k) ? " open" : ""}`;
+  /** The flags in front of the floor that don't need anything from the office (one over two weeks old is under Needs you instead). */
+  function flagsSection() {
+    const all = openFlags(S.flags), old = new Set(staleFlags(S.flags).map(x => x.id)), open = all.filter(x => !old.has(x.id));
+    const said = S.msg && S.msgFrom === "flags" ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}">${esc(S.msg.text)}</div>` : "";
+    return `<section class="know" id="opsflags"><div class="sechead"><h2>${old.size ? "Other flags on the floor" : "Flags on the floor"}</h2><button class="btn sm" data-flagform="1">Set a flag</button></div>
+      ${said}${open.length ? `<div class="list">${open.map(x => `<details class="fold" ${keepOpen("flag-" + x.id)}><summary>${jobHtml(x)}<small><span class="flagtag ${x.level}">${LEVEL_NAME[x.level]}</span> ${esc(x.note)}</small></summary>
+          <div class="in2">${pidLink(x)} · ${esc(flagScope(x))}<br>Set by ${esc(x.set_by_name)}, ${esc(fmtDay(x.set_at))}${x.age_days ? ` (${x.age_days} day${x.age_days === 1 ? "" : "s"} ago)` : ", today"}${x.job_active ? "" : ". The job has left production."}
+            <div class="btns"><button class="btn sm" data-clearflag="${esc(x.id)}">Clear it</button></div></div></details>`).join("")}</div>`
+        : `<div class="empty" style="padding:18px">${old.size ? "No others." : "No open flags. The floor is working in delivery-date order."}</div>`}</section>`;
+  }
+  /** Arrow on Operations: what's waiting to go and what's there. One out too long is under Needs you instead. */
+  function arrowSection() {
+    const all = (S.arrow || []).filter(a => a.at_vendor), late = (a) => !a.waiting && a.days_out > S.arrowDays;
+    const list = all.filter(a => !late(a)).sort((a, b) => (b.waiting ? 1 : 0) - (a.waiting ? 1 : 0) || b.days_out - a.days_out), nLate = all.length - list.length;
+    return `<section class="know" id="opsarrow"><div class="sechead"><h2>${nLate ? "Also at Arrow" : "At Arrow"}</h2></div>
+      ${list.length ? `<div class="list">${list.map(a => `<details class="fold" ${keepOpen("ar-" + a.id)}><summary>${jobHtml(a)}<small><b>${a.waiting ? "to go" : `${a.days_out} day${a.days_out === 1 ? "" : "s"}`}</b> · ${esc(shWords(a))}</small></summary>
+          <div class="in2">${pidLink(a)} · ${a.service === "paint" ? "Paint" : "Powdercoat"}<br>${a.waiting ? `Done by Metal and sent on ${esc(fmtDay(a.queued_on || a.sent_on))} by ${esc(a.queued_by_name || a.sent_by_name)}, not taken over yet.` : `Sent ${esc(fmtDay(a.sent_on))} by ${esc(a.sent_by_name)} (${esc(a.department_name)})${a.gone_by_name ? `, taken by ${esc(a.gone_by_name)}` : ""}.`}
+            <div class="btns">${a.waiting ? `<button class="btn sm" data-argone="${esc(a.id)}">Gone to Arrow</button>` : `<button class="btn sm" data-arret="${esc(a.id)}">Mark returned</button><button class="link" data-arvoid="${esc(a.id)}">Entered by mistake</button>`}</div></div></details>`).join("")}</div>`
+        : `<div class="empty" style="padding:18px">${nLate ? "Nothing else there." : "Nothing at Arrow right now."}</div>`}
+      <p class="fine" style="margin:-4px 2px 0">Arrow's POs are in Purchasing.</p></section>`;
   }
 
   // ---------- Arrow ----------
   // ---------- Feedback (5 Oct): what people sent with the Feedback button. A record for planning changes; no replies ----------
-  const FB_PAGES = [["", "All pages"], ["index", "Tablets & phone"], ["office", "Office"], ["delivery", "Deliveries"], ["inventory", "Inventory"], ["pace", "Pace"], ["drop", "Drop a zip"], ["upload", "Upload"]];
+  const FB_PAGES = [["", "All pages"], ["index", "Tablets & phone"], ["office", "Office"], ["delivery", "Deliveries"], ["purchasing", "Purchasing"], ["inventory", "Inventory"], ["lumber", "Lumber"], ["metal", "Metal"], ["pace", "Data"], ["drop", "Project Handoff"], ["status", "Job status"]];
   const fbPageName = (k) => (FB_PAGES.find(p => p[0] === k) || [k, k])[1];
-  const fbWhen = (t) => new Date(t).toLocaleString("en-US", { timeZone: "America/Indiana/Indianapolis", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const fbWhen = (t) => new Date(t).toLocaleString("en-US", { timeZone: "America/Indiana/Indianapolis", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M$/, (m, a) => ` ${a.toLowerCase()}m`);
   // 20 Oct (feedback_close.sql): a note dealt with is closed as Solved or Not relevant. It moves to Closed, folded at the
   // bottom, with who closed it and when, and Put it back undoes it. Nothing is deleted. Before the file runs, every note shows as open.
   const fbIsOpen = (f) => !f.state || f.state === "open";
-  const fbOnPage = (f) => !S.fbkPage || f.page === S.fbkPage;
+  const fbPageOf = (f) => f.page !== "office" ? f.page : (FB_PAGES.find(([k, l]) => k && k !== "office" && String(f.screen || "").indexOf(l) === 0) || ["office"])[0];
+  const fbWhere = (f, sep = " · ") => { const n = fbPageName(fbPageOf(f)), s = f.screen || ""; return !s || s === n ? n : s.indexOf(n) === 0 ? s : n + sep + s; };
+  const fbOnPage = (f) => !S.fbkPage || fbPageOf(f) === S.fbkPage;
   const feedbackShown = () => (S.feedback || []).filter(f => fbOnPage(f) && fbIsOpen(f));
   const feedbackClosed = () => (S.feedback || []).filter(f => fbOnPage(f) && !fbIsOpen(f))
     .sort((a, b) => String(b.closed_at || "").localeCompare(String(a.closed_at || "")));
@@ -2146,23 +2015,23 @@ if (typeof document !== "undefined") (function () {
     return `<div class="line"><span class="body">
           <b>${testTag(f)}${esc(f.person_name)}</b> <span class="meta2">· ${esc(fbWhen(f.created_at))}</span>
           <div style="white-space:pre-wrap; margin:4px 0">${esc(f.body)}</div>
-          <div class="meta2">${esc(fbPageName(f.page))}${f.screen && f.screen !== fbPageName(f.page) ? ` · ${esc(f.screen)}` : ""}${f.page_version ? ` · ${/^page/.test(f.page_version) ? "" : "version "}${esc(f.page_version)}` : ""}</div>
+          <div class="meta2">${esc(fbWhere(f))}${f.page_version ? ` · ${/^page/.test(f.page_version) ? "" : "version "}${esc(f.page_version)}` : ""}</div>
           ${open ? "" : `<div class="meta2"><b>${esc(FB_STATE[f.state] || f.state)}</b>${f.closed_by_name ? ` · closed by ${esc(f.closed_by_name)}` : ""}${f.closed_at ? ` · ${esc(fbWhen(f.closed_at))}` : ""}</div>`}
           ${!S.fbkCanClose ? "" : open
-            ? `<div class="btns" style="margin-top:8px"><button class="plain" data-fbk="${esc(f.id)}" data-fbkstate="solved"${off}>Solved</button><button class="plain" data-fbk="${esc(f.id)}" data-fbkstate="not_relevant"${off}>Not relevant</button></div>`
-            : `<div class="btns" style="margin-top:8px"><button class="plain" data-fbk="${esc(f.id)}" data-fbkstate="open"${off}>Put it back</button></div>`}</span></div>`;
+            ? `<div class="btns" style="margin-top:8px"><button class="btn" data-fbk="${esc(f.id)}" data-fbkstate="solved"${off}>Solved</button><button class="btn" data-fbk="${esc(f.id)}" data-fbkstate="not_relevant"${off}>Not relevant</button></div>`
+            : `<div class="btns" style="margin-top:8px"><button class="btn" data-fbk="${esc(f.id)}" data-fbkstate="open"${off}>Put it back</button></div>`}</span></div>`;
   }
   function feedbackScreen() {
-    const head = `<h1>Feedback</h1>
-      <p class="sub">What people sent with the Feedback button on any page, newest first, with the screen they were on. It's a record for planning changes: nobody gets a reply.${S.fbkCanClose ? " When a note is dealt with, close it as Solved or Not relevant: it moves to Closed at the bottom, with who closed it, and Put it back undoes that. Nothing is deleted." : ""}</p>`;
+    const head = `<h1 style="margin-bottom:4px">Feedback</h1>
+      <p class="sub" style="max-width:90ch">What people sent with the Feedback button on any page, newest first, with the screen they were on. It's a record for planning changes: nobody gets a reply.${S.fbkCanClose ? " When a note is dealt with, close it as Solved or Not relevant: it moves to Closed at the bottom, with who closed it, and Put it back undoes that. Nothing is deleted." : ""}</p>`;
     if (S.fbkMissing) return head + `<div class="banner warn">The Feedback list isn't in the database yet. Run feedback.sql, then install_log.sql, then reload this page.</div>`;
     if (!S.feedback) return head + `<p class="sub">Loading…</p>`;
     const list = feedbackShown(), closed = feedbackClosed();
     const none = !list.length && !closed.length;
     return head + msgBanner() + (S.fbkCanClose ? "" : `<p class="sub">To close notes once they're dealt with, run feedback_close.sql, then install_log.sql, then reload this page.</p>`)
       + `<div class="row" style="margin:0 0 16px; justify-content:space-between">
-        <div class="seg">${FB_PAGES.map(([k, l]) => `<button data-fbkpage="${k}" aria-pressed="${(S.fbkPage || "") === k}">${l}</button>`).join("")}</div>
-        ${list.length ? `<button class="plain" data-fbkcopy="1">Copy ${list.length === 1 ? "it" : "these " + list.length} as text</button>` : ""}</div>
+        <div class="seg">${FB_PAGES.filter(([k]) => !k || k === S.fbkPage || (S.feedback || []).some(f => fbPageOf(f) === k)).map(([k, l]) => `<button data-fbkpage="${k}" aria-pressed="${(S.fbkPage || "") === k}">${l}</button>`).join("")}</div>
+        ${list.length ? `<button class="btn" data-fbkcopy="1">Copy ${list.length === 1 ? "it" : "these " + list.length} as text</button>` : ""}</div>
       ${list.length ? `<section class="panel">${list.map(feedbackLine).join("")}</section>`
         : none ? `<div class="empty"><b>No feedback yet${S.fbkPage ? " from this page" : ""}</b>When someone taps Feedback and sends a note, it shows here.</div>`
         : `<div class="empty"><b>Nothing open${S.fbkPage ? " from this page" : ""}</b>Every note here has been closed. They're under Closed, below.</div>`}
@@ -2170,48 +2039,19 @@ if (typeof document !== "undefined") (function () {
         <section class="panel">${closed.map(feedbackLine).join("")}</section></details>` : ""}`;
   }
   function feedbackText(list) {
-    return list.map(f => `${fbWhen(f.created_at)} — ${f.person_name}${f.is_test ? " (TEST)" : ""} — ${fbPageName(f.page)}${f.screen ? ": " + f.screen : ""}\n${f.body}`).join("\n\n");
+    return list.map(f => `${fbWhen(f.created_at)} — ${f.person_name}${f.is_test ? " (TEST)" : ""} — ${fbWhere(f, ": ")}\n${f.body}`).join("\n\n");
   }
 
-  /** Arrow on Operations (11 Nov, was the Arrow tab): waiting to go, at Arrow now, and what came back. Its POs are in
-   *  Purchasing › POs; the TV's alert days in Setup. */
-  function arrowSection() {
-    const out = (S.arrow || []).filter(a => a.at_vendor && !a.waiting).sort((a, b) => b.days_out - a.days_out);
-    const wait = (S.arrow || []).filter(a => a.at_vendor && a.waiting).sort((a, b) => String(a.queued_on || a.sent_on).localeCompare(String(b.queued_on || b.sent_on)));
-    const back = (S.arrow || []).filter(a => !a.at_vendor).sort((a, b) => String(b.returned_on).localeCompare(String(a.returned_on)));
-    const what = (a) => [a.sheet_numbers && a.sheet_numbers.length ? `sheet${a.sheet_numbers.length === 1 ? "" : "s"} ${a.sheet_numbers.join(", ")}` : "", a.description].filter(Boolean).join(" — ");
-    const keep = (k) => S.openDetails.has(k) ? "open" : "";
-    const head = [wait.length ? `${wait.length} waiting to go` : "", out.length ? `${out.length} at Arrow` : ""].filter(Boolean).join(" · ");
-    return `<section class="ops-flags" id="opsarrow"><h2>Arrow${head ? ` <span class="meta2" style="font-weight:600">· ${head}</span>` : ""}</h2>
-      ${wait.length ? `<h3 class="setsub">Waiting to go to Arrow</h3>
-        <p class="sub" style="margin:0 0 8px">Done by Metal and sent on, not taken over yet. Whoever takes it taps Gone to Arrow on their tablet.</p>
-        <div class="panel">${wait.map(a => `<div class="line"><span class="qty">${a.days_out}</span>
-          <span class="body"><b>${testTag(a)}${esc(a.project_id)}</b> <span class="meta2">· ${esc(a.job_name)}</span>
-            <div>${esc(what(a))}</div>
-            <div class="meta2">${a.service === "paint" ? "Paint" : "Powdercoat"} · sent on ${esc(fmtDay(a.queued_on || a.sent_on))} by ${esc(a.queued_by_name || a.sent_by_name)} · waiting ${a.days_out} day${a.days_out === 1 ? "" : "s"}</div></span>
-          <span class="btns" style="margin:0"><button class="plain" data-argone="${esc(a.id)}">Gone to Arrow</button></span></div>`).join("")}</div>` : ""}
-      ${out.length ? `${wait.length ? `<h3 class="setsub" style="margin-top:14px">At Arrow now</h3>` : ""}<div class="panel">${out.map(a => `<div class="line"><span class="qty">${a.days_out}</span>
-          <span class="body"><b>${testTag(a)}${esc(a.project_id)}</b> <span class="meta2">· ${esc(a.job_name)}</span>
-            <div>${esc(what(a))}</div>
-            <div class="meta2">${a.service === "paint" ? "Paint" : "Powdercoat"} · sent ${esc(fmtDay(a.sent_on))} by ${esc(a.sent_by_name)} (${esc(a.department_name)})${a.gone_by_name ? ` · taken by ${esc(a.gone_by_name)}` : ""} · ${a.days_out} day${a.days_out === 1 ? "" : "s"} out${a.days_out > S.arrowDays ? " — <b>over " + S.arrowDays + " days</b>" : ""}</div></span>
-          <span class="btns" style="margin:0"><button class="plain" data-arret="${esc(a.id)}">Mark returned</button><button class="link" data-arvoid="${esc(a.id)}">Entered by mistake</button></span></div>`).join("")}</div>`
-        : wait.length ? "" : `<div class="empty"><b>Nothing at Arrow</b>Items the floor sends to Arrow show here until they're back.</div>`}
-      <p class="meta2" style="margin:10px 0 0">The floor makes the Arrow POs on the tablets' Arrow department; they're listed in Purchasing, under POs.</p>
-      <details class="more" data-keep="arrowback" ${keep("arrowback")}><summary>Back from Arrow — last three months (${back.length})</summary>
-        ${back.map(a => `<div class="line"><span class="qty">${a.days_out}</span><span class="body"><b>${testTag(a)}${esc(a.project_id)}</b> <span class="meta2">· ${esc(what(a))}</span>
-          <div class="meta2">${esc(fmtDay(a.sent_on))} → ${esc(fmtDay(a.returned_on))} · ${a.days_out}-day turnaround · back by ${esc(a.returned_by_name)}</div></span></div>`).join("") || `<p class="sub">None.</p>`}
-      </details></section>`;
-  }
 
   // ---------- Routine tasks ----------
   function routineSection() {
     const f = S.taskForm;
     const byDept = LOG_DEPTS.map(d => ({ d, list: (S.routine || []).filter(t => t.department === d).sort((a, b) => a.days_until - b.days_until) })).filter(g => g.list.length);
     const people = S.people.filter(p => f.is_test ? p.is_test : !p.is_test);
-    return `<div id="set-routine" class="setgroup"><h2 class="sethead">Routine tasks</h2>
-      <p class="sub">Recurring jobs on the floor, Monday to Thursday. Each shows on its department's Tasks tab, with a ! when one is due; one that's overdue waits on Operations. Only managers add or remove them. Removing one keeps its history.</p>
+    return `<div id="set-routine" class="setgroup"><section class="panel"><h2>Routine tasks</h2>
+      <p class="sub">Recurring jobs on the floor, Monday to Thursday. Each shows on its department's Tasks, with a number when one is due; one that's overdue waits on Operations. Only managers add or remove them. Removing one keeps its history.</p>
       ${S.msg && S.msgFrom === "routine" ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}">${esc(S.msg.text)}</div>` : ""}
-      <section class="panel"><h2>Add a routine task</h2>
+      <h3 style="margin-top:6px">Add one</h3>
         <div class="grid2">
           <div><label for="tfName">Task</label><input class="in" id="tfName" data-tf="name" value="${esc(f.name)}" placeholder="e.g. Change dust collector filter"></div>
           <div><label for="tfDept">Department</label><select class="in" id="tfDept" data-tf="department">${LOG_DEPTS.map(d => `<option value="${d}" ${f.department === d ? "selected" : ""}>${esc(DEPT_NAME[d])}</option>`).join("")}</select></div>
@@ -2228,114 +2068,125 @@ if (typeof document !== "undefined") (function () {
         <label class="meta2" style="display:flex; gap:8px; align-items:center; margin-top:12px"><input type="checkbox" data-tftest ${f.is_test ? "checked" : ""}> Test task — only the Test Supervisor sees it (for the bench run)</label>
         <div class="btns"><button class="go" data-addtask="1" ${f.name.trim() && !S.busy ? "" : "disabled"}>Add the task</button></div>
       </section>
-      ${byDept.length ? byDept.map(g => `<section class="panel"><h3 class="setsub">${esc(DEPT_NAME[g.d])}</h3>${g.list.map(t => `<div class="line">
+      ${byDept.length ? `<section class="panel">${byDept.map(g => `<div class="deptname">${esc(DEPT_NAME[g.d])}</div>${g.list.map(t => `<div class="line">
           <span class="body"><b>${testTag(t)}${esc(t.name)}</b>
             <div class="meta2">${esc(t.schedule_text)} · ${esc(t.assigned_to_name || "anyone in " + DEPT_NAME[g.d])}</div>
             <div class="meta2">${esc(taskWhen(t))}${t.last_done_on && !t.done_today ? ` · last done ${esc(fmtDay(t.last_done_on))} by ${esc(t.last_done_by)}` : ""}</div></span>
-          <button class="link" data-retiretask="${esc(t.id)}">Remove</button></div>`).join("")}</section>`).join("")
+          <button class="link" data-retiretask="${esc(t.id)}">Remove</button></div>`).join("")}`).join("")}</section>`
         : `<div class="empty"><b>No routine tasks yet</b>Add them above.</div>`}</div>`;
   }
 
-  // ---------- Needs you: everything waiting on the office, most urgent first ----------
-  // Problems (work stopped first), supplies to order, flags over two weeks old, Arrow items out too
-  // long, the photo archive when it's due, then handoffs. A section shows only when it has something.
-  // What's done or just for reference is folded away at the bottom.
+  /** Statuses for Monday (21 Dec): what the tablets' counts say each job's Monday status should be, where Monday says something else.
+      A manager ticks and approves; the database sends them within five minutes, after reading Monday once more. Last under Needs you,
+      in rows like the rest of it, never folded: what's approved is what was on the screen. */
+  function mstSection() {
+    const m = S.mst; if (!m) return "";
+    const g = mstGroups(m, S.mstTicks), n = g.forward.length + g.look.length + g.failed.length, test = m.site !== "live", missing = m.missing || [];
+    if (!n && !g.going.length && !missing.length) return "";
+    const said = S.msg && S.msgFrom === "mst" ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}">${esc(S.msg.text)}</div>` : "", off = S.busy ? "disabled" : "";
+    const line = (x, o) => nrow({ kind: "", job: x, main: `${esc(x.what)}: ${esc(x.from || "empty")} → <b>${esc(x.to)}</b>`, small: x.delivery_date ? `due ${esc(fmtDate(x.delivery_date))}` : "", ...o });
+    const leave = (x) => `<button class="link" data-mstleave="${esc(x.id)}" ${off}>Leave Monday as it is</button>`;
+    const row = (x) => line(x, { kind: `<input type="checkbox" id="mst-${esc(x.id)}" data-msttick="${esc(x.id)}" ${g.on(x) ? "checked" : ""} ${off} aria-label="${esc(`${x.project_id} ${x.what} to ${x.to}`)}">`,
+      main: `<label for="mst-${esc(x.id)}">${esc(x.what)}: ${esc(x.from || "empty")} → <b>${esc(x.to)}</b></label>`,
+      small: [x.delivery_date ? `due ${esc(fmtDate(x.delivery_date))}` : "", x.note ? `<b>${esc(x.note)}</b>` : "", esc(x.why)].filter(Boolean).join(" · "), act: leave(x) });
+    const failed = (x) => line(x, { small: `<b>Not sent.</b> ${esc(x.error || "")}`, act: `<button class="btn sm" data-mstretry="${esc(x.id)}" ${off}>Try again</button>${leave(x)}` });
+    const group = (words, list, how) => list.length ? `${words ? `<h3 class="mhead">${words}</h3>` : ""}${list.map(how).join("")}` : "", t = g.ticked.length;
+    return `<section class="mst" id="need-mst" data-need="mst" aria-label="Statuses for Monday"><div class="sechead"><h2>Statuses for Monday</h2>${n ? `<span class="badge quiet">${n}</span>` : ""}</div>
+      <p class="sub">${test ? "<b>This is the test app: nothing here is ever sent to Monday.</b> It shows what live would ask and send. " : ""}${m.mode === "auto"
+        ? "Plain steps forward go to Monday by themselves. These wait for you."
+        : `What the tablets' counts say, where Monday says something else. Approved ones ${test ? "move to the folded list at the bottom" : "go to Monday"} within five minutes.`} Marking Assembly/QC Done stays with you, in Monday.</p>
+      ${m.stale ? `<div class="banner warn">Monday hasn't been read in the last hour, so nothing new is asked until it has.</div>` : ""}
+      ${missing.map(x => `<div class="banner warn">${esc(x)}, so that status can't be sent. If a label was renamed, tell Claude in a chat.</div>`).join("")}
+      ${said}
+      ${n || g.going.length ? `<div class="list">
+        ${group("Monday didn't take these", g.failed, failed)}
+        ${group("Look at these first", g.look, row)}
+        ${group(g.look.length || g.failed.length ? "Steps forward" : "", g.forward, row)}
+        ${g.forward.length + g.look.length ? `<div class="btns"><button class="go" data-mstsend="1" ${t && !S.busy ? "" : "disabled"}>${t ? (test ? `Approve ${t} (test)` : `Send ${t} to Monday`) : "Nothing ticked"}</button>
+          <button class="link" data-mstall="${t ? "0" : "1"}">${t ? "Untick all" : "Tick all"}</button></div>` : ""}
+        ${group(`${g.going.length} approved, ${test ? "moving to the folded list at the bottom" : "going to Monday"} within five minutes`, g.going, (x) => line(x))}
+      </div>` : ""}</section>`;
+  }
+
+  // ---------- Needs you: everything waiting on the office, most urgent first, one line each ----------
+  // Work stopped, then the other issues, Arrow items out too long, overdue routine tasks, supplies to order, handoffs, metal cut
+  // sheets, inventory, lumber, old flags, saving; then the statuses for Monday, approved together, under them. Everything here is once
+  // on the page: the flags and Arrow items at the right are the rest.
   function needsScreen() {
     const { open, answered } = officeIssues(S.problems, S.defects);
-    const groups = needToOrder(S.supplies);
-    const stale = staleFlags(S.flags);
+    const groups = needToOrder(S.supplies), stale = staleFlags(S.flags), overdue = overdueRoutine(S.routine), handoffs = buildTasks(S.tasks);
     const late = (S.arrow || []).filter(a => a.at_vendor && !a.waiting && a.days_out > S.arrowDays).sort((a, b) => b.days_out - a.days_out);
-    const ho = S.columns.find(c => c.key === "handed_off");
-    const connected = ho && ho.column_id && (ho.col_type === "checkbox" || ho.yes_label);
-    const handoffs = buildTasks(S.tasks);
-    const nLines = groups.reduce((a, g) => a + g.lines.length, 0);
-    const who = (r) => `${esc(r.requested_by_name)} · ${esc(fmtDay(r.requested_at))}`;
-    const scope = (x) => x.department_name ? `${x.department_name} only` : "whole job";
-    const what = (a) => [a.sheet_numbers && a.sheet_numbers.length ? `sheet${a.sheet_numbers.length === 1 ? "" : "s"} ${a.sheet_numbers.join(", ")}` : "", a.description].filter(Boolean).join(" — ");
-    const strip = [];   // 20 Oct: one tile per section that has something, up top
-    const sec = (key, title, n, body) => { strip.push({ key, title, n }); return `<section class="need" id="need-${key}" data-need="${key}"><h2>${title}${n ? ` <span class="cnt num">${n}</span>` : ""}</h2>${body}</section>`; };
-    const keep = (k) => S.openDetails.has(k) ? "open" : "";
-    const parts = [];
+    const back = (S.arrow || []).filter(a => !a.at_vendor).sort((a, b) => String(b.returned_on).localeCompare(String(a.returned_on)));
+    const cleared = (S.flags || []).filter(f => !f.is_open).sort((a, b) => String(b.cleared_at).localeCompare(String(a.cleared_at)));
+    const ho = S.columns.find(c => c.key === "handed_off"), connected = ho && ho.column_id && (ho.col_type === "checkbox" || ho.yes_label);
+    const nLines = groups.reduce((a, g) => a + g.lines.length, 0), sv = S.save && S.save.status;
+    const parts = [], SHOW = 5;
+    /** One kind of need: its lines, folded after the first five. */
+    const sec = (key, title, rows) => { if (!rows.length) return;
+      const more = rows.length > SHOW + 1 ? rows.slice(SHOW) : [], head = more.length ? rows.slice(0, SHOW) : rows;
+      parts.push(`<section class="need" id="need-${key}" data-need="${key}" aria-label="${esc(title)}">${head.join("")}${more.length
+        ? `<details class="nfold" ${keepOpen("more-" + key)}><summary>${more.length} more: ${esc(title.charAt(0).toLowerCase() + title.slice(1))}</summary>${more.join("")}</details>` : ""}</section>`); };
 
     // 4 Nov: the save runs every 30 minutes from any tab, but after Chrome restarts it waits for one click; the click lives here too
-    if (savePaused()) parts.push(sec("savepaused", "Saving to OneDrive is paused", 0, `<div class="panel"><p class="sub" style="margin:0 0 10px">Chrome wants permission again before it can save into the folders on this computer: it asks after a restart. Nothing is lost. Press Resume saving and the save carries on, then runs by itself every 30 minutes while this page is open.${S.save.status && S.save.status.good_at
-          ? ` The last save that reached both OneDrive and the backup folder was ${S.save.status.days_since_good ? `${S.save.status.days_since_good} day${S.save.status.days_since_good === 1 ? "" : "s"} ago` : "today"}.` : ""}</p>
-        <div class="btns"><button class="go" data-saveresume="1">Resume saving</button><button class="link" data-tab="photos">Open OneDrive</button></div></div>`));
+    if (savePaused()) sec("savepaused", "Saving to OneDrive is paused", [nrow({ kind: "OneDrive", main: "Saving to OneDrive is paused",
+      small: `Chrome asks for permission again after a restart. Nothing is lost.${sv && sv.good_at ? ` The last save that reached both places was ${sv.days_since_good ? `${sv.days_since_good} day${sv.days_since_good === 1 ? "" : "s"} ago` : "today"}.` : ""}`,
+      act: `<button class="go sm" data-saveresume="1">Resume saving</button>` })]);
 
-    if (open.length) parts.push(sec("problems", "Issues from the floor", open.length, `<p class="sub">Issues, and defects the floor asked you about. Work stopped comes first.</p>${open.map(issueCard).join("")}`));
+    sec("problems", "Issues from the floor", open.map(issueRow));
+
+    sec("arrow", `At Arrow over ${S.arrowDays} days`, late.map(a => nrow({ kind: "Arrow", job: a, main: `${a.days_out} days at Arrow: ${esc(shWords(a))}`,
+      small: `${a.service === "paint" ? "Paint" : "Powdercoat"} · sent ${esc(fmtDay(a.sent_on))} by ${esc(a.sent_by_name)}`, act: `<button class="btn sm" data-arret="${esc(a.id)}">Mark returned</button>` })));
+
+    sec("routine", "Routine tasks overdue", overdue.map(t => nrow({ kind: "Overdue task", main: `${testTag(t)}${esc(t.name)}`,
+      small: `${esc(DEPT_NAME[t.department] || t.department)} · ${esc(t.assigned_to_name || "anyone there")} · ${t.last_done_on ? `last done ${esc(fmtDay(t.last_done_on))}${t.last_done_by ? " by " + esc(t.last_done_by) : ""}` : "never done yet"}`,
+      when: `<b>${-t.days_until}</b> day${t.days_until === -1 ? "" : "s"} over` })));
 
     // 10 Nov (Luke): buying left Operations for Purchasing › Buy. One line stays here while requests wait, counted as before.
-    if (groups.length) parts.push(sec("ordering", "Supplies to order", nLines, `<div class="panel"><div class="line">
-        <span class="body"><b>${nLines} supply request${nLines === 1 ? " is" : "s are"} waiting</b> from ${groups.map(g => esc(g.name)).join(", ")}.
-          <div class="meta2">They're ordered in Purchasing now, under Buy: log the purchase, put them on a PO, or say why not.</div></span>
-        <span class="btns" style="margin:0"><button class="go" data-section="purchasing">Open Purchasing</button></span></div></div>`));
+    if (groups.length) sec("ordering", "Supplies to order", [nrow({ kind: "Supplies", main: `${nLines} supply request${nLines === 1 ? " is" : "s are"} waiting`,
+      small: `From ${groups.map(g => esc(g.name)).join(", ")}`, act: `<button class="go sm" data-section="purchasing">Open Purchasing</button>` })]);
 
-    if (stale.length) parts.push(sec("flags", "Flags older than two weeks — still right?", stale.length, `<div class="panel">${stale.map(x => `<div class="line">
-        <span class="body"><span class="flagtag ${x.level}">${LEVEL_NAME[x.level]}</span> <b>${testTag(x)}${pidLink(x)}</b> <span class="meta2">${esc(x.job_name)} · ${esc(scope(x))}</span>
-          <div>${esc(x.note)}</div><div class="meta2">Set by ${esc(x.set_by_name)}, ${x.age_days} days ago</div></span>
-        <span class="btns" style="margin:0"><button class="plain" data-clearflag="${esc(x.id)}">Clear it</button><button class="link" data-jump="opsflags">See it under Flags</button></span></div>`).join("")}</div>`));
+    if (!connected) sec("handoffs", "Handoffs", [nrow({ kind: "Handoffs", main: "The Handed Off column hasn't been found on the Monday board yet",
+      small: "So the list of jobs to hand off can't be worked out. In the Supabase SQL Editor, run <b>select * from setup_monday_columns();</b> and then <b>select run_monday_sync();</b>" })]);
+    else sec("handoffs", "Handoffs", handoffs.map(t => nrow({ kind: "Handoff", job: t, main: "Prepare for handoff",
+      small: `${esc(t.phase)} · due ${esc(fmtDate(t.delivery_date))}${t.handed_off_text ? ` · Monday says “${esc(t.handed_off_text)}”` : ""}`, when: daysWhen(t.days) })));
 
-    const overdue = overdueRoutine(S.routine);
-    if (overdue.length) parts.push(sec("routine", "Routine tasks overdue", overdue.length, `<p class="sub">Past their day and not ticked off on the tablet. Each clears when the department ticks it. Add or remove tasks in Setup.</p>
-      <div class="panel">${overdue.map(t => `<div class="line"><span class="qty">${-t.days_until}</span>
-        <span class="body"><b>${testTag(t)}${esc(t.name)}</b> <span class="meta2">· ${esc(DEPT_NAME[t.department] || t.department)}</span>
-          <div class="meta2">${esc(taskWhen(t))} · ${esc(t.schedule_text || "")} · ${esc(t.assigned_to_name || "anyone in " + (DEPT_NAME[t.department] || t.department))}${t.last_done_on ? ` · last done ${esc(fmtDay(t.last_done_on))}${t.last_done_by ? " by " + esc(t.last_done_by) : ""}` : " · never done yet"}</div></span></div>`).join("")}</div>`));
+    sec("metal", "Needs metal cut sheets", (S.metal || []).map(t => nrow({ kind: "Metal", job: t, main: "Needs metal cut sheets",
+      small: `due ${esc(fmtDate(t.delivery_date))} · Monday says “${esc(t.metal_status)}”`, when: daysWhen(daysLeft(t.delivery_date)) })));
 
-    if (late.length) parts.push(sec("arrow", `At Arrow over ${S.arrowDays} days`, late.length, `<div class="panel">${late.map(a => `<div class="line"><span class="qty">${a.days_out}</span>
-        <span class="body"><b>${testTag(a)}${pidLink(a)}</b> <span class="meta2">· ${esc(a.job_name)}</span><div>${esc(what(a))}</div>
-          <div class="meta2">${a.service === "paint" ? "Paint" : "Powdercoat"} · sent ${esc(fmtDay(a.sent_on))} by ${esc(a.sent_by_name)} (${esc(a.department_name)}) · ${a.days_out} days out</div></span>
-        <button class="plain" data-arret="${esc(a.id)}">Mark returned</button></div>`).join("")}</div>`));
-
-    const sv = S.save && S.save.status;
-    if (sv && sv.due && !S.save.missing && !savePaused()) parts.push(sec("saving", "Saving to OneDrive", 0, `<div class="panel"><p class="sub" style="margin:0 0 10px">${!sv.ever
-        ? "Saving the Production app's files to OneDrive and the hard drive hasn't been set up yet. Choose the two folders on OneDrive (in the ☰ menu), on the computer that stays open in the office."
-        : !sv.good_at ? "No save has reached both OneDrive and the backup folder yet. OneDrive (in the ☰ menu) says what's in the way."
-        : `The last save that reached both OneDrive and the backup folder was ${sv.days_since_good} days ago${sv.good_by ? `, on ${esc(sv.good_by)}'s computer` : ""}. Open the office page there, or check OneDrive (in the ☰ menu) for what's in the way.`}</p>
-        <button class="go" data-tab="photos">Open OneDrive</button></div>`));
-
-    if ((S.inv || []).length) parts.push(sec("inventory", "Inventory", S.inv.length, `<div class="panel">${S.inv.map(n => `
-        <div class="task"><div class="what">${esc(n.text)}</div><div class="detail"><button class="link" data-section="inventory" style="padding:0">Open Inventory</button></div></div>`).join("")}</div>`));
+    sec("inventory", "Inventory", (S.inv || []).map(n => nrow({ kind: "Inventory", main: esc(n.text), act: `<button class="btn sm" data-section="inventory">Open Inventory</button>` })));
 
     // 13 Dec: the lumber page's flags to the office (lumber.sql's v_lumber_flags, inventory switch on); each clears by itself
-    if ((S.lumberFlags || []).length) parts.push(sec("lumber", "Lumber", S.lumberFlags.length, `<p class="sub">From the lumber page and the deliveries. Each clears by itself: a line the lumber tablet couldn't use after two weeks, a delivery once it has its bundle range, a sheet once its lumber is pulled or the month closes.</p>
-      <div class="panel">${S.lumberFlags.map(f => `
-        <div class="task"><div class="what">${esc(f.text)}</div><div class="detail">${f.kind === "no_range" || f.kind === "no_pull"
-          ? `<button class="link" data-section="inventory" style="padding:0">Open Inventory</button>` : `<button class="link" data-section="lumber" style="padding:0">Open Lumber</button>`}</div></div>`).join("")}</div>`));
+    sec("lumber", "Lumber", (S.lumberFlags || []).map(f => nrow({ kind: "Lumber", main: esc(String(f.text || "").replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, "$2 $1")),
+      act: f.kind === "no_range" || f.kind === "no_pull" ? `<button class="btn sm" data-section="inventory">Open Inventory</button>` : `<button class="btn sm" data-section="lumber">Open Lumber</button>` })));
 
-    if ((S.metal || []).length) parts.push(sec("metal", "Needs metal cut sheets", S.metal.length, `<p class="sub">Jobs where Monday's Metal Status says “Not Ready”. Each clears by itself within 15 minutes of Metal Status changing in Monday.</p>
-      <div class="panel">${S.metal.map(t => { const d = daysLeft(t.delivery_date); return `
-        <div class="task">
-          <div class="what">Needs metal cut sheets: ${pidLink(t)}</div>
-          <div class="when">${d === null ? `<div class="l">no delivery date</div>`
-              : `<div class="d num">${Math.abs(d)}</div><div class="l">${d < 0 ? "days late" : d === 1 ? "day left" : "days left"}</div>`}</div>
-          <div class="detail">${esc(t.job_name)} · ${esc(t.phase)} · due ${esc(fmtDate(t.delivery_date))} · Monday says “${esc(t.metal_status)}”</div>
-        </div>`; }).join("")}</div>`));
+    sec("flags", "Flags older than two weeks", stale.map(x => nrow({ kind: "Old flag", job: x, main: `<span class="flagtag ${x.level}">${LEVEL_NAME[x.level]}</span> ${esc(x.note)}`,
+      small: `${esc(flagScope(x))} · set by ${esc(x.set_by_name)} ${x.age_days} days ago. Still right?`, act: `<button class="btn sm" data-clearflag="${esc(x.id)}">Clear it</button>` })));
 
-    if (!connected) parts.push(sec("handoffs", "Handoffs", 0, `<div class="banner warn">The Handed Off column hasn't been found on the Monday board yet, so this list can't be worked out. In the Supabase SQL Editor, run <b>select * from setup_monday_columns();</b> and then <b>select run_monday_sync();</b></div>`));
-    else if (handoffs.length) parts.push(sec("handoffs", "Handoffs", handoffs.length, `<p class="sub">Jobs Monday doesn't show as Handed Off, soonest delivery first. Each clears by itself within 15 minutes of Handed Off being set to Yes in Monday.</p>
-      <div class="panel">${handoffs.map(t => `
-        <div class="task">
-          <div class="what">Prepare <span class="pid">${esc(t.project_id)}</span> for handoff</div>
-          <div class="when">${t.days === null ? `<div class="l">no delivery date</div>`
-              : `<div class="d num">${Math.abs(t.days)}</div><div class="l">${t.days < 0 ? "days late" : t.days === 1 ? "day left" : "days left"}</div>`}</div>
-          <div class="detail">${esc(t.job_name)} · ${esc(t.phase)} · due ${esc(fmtDate(t.delivery_date))}${t.handed_off_text ? ` · Monday says “${esc(t.handed_off_text)}”` : ""}</div>
-        </div>`).join("")}</div>`));
+    if (sv && sv.due && !S.save.missing && !savePaused()) sec("saving", "Saving to OneDrive", [nrow({ kind: "OneDrive", main: !sv.ever ? "Saving to OneDrive hasn't been set up yet" : !sv.good_at ? "No save has reached both places yet" : `No save has reached both places for ${sv.days_since_good} days`,
+      small: !sv.ever ? "Choose the folders on OneDrive, on the computer that stays open in the office." : sv.good_by ? `Open the office page on ${esc(sv.good_by)}'s computer, or see what's in the way.` : "OneDrive says what's in the way.",
+      act: `<button class="btn sm" data-tab="photos">Open OneDrive</button>` })]);
 
-    const openFl = openFlags(S.flags), stopped = open.filter(x => x.work_stopped).length;
-    const tiles = strip.map(t => `<button class="st${(t.key === "problems" && stopped) || !t.n ? " hot" : ""}" data-jump="need-${t.key}"><span class="n num">${t.n || "!"}</span><span class="l">${esc(t.title)}${t.key === "problems" && stopped ? `<small>${stopped} work stopped</small>` : ""}</span></button>`)
-      .concat([`<button class="st${openFl.length ? "" : " zero"}" data-jump="opsflags"><span class="n num">${openFl.length}</span><span class="l">Flags open${stale.length ? `<small>${stale.length} older than two weeks</small>` : ""}</span></button>`,
-               `<button class="st" data-tab="jobs"><span class="n num">${(S.activeJobs || []).length}</span><span class="l">Jobs in production<small>open the list</small></span></button>`]);
-    return `<h1>Operations</h1>
-      <p class="sub">What's waiting on the office, most urgent first, then the flags in front of the floor.</p>
-      <div class="status">${tiles.join("")}</div>
-      ${missingNote()}${S.msgFrom === "flags" ? "" : msgBanner()}${syncAlertHtml()}
-      <h2 class="opshead">Needs you</h2>
-      ${parts.length ? parts.join("") : syncProblem() ? "" : `<div class="empty"><b>Nothing needs you</b>No issues waiting, nothing to order, nothing overdue, no handoffs.</div>`}
-      ${flagsSection()}
-      ${arrowSection()}
+    // 26 Dec (asked for 12 Nov): what's due in the next 90 days, department by department
+    const soon = (S.activeJobs || []).filter(j => !j.is_test && j.delivery_date && daysLeft(j.delivery_date) <= 90)
+      .sort((a, b) => String(a.delivery_date).localeCompare(String(b.delivery_date)) || String(a.project_id).localeCompare(String(b.project_id)));
+    const n = counts().tasks, mstHtml = mstSection();
+    return `<div class="hd"><h1>Operations</h1></div>${missingNote()}${S.msgFrom === "flags" || (S.msgFrom === "mst" && mstHtml) ? "" : msgBanner()}${syncAlertHtml()}
+      <div class="ops"><section>
+          <div class="sechead"><h2>Needs you</h2>${n ? `<span class="badge">${n}</span>` : ""}</div>
+          ${parts.length ? `<div class="list needs">${parts.join("")}</div>` : syncProblem() || mstHtml ? "" : `<div class="empty"><b>Nothing needs you</b>No issues waiting, nothing to order, nothing overdue, no handoffs.</div>`}
+          ${mstHtml}
+        </section><div>${flagsSection()}${arrowSection()}</div></div>
+      ${soon.length ? `<section id="soon" style="margin-bottom:22px"><div class="sechead"><h2>Due in the next 90 days</h2><span class="meta2">${soon.length} job${soon.length === 1 ? "" : "s"}</span><button class="link" style="margin-left:auto" data-tab="jobs">All jobs</button></div>${jobTable(soon)}</section>` : ""}
       <section class="later">
-        <details class="more" data-keep="answered" ${keep("answered")}><summary>Answered issues — last 30 days (${answered.length})</summary>${answered.map(issueCard).join("") || `<p class="sub">None.</p>`}</details>
-        <details class="more" data-keep="defects" ${keep("defects")}><summary>Defects logged</summary>${defectsPanel()}</details>
+        <details class="more" ${keepOpen("answered")}><summary>Answered issues, last 30 days (${answered.length})</summary>${answered.map(issueCard).join("") || `<p class="sub">None.</p>`}</details>
+        <details class="more" ${keepOpen("defects")}><summary>Defects logged</summary>${defectsPanel()}</details>
+        <details class="more" ${keepOpen("clearedflags")}><summary>Flags cleared in the last 30 days (${cleared.length})</summary>${cleared.map(x => `<div class="line"><span class="body"><span class="flagtag ${x.level}">${LEVEL_NAME[x.level]}</span> ${jobHtml(x)} <span class="meta2">${esc(flagScope(x))}</span>
+          <div>${esc(x.note)}</div><div class="meta2">Set by ${esc(x.set_by_name)} ${esc(fmtDay(x.set_at))} · cleared by ${esc(x.cleared_by_name)} ${esc(fmtDay(x.cleared_at))}${x.clear_note ? " — " + esc(x.clear_note) : ""}</div></span></div>`).join("") || `<p class="sub">None.</p>`}</details>
+        <details class="more" ${keepOpen("arrowback")}><summary>Back from Arrow, last three months (${back.length})</summary>${back.map(a => `<div class="line"><span class="body">${jobHtml(a)} <span class="meta2">${esc(shWords(a))}</span>
+          <div class="meta2">${esc(fmtDay(a.sent_on))} → ${esc(fmtDay(a.returned_on))} · ${a.days_out}-day turnaround · back by ${esc(a.returned_by_name)}</div></span></div>`).join("") || `<p class="sub">None.</p>`}</details>
+        ${S.mst ? `<details class="more" ${keepOpen("mst")}><summary>Statuses for Monday, last 30 days (${(S.mst.recent || []).length})</summary>${(S.mst.recent || []).map(r => `<div class="line">
+          <span class="body"><span class="pid">${pidLink(r)}</span> <span class="jname">${esc((S.activeJobs.find(j => j.id === r.job_id) || {}).name || "")}</span>
+            <div>${esc(mstRecentWords(r))} <span class="meta2">${esc(ago(r.finished_at))}</span></div></span></div>`).join("") || `<p class="sub">None yet.</p>`}</details>` : ""}
       </section>`;
   }
 
@@ -2344,7 +2195,7 @@ if (typeof document !== "undefined") (function () {
     const live = S.depts.filter(d => d.is_live).map(d => d.name);
     return `<section class="panel" id="set-departments"><h2>Departments</h2>
       <p class="sub">Which departments are live on the floor. The TV shows live departments only — right now: <b>${esc(live.join(", ") || "none")}</b>. Every department's tablet queue works whether it's live or not. Going live is flipping the switch, creating the supervisor's login, and handing over a tablet.</p>
-      <div class="panel">${S.depts.map(d => {
+      <div>${S.depts.map(d => {
         const l = last[d.key];
         if (d.log_only) return `<div class="dept"><span class="nm">${esc(d.name)}</span>
           <span class="hist">Log-only: issues, defects, Arrow and routine tasks — no work orders, so no queue and nothing on the TV.</span></div>`;
@@ -2357,10 +2208,32 @@ if (typeof document !== "undefined") (function () {
       }).join("")}</div></section>`;
   }
 
+  // The celebrations and holiday looks on the tablets and the floor TV (holidays.sql): one switch for all of it, one for each holiday
+  function holidaysSection() {
+    const c = S.cel, H = window.SFHolidays, today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), span = (h) => h.first_day <= today ? `On now, until ${fmtDate(h.last_day)}` : `Next: ${fmtDate(h.first_day)} to ${fmtDate(h.last_day)}, ${h.last_day.slice(0, 4)}`;
+    const sw = (what, name, on) => `<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(name)}" data-hol="${esc(what)}" data-to="${on ? 0 : 1}" ${S.busy ? "disabled" : ""}></button><span class="state">${on ? "On" : "Off"}</span>`;
+    const see = (h, name) => !H ? "" : `<button class="link" data-holsee="${esc(h)}" aria-expanded="${S.holSee === h}">${S.holSee === h ? "Close" : "See it"}</button>`;
+    const shown = (h) => { if (!H || S.holSee !== h) return ""; const k = h === "everyday" ? null : h, l = H.look(k);
+      return `<div class="holsee"><canvas aria-hidden="true"></canvas><div class="shoptable">${H.table(k)}<b>${l ? esc(l.say) : "Job done"}</b></div><div class="shoptruck">${H.truck(k, true)}</div></div>`; };
+    return `<section class="panel" id="set-holidays"><h2>Holidays and celebrations</h2>
+      <p class="sub">Confetti when a sheet is finished, a table when a department finishes its part of a job, the truck on the floor TV when a delivery is done. Around a holiday they dress up, and so does the TV. Dates come round on their own every year. A tablet picks up a change within five minutes or so, the TV within a minute.</p>
+      ${S.msg && S.msgFrom === "hol" ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}" style="margin:0 0 8px">${esc(S.msg.text)}</div>` : ""}
+      ${!c ? `<div class="banner warn" style="margin:0">This isn't in the database yet. Run <b>holidays.sql</b> in the SQL Editor, wait a minute, then reload.</div>` : `
+      <div class="dept"><span class="nm">All celebrations</span>${sw("all", "All celebrations", c.all)}<span class="hist">${c.all ? "Confetti, the table, the truck and the holidays below" : "Nothing plays anywhere; the holidays below wait"}</span>${see("everyday", "Everyday")}</div>${shown("everyday")}
+      ${(c.list || []).map(h => `<div class="dept"><span class="nm">${esc(h.name)}</span>${sw(h.holiday, h.name, h.on)}<span class="hist">${esc(span(h))}</span>${see(h.holiday, h.name)}</div>${shown(h.holiday)}`).join("")}`}
+    </section>`;
+  }
+  // the pieces behind the preview, scattered the same way each time: a still picture, so nothing on this page moves
+  function paintHoliday() {
+    const cv = app.querySelector(".holsee canvas"), H = window.SFHolidays; if (!cv || !H) return;
+    const w = cv.clientWidth, h = cv.clientHeight, q = Math.min(window.devicePixelRatio || 1, 2), g = cv.getContext("2d"), hol = S.holSee === "everyday" ? null : S.holSee; cv.width = w * q; cv.height = h * q; g.scale(q, q);
+    for (let i = 0, n = Math.round(w / 15); i < n; i++) { const x = (i * 61.8 % 100) / 100 * w, y = (i * 38.2 + i * i * 7.3) % 100 / 100 * h; g.save(); g.globalAlpha = .75; g.translate(x, y); g.rotate(hol ? (i % 5 - 2) * .2 : i);
+      if (hol) H.piece(g, hol, i, 7 + i % 4 * 1.5, true); else { g.fillStyle = ["#ED5E0F", "#F0A721", "#00B4B2", "#FFF4D5"][i % 4]; g.fillRect(-5, -3, 10, 6); } g.restore(); }
+  }
+
   function setupScreen() {
     const cols = [...S.columns].sort((a, b) => a.sort_order - b.sort_order);
-    const colFacts = cols.map(c => `<div class="fact"><div class="k">${esc(c.what)}</div>
-      <div class="v${c.column_id ? "" : " missing"}">${c.column_id ? `“${esc(c.title)}”` : "Not found yet"}</div></div>`).join("");
+    const colFacts = cols.map(c => `<div><small>${esc(c.what)}</small>${c.column_id ? `“${esc(c.title)}”` : "Not found yet"}</div>`).join("");
     const sync = S.lastSync
       ? `<p class="sub" style="margin:0">Last sync ${esc(ago(S.lastSync.run_at))}: ${esc(S.lastSync.summary)}</p>`
       : `<p class="sub" style="margin:0">The sync hasn't run yet.</p>`;
@@ -2398,10 +2271,10 @@ if (typeof document !== "undefined") (function () {
 
     // 11 Nov: the floor's rules first, then the connections set once at go-live; Supply lists moved to Purchasing › Setup
     const jumps = [["set-routine", "Routine tasks"], ["set-departments", "Departments"], ["set-defects", "Defect lists"], ["set-finishby", "Finish-by days"],
-      ["set-arrow", "Arrow alert"], ["set-monday", "Monday connection"], ["set-catchup", "Catch up from Monday"], ["set-tv", "TV link"], ["set-test", "Test jobs"]];
-    return `<h1>Setup</h1>
-      <p class="sub">The floor's rules, then the connections set up once. Supply lists are in Purchasing's Setup; each page keeps its own settings. Jump to a section:</p>
-      <nav class="jumps" aria-label="Setup sections">${jumps.map(([id, t]) => `<button class="plain" data-jump="${id}">${t}</button>`).join("")}</nav>
+      ["set-arrow", "Arrow alert"], ["set-holidays", "Holidays"], ["set-monday", "Monday connection"], ["set-catchup", "Catch up from Monday"], ["set-tv", "TV link"], ["set-test", "Test jobs"]];
+    return `<h1 style="margin-bottom:4px">Setup</h1>
+      <p class="sub">The floor's rules, then the connections set up once. Supply lists are in Purchasing's Setup; each page keeps its own settings.</p>
+      <div class="setup"><nav class="jumps" aria-label="Setup sections"><div class="mlabel">The floor's rules</div>${jumps.map(([id, t]) => `${id === "set-monday" ? `<div class="mlabel">Connections, set up once</div>` : ""}<button data-jump="${id}">${t}</button>`).join("")}</nav><div>
       ${routineSection()}
       ${departmentsSection()}
 
@@ -2413,7 +2286,7 @@ if (typeof document !== "undefined") (function () {
             ${list.map(t => `<div class="typ${t.active ? "" : " off"}"><span>${esc(t.label)}</span>
               <button class="link" data-typeset="${esc(d)}" data-label="${esc(t.label)}" data-active="${t.active ? "0" : "1"}">${t.active ? "Retire" : "Bring back"}</button></div>`).join("")}
             <div class="btns"><input class="in" style="flex:1 1 260px" data-newtype="${esc(d)}" placeholder="Add to ${esc(DEPT_NAME[d])}'s list">
-              <button class="plain" data-typeadd="${esc(d)}">Add</button></div></details>`; }).join("")}
+              <button class="btn" data-typeadd="${esc(d)}">Add</button></div></details>`; }).join("")}
       </section>
 
       <section class="panel" id="set-finishby">
@@ -2424,12 +2297,14 @@ if (typeof document !== "undefined") (function () {
             + (S.fbDays || []).map(f => `<div class="fbrow"><span class="nm">${esc(f.department_name)}</span>
                 <input class="in num" type="number" min="0" max="90" step="1" inputmode="numeric" value="${f.days}" data-fbdays="${esc(f.department)}" aria-label="${esc(f.department_name)}: days before delivery">
                 <span>days before</span>
-                <button class="plain" data-fbsave="${esc(f.department)}" ${S.busy ? "disabled" : ""}>Save</button>
+                <button class="btn" data-fbsave="${esc(f.department)}" ${S.busy ? "disabled" : ""}>Save</button>
                 <span class="who">${f.changes ? `Changed by ${esc(f.set_by_name)}, ${esc(ago(f.set_at))}` : "Starting number"}</span></div>`).join("")
             + ((S.fbHist || []).some(h => h.set_by_name !== "Starting number") ? `<details class="more"><summary>Every change</summary>
                 ${(S.fbHist || []).filter(h => h.set_by_name !== "Starting number").map(h => `<div class="typ"><span>${esc(DEPT_NAME[h.department] || h.department)}: ${h.days} days</span>
                   <span class="meta2">${esc(h.set_by_name)}, ${esc(fmtWhen(h.set_at))}</span></div>`).join("")}</details>` : "")}
       </section>
+
+      ${holidaysSection()}
 
       <section class="panel" id="set-arrow">
         <h2>Arrow alert</h2>
@@ -2437,14 +2312,13 @@ if (typeof document !== "undefined") (function () {
         ${S.msg && S.msgFrom === "arrowdays" ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}" style="margin:0 0 8px">${esc(S.msg.text)}</div>` : ""}
         <div class="btns" style="margin:0"><label for="arDays" style="font-weight:600">Show on the TV after</label>
           <input class="in" id="arDays" type="number" min="1" max="90" value="${esc(S.arrowDays)}" style="width:90px"> <span>days</span>
-          <button class="plain" data-ardays="1">Save</button></div>
+          <button class="btn" data-ardays="1">Save</button></div>
       </section>
 
-      <h2 class="sethead" style="margin-top:30px">Connections, set up once</h2>
       <section class="panel" id="set-monday">
         <h2>Monday connection</h2>
         ${sync}
-        <div class="facts">${colFacts}</div>
+        <div class="known">${colFacts}</div>
       </section>
 
       <section class="panel" id="set-catchup">
@@ -2460,7 +2334,7 @@ if (typeof document !== "undefined") (function () {
         <div>${previewHtml}</div>
         <div class="bar-actions">
           <button class="go" data-apply="1" ${t.jobs && !S.busy ? "" : "disabled"}>Apply ticked — ${t.jobs} job${t.jobs === 1 ? "" : "s"}, ${t.pieces} pieces</button>
-          <button class="plain" data-refresh="1">Refresh the preview</button>
+          <button class="btn" data-refresh="1">Refresh the preview</button>
         </div>
         ${result}
       </section>
@@ -2471,23 +2345,23 @@ if (typeof document !== "undefined") (function () {
         <p class="sub" style="margin:0">${S.tvMade ? `Last link made ${esc(ago(S.tvMade.updated_at))} by ${esc(S.tvMade.updated_by_name || "someone")}.` : "No TV link has been made yet."}</p>
         <div class="btns"><button class="go" data-tvnew="1" ${S.busy ? "disabled" : ""}>${S.tvMade ? "Make a new TV link" : "Make the TV link"}</button></div>
         ${S.tvKey ? `<div class="tvlink"><code id="tvUrl">${esc(tvLink(location.href, S.tvKey))}</code>
-            <button class="plain" data-tvcopy="1">Copy</button><a class="plain" href="${esc(tvLink(location.href, S.tvKey))}" target="_blank" rel="noopener">Open it</a></div>
+            <button class="btn" data-tvcopy="1">Copy</button><a class="btn" href="${esc(tvLink(location.href, S.tvKey))}" target="_blank" rel="noopener">Open it</a></div>
           <p class="sub" style="margin:8px 0 0">This is the only time the link is shown. If it's lost, make a new one.</p>` : ""}
       </section>
 
       <section class="panel" id="set-test">
         <h2>Test jobs</h2>
-        <p class="sub">A copy of a real job with every count at zero, for trying things on a tablet signed in as the Test Supervisor. Test jobs are invisible to real supervisors, stay off the TV and out of Monday, and are labelled TEST.</p>
+        <p class="sub">A copy of a real job with every count at zero, for trying things on a tablet signed in as the Test Supervisor. Test jobs are invisible to real supervisors, stay off the TV and out of Monday, and are labeled TEST.</p>
         <div class="row">
           <select id="copyFrom" aria-label="Job to copy">${real.length ? real.map(u => `<option value="${esc(u.project_id)}">${esc(u.project_id)} · ${esc(u.job_name)}</option>`).join("") : `<option value="">No uploaded jobs yet</option>`}</select>
           <button class="go" data-maketest="1" ${real.length && !S.busy ? "" : "disabled"}>Make a test copy</button>
         </div>
         ${S.testMsg ? `<div class="banner ${S.testMsg.ok ? "ok" : "warn"}" style="margin:12px 0 0">${esc(S.testMsg.text)}</div>` : ""}
         <div style="margin-top:12px">${tests.length ? tests.map(u => `<div class="tj">
-            <span class="tag">TEST</span><span class="nm"><b>${esc(u.project_id)}</b> <span>${esc(u.job_name)} · ${u.sheets} sheets, ${u.pieces} pieces</span></span>
-            <button class="plain" data-retire="${esc(u.project_id)}">Retire</button></div>`).join("")
+            <span class="tag dark">TEST</span><span class="nm"><b>${esc(u.project_id)}</b> <span>${esc(u.job_name)} · ${u.sheets} sheets, ${u.pieces} pieces</span></span>
+            <button class="btn" data-retire="${esc(u.project_id)}">Retire</button></div>`).join("")
           : `<p class="sub" style="margin:0">No test jobs at the moment.</p>`}</div>
-      </section>`;
+      </section></div></div>`;
   }
 
   // ---------- Photos ----------
@@ -2521,8 +2395,8 @@ if (typeof document !== "undefined") (function () {
       : withCopy ? `None of this job's pictures show on the floor TV right now (delivered more than 14 days ago, or the delivery isn't finished).`
       : `This job's site photos have no TV copy (taken before the TV showed pictures), so none show on the floor TV.`;
     return `<section class="panel"><h2>Floor TV</h2><p class="sub" style="margin:0 0 8px">${esc(words)}</p>
-      ${jobHidden ? `<button class="plain" data-tvjob="${esc(J.id)}" data-hide="0">Let this job's pictures show again</button>`
-                  : withCopy ? `<button class="plain" data-tvjob="${esc(J.id)}" data-hide="1">Hide this job's pictures from the TV</button>` : ""}
+      ${jobHidden ? `<button class="btn" data-tvjob="${esc(J.id)}" data-hide="0">Let this job's pictures show again</button>`
+                  : withCopy ? `<button class="btn" data-tvjob="${esc(J.id)}" data-hide="1">Hide this job's pictures from the TV</button>` : ""}
       <p class="meta2" style="margin:8px 0 0">To hide one picture, open it under Photos and deliveries below and use the button under it.</p></section>`;
   }
   /** Thumbnails; a photo off Supabase says where it is: an archive batch's zip, or OneDrive (off_supabase.sql, 31 Oct). */
@@ -2540,7 +2414,7 @@ if (typeof document !== "undefined") (function () {
       <img alt="Photo by ${esc(p.taken_by_name)}" data-photopath="${esc(p.storage_path)}">
       <div class="vcap"><b>${p.is_test ? "TEST " : ""}${esc(p.project_id)}${p.sheet_number !== null ? ` · sheet ${p.sheet_number}` : ""}</b> · ${esc(p.department_name)}
         <div>${esc(what)}</div>${p.note && p.kind !== "loadout" ? `<div>${esc(p.note)}</div>` : ""}
-        <small>Taken by ${esc(p.taken_by_name)}, ${esc(fmtDay(p.taken_at))} ${esc(new Date(p.taken_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}</small></div>
+        <small>Taken by ${esc(p.taken_by_name)}, ${esc(fmtDay(p.taken_at))} ${esc(SFLook.time(p.taken_at))}</small></div>
       <div class="btns">${tvPicButton(p)}<button data-voidphoto="${esc(p.id)}">Entered by mistake</button><button data-closeviewer="1">Close</button></div></div></div>`;
   }
 
@@ -2569,7 +2443,7 @@ if (typeof document !== "undefined") (function () {
       const away = j.photos.filter(p => p.in_cloud === false), archived = [...new Set(away.map(p => p.archive_batch).filter(Boolean))];
       const offSaved = away.filter(p => !p.archive_batch).length;
       const mistakes = j.photos.length - live.length;
-      const time = (ts) => `${fmtDay(ts)} ${new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+      const time = (ts) => `${fmtDay(ts)}, ${SFLook.time(ts)}`;
       return !j.photos.length && !j.loadouts.length ? `<div class="empty" style="margin-top:12px"><b>No photos yet</b>Photos taken on this job's defects, issues and trips show here.</div>`
         : `
         ${j.filing ? `<div class="btns"><button class="go" data-jobzip="1" ${S.jobZip && S.jobZip.busy ? "disabled" : ""}>Download this job's photos</button>
@@ -2580,7 +2454,7 @@ if (typeof document !== "undefined") (function () {
             const done = new Set([...(l.sheets_here || []), ...(l.sheets_earlier || [])]).size;
             const ship = l.kind === "shipping", pk = l.kind === "customer_pickup" || (ship && l.pickup_steps), v2 = l.pieces_total !== undefined;
             const tables = v2 ? new Set([...(l.pieces_here || []), ...(l.pieces_earlier || [])]).size : 0;
-            return `<div class="li"><div class="li-top"><b>${l.is_test ? `<span class="tag">TEST</span> ` : ""}${pk ? `${esc(tripWord(l))} · ` : ship ? "Shipment · " : v2 ? "Delivery · " : ""}${pk ? (l.completed_at ? `Picked up ${esc(time(l.completed_at))}` : l.ready_at ? `Ready since ${esc(time(l.ready_at))}` : "Not picked up yet")
+            return `<div class="li"><div class="li-top"><b>${l.is_test ? `<span class="tag dark">TEST</span> ` : ""}${pk ? `${esc(tripWord(l))} · ` : ship ? "Shipment · " : v2 ? "Delivery · " : ""}${pk ? (l.completed_at ? `Picked up ${esc(time(l.completed_at))}` : l.ready_at ? `Ready since ${esc(time(l.ready_at))}` : "Not picked up yet")
                   : l.finished_at ? `${ship ? "Picked up" : "Left"} ${esc(time(l.finished_at))}` : `${ship ? "Shipment" : "Load-out"} still open`}</b>
               <span class="meta2">started ${esc(time(l.started_at))} by ${esc(l.started_by_name)}</span></div>
               ${ship && (l.carrier || l.tracking) ? `<div class="meta2">${esc([l.carrier, l.tracking ? `${pk ? "BOL" : "tracking"} ${l.tracking}` : ""].filter(Boolean).join(" · "))}</div>` : ""}
@@ -2631,14 +2505,14 @@ if (typeof document !== "undefined") (function () {
             <b>${esc(b.id)}</b> <span>${esc(BATCH_STATE[b.state])}</span> <span class="meta2">${b.photos} photos · ${esc(fmtBytes(b.bytes))} · made ${esc(fmtDay(b.made_at))} by ${esc(b.made_by || "")}</span>
             ${b.files_left > 0 ? `<button class="link" data-archagain="${esc(b.id)}">Download again</button>` : ""}</div>`).join("")}</details>` : ""}`;
     }
-    return `<h1>OneDrive</h1>
+    return `<div class="narrow"><h1 style="margin-bottom:4px">OneDrive</h1>
       <p class="sub">Saving everything to OneDrive and the hard drive, and the space photos and delivery files take on Supabase.</p>
       ${msgBanner()}
       ${savePanel()}
       <p class="sub">A job's photos and what left the building are on its page: open it on Jobs.</p>
       <section class="panel"><h2>Space on Supabase</h2>
         <p class="sub">Supabase's free plan holds about 1 GB. A job's photos and delivery files come off it by themselves once the job has been past Delivery for 60 days and the save above has found each file, on two different days, in both its OneDrive folder on this PC and the backup folder. The save can see a file is in the OneDrive folder on this PC; it can't see whether OneDrive has sent it on, so the day in between is there for OneDrive's icon to show a problem. Every record stays for good, and the files stay in OneDrive.</p>
-        ${space}</section>`;
+        ${space}</section></div>`;
   }
 
   // ---------- the archive, step by step ----------
@@ -3367,7 +3241,7 @@ if (typeof document !== "undefined") (function () {
     if (!sv.supported) return `<section class="panel"><h2>Saving to OneDrive and the hard drive</h2>${last}
         <p class="sub">This browser can't save into folders. Saving runs in Chrome or Edge on a Windows computer with OneDrive.</p></section>`;
     const folder = (k, what, none) => `<div class="task"><div class="what">${what}: ${sv[k] ? `<b>${esc(sv[k].name)}</b>` : `<span class="meta2">${none}</span>`}</div>
-        <div class="detail"><button class="plain" data-savepick="${k}" ${sv.running ? "disabled" : ""}>${sv[k] ? "Change" : "Choose"}</button></div></div>`;
+        <div class="detail"><button class="btn" data-savepick="${k}" ${sv.running ? "disabled" : ""}>${sv[k] ? "Change" : "Choose"}</button></div></div>`;
     const needPerm = ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] && sv.perm[k] !== "granted" && sv.perm[k] !== "silent");
     const silent = ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] === "silent");      // 1 Dec: Chrome didn't answer about them
     const kvNote = sv.note || (saveKv.closed ? KV_CLOSED : "");
@@ -3396,24 +3270,24 @@ if (typeof document !== "undefined") (function () {
             ? `two folders${x.paths && x.paths.length ? ` (${x.paths.map(esc).join(" and ")})` : ""}. Move or rename one.` : "no OneDrive folder yet. Make it and the next save fills it."}</li>`).join("")}</ul>
           ${skipped.length > 30 ? `<p class="meta2">…and ${skipped.length - 30} more.</p>` : ""}</div>` : ""}
       ${problems.length ? `<div class="banner warn"><ul style="margin:0 0 0 18px; padding:0">${problems.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-      ${r && (r.edited || []).length ? `<details class="meta2" id="saveEdited" style="margin-top:8px"><summary>${r.edited.length} file${r.edited.length === 1 ? "" : "s"} from dropped zips ${r.edited.length === 1 ? "was" : "were"} edited in OneDrive after ${r.edited.length === 1 ? "it was" : "they were"} filed. The edited ${r.edited.length === 1 ? "copy is" : "copies are"} kept; the original${r.edited.length === 1 ? " is" : "s are"} in the backup folder.</summary>
-          <ul style="margin:4px 0 0 18px; padding:0">${r.edited.slice(0, 60).map(x => `<li>${esc(x.project_id)} · ${esc(x.name)}</li>`).join("")}</ul></details>` : ""}
+      ${r && (r.edited || []).length ? `<details class="about" id="saveEdited"><summary>${r.edited.length} file${r.edited.length === 1 ? "" : "s"} from dropped zips ${r.edited.length === 1 ? "was" : "were"} edited in OneDrive after ${r.edited.length === 1 ? "it was" : "they were"} filed. The edited ${r.edited.length === 1 ? "copy is" : "copies are"} kept; the original${r.edited.length === 1 ? " is" : "s are"} in the backup folder.</summary>
+          <ul style="margin:0 0 8px 18px; padding:0">${r.edited.slice(0, 60).map(x => `<li>${esc(x.project_id)} · ${esc(x.name)}</li>`).join("")}</ul></details>` : ""}
       <p class="meta2" style="margin-top:10px">Each job's photos, files, signed tickets and records go into a folder called “${SAVE_DIR}” inside its own OneDrive folder (${SAVE_SUB.delivery}, ${SAVE_SUB.photos} and ${SAVE_SUB.data}), and a copy into the backup folder first. A file already saved is never overwritten. A job's old “${SAVE_DIR_OLD}” folder is moved into “${SAVE_DIR}” once, then removed.
         Files from dropped zips go into ${SAVE_SUB.files}, or into the library (Claudes Shop System Folder › ${LIB_DIR}, with ${LIB_INDEX} kept up to date), and come off Supabase once the save has found them in both places on two different days.</p>
     </section>`;
   }
 
+  function redraw(host, html) { if (window.SFLook && SFLook.draw) SFLook.draw(host, html); else host.innerHTML = html; }
   function render() {
     if (!S.me) return;
     showSections();
     if (S.locked) return pinScreen("unlock");
-    if (S.section) { app.innerHTML = topBar() + menuHtml(); wire(); return; }
+    if (S.section) { redraw(app, topBar()); wire(); return; }
     const screens = { jobs: jobsScreen, setup: setupScreen, photos: photosScreen, feedback: feedbackScreen };
     const body = S.jobView ? jobScreen() : (screens[S.tab] || needsScreen)();
     // a redraw mustn't pull the cursor out of Find a job while someone is typing in it
     const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches("[data-jobfind]");
-    app.innerHTML = topBar() + menuHtml() + `<main${S.jobView ? ' class="wide"' : ""}>${S.notice ? `<div class="banner warn">${esc(S.notice)}</div>` : ""}${body}
-      <p style="text-align:center; margin-top:30px"><button class="link" data-signout="1">Sign out</button></p></main>` + viewerHtml() + (S.jobView ? designOvlHtml() : "");
+    redraw(app, topBar() + `<main data-screen="${esc([S.jobView || S.tab, S.jobView && S.item !== null ? "item " + S.item : ""].join(" "))}">${S.notice ? `<div class="banner warn">${esc(S.notice)}</div>` : ""}${body}</main>` + viewerHtml() + (S.jobView ? designOvlHtml() : flagForm()));
     wire();
     if (S.d3 && S.jobView) showDesign3();
     if (typing) { const f = app.querySelector("[data-jobfind]"); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
@@ -3472,7 +3346,7 @@ if (typeof document !== "undefined") (function () {
     app.querySelectorAll("[data-live]").forEach(b => b.onclick = async () => {
       const d = S.depts.find(x => x.key === b.dataset.live); if (!d) return;
       const turnOn = !d.is_live;
-      if (!confirm(`${turnOn ? "Switch" : "Take"} ${d.name} ${turnOn ? "live" : "off"}? ${turnOn ? "The TV will start showing it." : "The TV will stop showing it."}`)) return;
+      if (!(await SFLook.ask(`${turnOn ? "Switch" : "Take"} ${d.name} ${turnOn ? "live" : "off"}? ${turnOn ? "The TV will start showing it." : "The TV will stop showing it."}`, { yes: turnOn ? "Switch it live" : "Take it off" }))) return;
       S.busy = true; render();
       const { error } = await db.rpc("set_department_live", { p_department: d.key, p_live: turnOn });
       S.busy = false;
@@ -3494,7 +3368,7 @@ if (typeof document !== "undefined") (function () {
     app.querySelectorAll("[data-refresh]").forEach(b => b.onclick = async () => { S.cuResult = null; await loadPreview(); render(); });
     app.querySelectorAll("[data-apply]").forEach(b => b.onclick = async () => {
       const t = catchUpTotals(S.preview, S.ticked);
-      if (!t.jobs || !confirm(`Mark ${t.pieces} pieces complete across ${t.jobs} job${t.jobs === 1 ? "" : "s"}? Each one is recorded as "Catch-up from Monday" under your name. Counts can be corrected afterwards on a tablet, but the record stays.`)) return;
+      if (!t.jobs || !(await SFLook.ask(`Mark ${t.pieces} pieces complete across ${t.jobs} job${t.jobs === 1 ? "" : "s"}? Each one is recorded as "Catch-up from Monday" under your name. Counts can be corrected afterwards on a tablet, but the record stays.`, { yes: "Mark them complete" }))) return;
       S.busy = true; render();
       const { data, error } = await db.rpc("catch_up_apply", { p_jobs: t.ids });
       S.busy = false;
@@ -3510,7 +3384,7 @@ if (typeof document !== "undefined") (function () {
       await loadTab(); render();
     });
     app.querySelectorAll("[data-retire]").forEach(b => b.onclick = async () => {
-      if (!confirm(`Retire ${b.dataset.retire}? It leaves the test tablet; its history is kept.`)) return;
+      if (!(await SFLook.ask(`Retire ${b.dataset.retire}? It leaves the test tablet; its history is kept.`, { yes: "Retire it" }))) return;
       const { data, error } = await db.rpc("retire_test_job", { p_project: b.dataset.retire });
       S.testMsg = error ? { ok: false, text: friendlyError(error) } : { ok: true, text: data };
       await loadTab(); render();
@@ -3553,7 +3427,8 @@ if (typeof document !== "undefined") (function () {
       const go = app.querySelector("[data-setflag]"); if (go) go.disabled = !(S.flagForm.jobId && S.flagForm.note.trim());
     });
     on("[data-fflevel]", (b) => { S.flagForm.level = b.dataset.fflevel; render(); });
-    on("[data-flagform]", (b) => { S.flagFormOpen = b.dataset.flagform === "1"; if (S.msgFrom === "flags") S.msg = null; render();
+    app.querySelectorAll("[data-flagform]").forEach(b => b.onclick = (e) => { if (b.classList.contains("ovl") && e.target !== b) return;      // the shade closes it, the box doesn't
+      S.flagFormOpen = b.dataset.flagform === "1"; if (S.msgFrom === "flags") S.msg = null; render();
       const j = app.querySelector("#ffJob"); if (j && S.flagFormOpen) j.focus(); });
     on("[data-arrowjump]", async () => {
       S.jobView = null; S.job = null; S.tab = "tasks"; store.set("tab", "tasks"); render(); await loadTab(); render();
@@ -3565,16 +3440,25 @@ if (typeof document !== "undefined") (function () {
           () => { S.flagForm = { jobId: "", department: "", level: "priority", note: "" }; S.flagFormOpen = false; }, "flags"); });
     // Feedback (feedback_close.sql): Solved, Not relevant, Put it back. The list reloads after each.
     on("[data-fbkstate]", (b) => act("set_feedback_state", { p_feedback_id: b.dataset.fbk, p_state: b.dataset.fbkstate }, null, "fbk"));
-    on("[data-clearflag]", (b) => { if (confirm("Clear this flag? It stays in the history.")) act("clear_flag", { p_flag: b.dataset.clearflag, p_note: null }, null, "flags"); });
+    // statuses for Monday (21 Dec): the ids go up, so what's approved is exactly what was on the screen
+    app.querySelectorAll("[data-msttick]").forEach(el => el.onchange = () => { S.mstTicks[el.dataset.msttick] = el.checked; render(); });
+    on("[data-mstall]", (b) => { const g = mstGroups(S.mst); [...g.forward, ...g.look].forEach(x => { S.mstTicks[x.id] = b.dataset.mstall === "1"; }); render(); });
+    on("[data-mstsend]", () => { const ids = mstGroups(S.mst, S.mstTicks).ticked; if (ids.length) act("monday_status_decide", { p_ids: ids, p_send: true }, null, "mst"); });
+    on("[data-mstretry]", (b) => act("monday_status_decide", { p_ids: [b.dataset.mstretry], p_send: true }, null, "mst"));
+    on("[data-mstleave]", (b) => act("monday_status_decide", { p_ids: [b.dataset.mstleave], p_send: false }, null, "mst"));
+    on("[data-clearflag]", async (b) => { if (await SFLook.ask("Clear this flag? It stays in the history.", { yes: "Clear it" })) act("clear_flag", { p_flag: b.dataset.clearflag, p_note: null }, null, "flags"); });
 
 
     on("[data-fbsave]", (b) => { const d = b.dataset.fbsave, box = app.querySelector(`[data-fbdays="${d}"]`);
       const v = box && box.value.trim() !== "" && /^\d+$/.test(box.value.trim()) ? Number(box.value) : null;
       act("set_finish_by_days", { p_department: d, p_days: v }, null, "fb"); });
+    on("[data-hol]", (b) => act("set_celebration", { p_what: b.dataset.hol, p_on: b.dataset.to === "1" }, null, "hol"));
+    on("[data-holsee]", (b) => { S.holSee = S.holSee === b.dataset.holsee ? null : b.dataset.holsee; render(); });
+    paintHoliday();
     on("[data-ardays]", () => act("set_arrow_alert_days", { p_days: Number((app.querySelector("#arDays") || {}).value) }, null, "arrowdays"));
-    on("[data-arret]", (b) => { if (confirm("Mark this back from Arrow today?")) act("return_from_arrow", { p_item: b.dataset.arret, p_returned_on: null }); });
-    on("[data-argone]", (b) => { if (confirm("Mark this gone to Arrow today? Its days-out count starts today.")) act("arrow_gone", { p_items: [b.dataset.argone], p_gone_on: null }); });
-    on("[data-arvoid]", (b) => { if (confirm("Mark this entered by mistake? It comes off the lists and stays in history.")) act("void_arrow", { p_item: b.dataset.arvoid, p_reason: null }); });
+    on("[data-arret]", async (b) => { if (await SFLook.ask("Mark this back from Arrow today?", { yes: "It's back" })) act("return_from_arrow", { p_item: b.dataset.arret, p_returned_on: null }); });
+    on("[data-argone]", async (b) => { if (await SFLook.ask("Mark this gone to Arrow today? Its days-out count starts today.", { yes: "It's gone" })) act("arrow_gone", { p_items: [b.dataset.argone], p_gone_on: null }); });
+    on("[data-arvoid]", async (b) => { if (await SFLook.ask("Mark this entered by mistake? It comes off the lists and stays in history.", { yes: "It was a mistake" })) act("void_arrow", { p_item: b.dataset.arvoid, p_reason: null }); });
 
     app.querySelectorAll("[data-tf]").forEach(el => el.oninput = el.onchange = () => {
       S.taskForm[el.dataset.tf] = el.value;
@@ -3587,10 +3471,10 @@ if (typeof document !== "undefined") (function () {
           p_week_interval: Number(f.week_interval) || 1, p_monthly_occurrence: f.schedule_type === "monthly" ? Number(f.monthly_occurrence) : null,
           p_start_date: f.start_date || localISO(new Date()), p_assigned_to: f.assigned_to || null, p_is_test: !!f.is_test },
           () => { S.taskForm = { ...S.taskForm, name: "", assigned_to: "" }; }, "routine"); });
-    on("[data-retiretask]", (b) => { if (confirm("Remove this routine task? Its history is kept.")) act("retire_routine_task", { p_task: b.dataset.retiretask }, null, "routine"); });
+    on("[data-retiretask]", async (b) => { if (await SFLook.ask("Remove this routine task? Its history is kept.", { yes: "Remove it" })) act("retire_routine_task", { p_task: b.dataset.retiretask }, null, "routine"); });
 
-    on("[data-tvnew]", () => {
-      if (S.tvMade && !confirm("Make a new TV link? The TV using the old one will stop showing numbers until you open the new link on it.")) return;
+    on("[data-tvnew]", async () => {
+      if (S.tvMade && !(await SFLook.ask("Make a new TV link? The TV using the old one will stop showing numbers until you open the new link on it.", { yes: "Make a new link" }))) return;
       act("new_tv_link", {}, (data) => { S.tvKey = data.key; });
     });
     on("[data-tvcopy]", async () => { try { await navigator.clipboard.writeText(tvLink(location.href, S.tvKey)); S.msg = { ok: true, text: "Copied." }; } catch (e) { S.msg = { ok: false, text: "Couldn't copy — select the link and copy it by hand." }; } render(); });
@@ -3601,8 +3485,8 @@ if (typeof document !== "undefined") (function () {
     on("[data-tvjob]", (b) => act("hide_from_tv", { p_photo: null, p_job: b.dataset.tvjob, p_hide: b.dataset.hide === "1" }, async () => { if (S.jobView) await loadJob(S.jobView); }));
     on("[data-tvpic]", (b) => { S.viewer = null;
       act("hide_from_tv", { p_photo: b.dataset.tvpic, p_job: null, p_hide: b.dataset.hide === "1" }, () => { const t = S.tvPics && S.tvPics[b.dataset.tvpic]; if (t) { t.hidden = b.dataset.hide === "1"; t.showing = false; } }); });
-    on("[data-voidphoto]", (b) => {
-      if (!confirm("Mark this photo entered by mistake? It's hidden everywhere, and kept in history.")) return;
+    on("[data-voidphoto]", async (b) => {
+      if (!(await SFLook.ask("Mark this photo entered by mistake? It's hidden everywhere, and kept in history.", { yes: "It was a mistake" }))) return;
       S.viewer = null;
       act("void_photo", { p_photo: b.dataset.voidphoto, p_reason: null }, () => { const x = S.photos.find(p => p.id === b.dataset.voidphoto); if (x) x.voided = true; });
     });
@@ -3672,7 +3556,7 @@ if (typeof document !== "undefined") (function () {
     app.innerHTML = `<div class="pinwrap"><h1>${esc(title)}</h1><p class="sub" id="pinsub" style="margin:0">${esc(sub)}</p>
       <div class="dots">${[0, 1, 2, 3].map(i => `<span class="dot${S.pinEntry.length > i ? " on" : ""}"></span>`).join("")}</div>
       <div class="pad">${keys.map(k => k === "clear" ? `<button class="key small" data-k="clear">Clear</button>`
-          : k === "back" ? `<button class="key small" data-k="back">⌫</button>` : `<button class="key num" data-k="${k}">${k}</button>`).join("")}</div>
+          : k === "back" ? `<button class="key small" data-k="back" aria-label="Take off the last number">${ic("back") || "⌫"}</button>` : `<button class="key num" data-k="${k}">${k}</button>`).join("")}</div>
       <p>${mode === "set" ? `<button class="link" data-nopin="1">This is my own computer — no PIN</button>`
           : `<button class="link" data-forgot="1">Forgot the PIN? Sign in again</button>`}</p></div>`;
     app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => pinKey(mode, b.dataset.k));
@@ -3713,9 +3597,18 @@ if (typeof document !== "undefined") (function () {
     if (!!syncProblem() !== before) render();
   }, 5 * 60000);
 
+  // statuses on their way to Monday: look again each minute until they've gone, so the line doesn't outlive them
+  setInterval(async () => {
+    if (!S.me || S.locked || S.busy || document.hidden || !isManager(S.me) || S.section || S.jobView || S.tab !== "tasks" || !mstGroups(S.mst).going.length) return;
+    const before = JSON.stringify(S.mst);
+    await loadMst();
+    const a = document.activeElement, typing = a && a.matches && a.matches("input:not([type=checkbox]), textarea, select");
+    if (!S.busy && !typing && JSON.stringify(S.mst) !== before) render();
+  }, 60000);
+
   // ---------- sign in ----------
   function signIn(message) {
-    app.innerHTML = `<form class="card" id="f">
+    app.innerHTML = `<form class="signin" id="f">
         <h1>Office</h1><p class="sub" style="margin:0">Sign in with your office login.</p>
         <label for="e">Email</label><input id="e" type="email" autocomplete="username" required>
         <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
@@ -3778,7 +3671,7 @@ if (typeof document !== "undefined") (function () {
 })();
 
 /* lets the core be tested outside a browser */
-if (typeof module !== "undefined") module.exports = { finishByLabel, isManager, daysLeft, fmtDate, daysText, ago, buildTasks, lastChanges, groupRules, ruleDepartments, catchUpTotals, pinHash, validPin, friendlyError,
+if (typeof module !== "undefined") module.exports = { mstGroups, mstRecentWords, finishByLabel, isManager, daysLeft, fmtDate, daysText, ago, buildTasks, lastChanges, groupRules, ruleDepartments, catchUpTotals, pinHash, validPin, friendlyError,
   localISO, daysSince, problemState, officeProblems, defectOfficeState, officeIssues, staleFlags, openFlags, overdueRoutine, needToOrder, orderedNotReceived, defectSummary, tvLink, taskWhen,
   crc32, makeZip, photoCsv, csvCell, fmtBytes, normProject, BATCH_STATE,
   fileCsv, filingItem, atDate, buildSignedTicket, pdfText, wrapText, signedFileName, fmtWhen, shopDate,
