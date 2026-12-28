@@ -148,6 +148,7 @@ fi
 if in_group browser1; then
 run test_office_sections   seed  OUT=$P $PW -- node test_office_sections.js
 run test_ops_order         seed  OUT=$P $PW -- node test_ops_order.js   # 28 Dec: Operations leads with handoffs and metal by days left, then Arrow, then supplies; Purchasing's number in the menu
+run test_qc_void           seed  OUT=$P $PW -- node test_qc_void.js   # 28 Dec: Entered by mistake for a QC check, on an item in the office
 run test_office_link       seed  PAGE=$PAGE $PW -- node test_office_link.js
 run test_auto_update       seed  PAGE=$PAGE ROOT=$P $PW -- node test_auto_update.js
 run test_sw_assets         none  SW=$P/sw.js $PW -- node test_sw_assets.js

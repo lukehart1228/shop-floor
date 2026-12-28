@@ -1008,7 +1008,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-28.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-28.2";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -1442,7 +1442,7 @@ if (typeof document !== "undefined") (function () {
     if (!job) { S.job = { id, missing: true }; return; }
     const wos = await quiet(db.from("work_orders").select("id, version, is_current, created_at").eq("job_id", id)) || [];
     const cur = wos.find(w => w.is_current) || null;
-    const sheets = cur ? (await quiet(db.from("sheets").select("id, sheet_number, item_code").eq("work_order_id", cur.id)) || []) : [];
+    const sheets = cur ? (await quiet(db.from("sheets").select("id, sheet_number, item_code, spec_hash").eq("work_order_id", cur.id)) || []) : [];
     const [progress, flags, problems, arrow, defects, loadouts, photos] = await Promise.all([
       sheets.length ? quiet(db.from("sheet_progress").select("sheet_id, department, qty_done, qty_required").in("sheet_id", sheets.map(s => s.id))) : [],
       quiet(db.from("v_flags").select("*").eq("job_id", id).eq("is_open", true)),
@@ -1465,6 +1465,11 @@ if (typeof document !== "undefined") (function () {
     S.job.st = st && Array.isArray(st.jobs) ? st.jobs.find(x => x.job_id === id) || null : null;
     S.job.at = st && st.at;
     if (!job.project_id) S.phJob = null;
+    if (S.job.st && S.job.st.qc) {                    // 28 Dec: every QC check on this job, for an item's QC checks (qc_checklist.sql; only while QC is on)
+      const c = await quiet(db.from("qc_checks").select("id, sheet_number, spec_hash, piece, result, sections, defect_id, checked_by_name, checked_at, voided_at, voided_by_name, void_reason")
+                              .eq("job_id", id).order("checked_at", { ascending: false }));
+      if (S.jobView === id && S.job) S.job.qcChecks = c;
+    }
   }
   async function openJob(id) {
     S.jobBack = S.jobView ? S.jobBack : S.tab;
@@ -1476,6 +1481,36 @@ if (typeof document !== "undefined") (function () {
 
   /** QC (qc_floor.sql): "QC 2 of 4", and how many are sent back */
   const qcFact = (q) => `QC ${q.passed} of ${q.of}${q.back ? ` · ${q.back} sent back` : ""}`;
+  /** One item's QC checks, newest first, each with Entered by mistake (28 Dec; qc_void(), managers only). Only the checks made on
+   *  the drawing the sheet has now: the same ones the QC record holds. A mistake stays listed under the fold, with who and why. */
+  function qcChecksOf(J, n) {
+    const sh = (J.sheets || []).find(x => x.sheet_number === n);
+    return !sh ? [] : (J.qcChecks || []).filter(c => c.sheet_number === n && (c.spec_hash || "") === (sh.spec_hash || ""));
+  }
+  const qcWrong = (c) => (c.sections || []).filter(x => !x.ok).map(x => `${x.n ? `Section ${x.n}: ` : ""}“${x.note || ""}”`).join("; ");
+  function qcChecksHtml(J, n) {
+    const said = S.msg && S.msgFrom === "qc" ? `<div class="banner ${S.msg.ok ? "ok" : "warn"}" style="margin:0 0 8px">${esc(S.msg.text)}</div>` : "";
+    if (J.st.qc && !J.qcChecks) return `<section class="panel" id="qcchecks"><h2>QC checks</h2>${said}<p class="sub">The checks couldn't be loaded. Go back to the job and open this sheet again.</p></section>`;
+    const all = qcChecksOf(J, n), live = all.filter(c => !c.voided_at), gone = all.filter(c => c.voided_at), test = !!J.job.is_test;
+    if (!all.length) return said ? `<section class="panel" id="qcchecks"><h2>QC checks</h2>${said}</section>` : "";
+    const row = (c) => `<div class="srow"><span class="k">Piece ${c.piece}</span><span class="v">${c.result === "pass" ? "Passed" : `Sent back. ${esc(qcWrong(c))}`}
+        <span class="m">${esc(c.checked_by_name || "")} · ${esc(fmtWhen(c.checked_at))}${c.voided_at ? `<br>Marked a mistake by ${esc(c.voided_by_name || "")}, ${esc(fmtWhen(c.voided_at))}: ${esc(c.void_reason || "")}` : ""}</span></span>${
+        c.voided_at || (test && c.result === "pass") ? "<span></span>" : `<button class="a" data-qcvoid="${esc(c.id)}" aria-label="Piece ${c.piece}, ${c.result === "pass" ? "passed" : "sent back"}: entered by mistake"${S.busy ? " disabled" : ""}>Entered by mistake</button>`}</div>`;
+    const more = live.slice(10);
+    return `<section class="panel" id="qcchecks"><h2>QC checks</h2>${said}${live.length ? live.slice(0, 10).map(row).join("") : `<p class="sub">No checks right now.</p>`}
+      ${more.length ? `<details class="about" ${keepOpen("qcmore")}><summary>${more.length} earlier check${more.length === 1 ? "" : "s"}</summary>${more.map(row).join("")}</details>` : ""}
+      ${gone.length ? `<details class="about" ${keepOpen("qcgone")}><summary>${gone.length} entered by mistake</summary>${gone.map(row).join("")}</details>` : ""}
+      ${test && live.some(c => c.result === "pass") ? `<p class="sub" style="margin:8px 0 0">This is a test job. Only the Test Supervisor changes a test job's counts, so a pass can't be taken back here.</p>` : ""}</section>`;
+  }
+  /** What taking this check back does, in the words of the question. */
+  function qcVoidAsk(J, c) {
+    const same = qcChecksOf(J, c.sheet_number).filter(x => x.piece === c.piece && !x.voided_at && x.id !== c.id);      // newest first
+    const later = same.find(x => x.checked_at > c.checked_at), before = same.find(x => x.checked_at < c.checked_at);
+    const keep = "The check stays in history, with your name and why.";
+    if (c.result === "pass") return `Was piece ${c.piece}'s pass a mistake? Assembly / QC's count comes down by one, and ${before && before.result === "fail" ? "the piece goes back to Sent back for a re-check" : "the piece is checked again"}. ${keep}`;
+    return `Was sending piece ${c.piece} back a mistake? The send-back and its Failed QC defect come off. ${
+      later ? (later.result === "pass" ? "The piece keeps its pass." : "The piece stays sent back for the later check.") : before ? "The piece stays sent back for the check before it." : "The piece is checked again from the start."} ${keep}`;
+  }
   let qcLogoBytes;
   async function qcLogo() {
     if (qcLogoBytes !== undefined) return qcLogoBytes;
@@ -1562,7 +1597,7 @@ if (typeof document !== "undefined") (function () {
         ${J.st && J.st.qc ? `<div class="fact"><small>QC at Assembly / QC</small><b>${esc(qcFact(J.st.qc))}</b></div>` : ""}
         ${flag ? `<div class="fact flag ${flag.level}"><small>${esc(LEVEL_NAME[flag.level])} · set by ${esc(flag.set_by_name)}, ${esc(ago(flag.set_at))}${flag.department_name ? ` · ${esc(flag.department_name)} only` : ""}</small><b>${esc(flag.note)}</b></div>` : ""}
       </div>
-      <div class="jobcols"><section class="panel"><h2 style="margin-bottom:4px">Items, by department</h2>${J.st && (J.st.sheets || []).length ? `<p class="sub" style="margin:0 0 10px">One row per work order sheet. Tap a sheet for its work order page, its 3D design and where it is.</p>` : ""}${grid}</section><div class="side">${side}</div></div>
+      <div class="jobcols"><section class="panel"><h2 style="margin-bottom:4px">Items, by department</h2>${J.st && (J.st.sheets || []).length ? `<p class="sub" style="margin:0 0 10px">One row per work order sheet. Tap a sheet for its work order page, its 3D design${J.st.qc ? ", its QC checks" : ""} and where it is.</p>` : ""}${grid}</section><div class="side">${side}</div></div>
       <section class="panel" id="jobphotos"><h2>Photos and deliveries</h2>${!j.project_id ? `<p class="sub">This job has no PROJ number, so its photos can't be looked up.</p>`
         : S.phJob && S.phJob.project === j.project_id ? jobPhotosHtml(S.phJob) : `<p class="sub">Loading…</p>`}</section>`;
   }
@@ -1593,7 +1628,7 @@ if (typeof document !== "undefined") (function () {
       <div class="jobcols"><section class="panel"><h2>Work order page</h2>${pic}${s.page && img ? `<p class="sub" style="margin:6px 0 0">Tap the page to make it ${S.pgBig ? "smaller" : "bigger"}.</p>` : ""}</section>
         <div class="side"><section class="panel"><h2>Departments</h2>${rows || `<p class="sub">No departments on this sheet.</p>`}
           ${design ? `<button class="btn wide" style="margin-top:12px" data-d3="${esc(design.id)}">${ic("cube")}Open the 3D design</button>` : ""}
-          <div class="btns" style="margin-top:12px">${prev ? `<button class="btn" data-item="${prev.n}">${ic("left")}Sheet ${prev.n}</button>` : ""}${next ? `<button class="btn" data-item="${next.n}">Sheet ${next.n}${ic("right")}</button>` : ""}</div></section></div></div>`;
+          <div class="btns" style="margin-top:12px">${prev ? `<button class="btn" data-item="${prev.n}">${ic("left")}Sheet ${prev.n}</button>` : ""}${next ? `<button class="btn" data-item="${next.n}">Sheet ${next.n}${ic("right")}</button>` : ""}</div></section>${j.qc ? qcChecksHtml(J, s.n) : ""}</div></div>`;
   }
   async function loadItemPage(path) {
     if (S.pgBusy[path]) return; S.pgBusy[path] = true;
@@ -3494,8 +3529,23 @@ if (typeof document !== "undefined") (function () {
     on("[data-tvjob]", (b) => act("hide_from_tv", { p_photo: null, p_job: b.dataset.tvjob, p_hide: b.dataset.hide === "1" }, async () => { if (S.jobView) await loadJob(S.jobView); }));
     on("[data-tvpic]", (b) => { S.viewer = null;
       act("hide_from_tv", { p_photo: b.dataset.tvpic, p_job: null, p_hide: b.dataset.hide === "1" }, () => { const t = S.tvPics && S.tvPics[b.dataset.tvpic]; if (t) { t.hidden = b.dataset.hide === "1"; t.showing = false; } }); });
+    // 28 Dec: a QC check taken back. A send-back's Failed QC defect goes first: if the second step doesn't get through, the check is
+    // still listed and the button finishes the job (a defect already marked stays as it is).
+    on("[data-qcvoid]", async (b) => {
+      const J = S.job, c = J && (J.qcChecks || []).find(x => x.id === b.dataset.qcvoid); if (!c) return;
+      const why = await SFLook.ask(qcVoidAsk(J, c), { yes: "It was a mistake", type: "Why was it a mistake?", must: true });
+      if (!why || S.busy) return;
+      if (c.result === "fail" && c.defect_id) {
+        S.busy = true; S.msg = null; render();
+        const { error } = await db.rpc("void_defect", { p_defect: c.defect_id, p_reason: why });
+        S.busy = false;
+        if (error) { S.msg = { ok: false, text: friendlyError(error) }; S.msgFrom = "qc"; render(); return; }
+      }
+      act("qc_void", { p_id: c.id, p_reason: why }, async () => { if (S.jobView) await loadJob(S.jobView); }, "qc");
+    });
     on("[data-voidphoto]", async (b) => {
-      if (!(await SFLook.ask("Mark this photo entered by mistake? It's hidden everywhere, and kept in history.", { yes: "It was a mistake" }))) return;
+      const qcShot = (S.photos || []).some(p => p.id === b.dataset.voidphoto && p.kind === "qc");      // the photo's button never touches the pass
+      if (!(await SFLook.ask(`Mark this photo entered by mistake? It's hidden everywhere, and kept in history.${qcShot ? " The piece keeps its QC pass: to take that back, open the sheet and use QC checks." : ""}`, { yes: "It was a mistake" }))) return;
       S.viewer = null;
       act("void_photo", { p_photo: b.dataset.voidphoto, p_reason: null }, () => { const x = S.photos.find(p => p.id === b.dataset.voidphoto); if (x) x.voided = true; });
     });
