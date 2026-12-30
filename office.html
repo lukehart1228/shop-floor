@@ -17,10 +17,10 @@
   .leftmenu{position:sticky; top:var(--bar0); align-self:start; height:calc(100vh - var(--bar0)); display:flex; flex-direction:column; padding:14px 0 12px; background:var(--navy); color:var(--dim); z-index:12}
   .leftmenu .brand{padding:4px 20px 12px; color:var(--white); font-size:var(--t4); font-weight:800}
   .leftmenu nav{flex:1; min-height:0; overflow-y:auto; scrollbar-width:none} .leftmenu nav::-webkit-scrollbar{display:none}
-  .mitem{display:flex; align-items:center; gap:12px; width:100%; min-height:42px; padding:0 20px; border:0; background:none; color:inherit; font-size:var(--t2); font-weight:600; text-align:left; text-decoration:none; white-space:nowrap}
+  .mitem{display:flex; align-items:center; gap:10px; width:100%; min-height:42px; padding:0 20px; border:0; background:none; color:inherit; font-size:var(--t2); font-weight:600; text-align:left; text-decoration:none; white-space:nowrap}
   .mitem svg.ic{width:20px; height:20px} .mitem:hover{color:var(--white)}
   .mitem[aria-current="true"]{background:var(--navy2); color:var(--white)}
-  .mitem .badge{margin-left:auto}
+  .mitem .badge{margin:0 -4px 0 auto}
   .mline{height:1px; margin:8px 20px; background:var(--navy2)}
   .me{padding:10px 20px 0; border-top:1px solid var(--navy2); font-size:var(--t1)}
   .me b{display:block; color:var(--white); font-size:var(--t2)} .me button{padding:5px 0; border:0; background:none; color:var(--dim); font-size:var(--t1); font-weight:600} .me button:hover{color:var(--white)}
@@ -131,7 +131,7 @@
   @media (max-width:699px){
     #app{display:flex; flex-direction:column; padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
     .strip{position:sticky; top:var(--bar0); z-index:11; display:flex; align-items:center; gap:10px; min-height:52px; padding:0 6px 0 16px; background:var(--navy); color:var(--white); font-size:var(--t4); font-weight:800} .strip button{display:grid; place-items:center; width:44px; height:44px; margin-left:auto; border:0; background:none; color:var(--white)}
-    .bottombar{position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; padding-bottom:env(safe-area-inset-bottom,0px); background:var(--navy)} .bottombar button{position:relative; flex:1; display:grid; place-content:center; justify-items:center; gap:3px; min-height:64px; padding:0; border:0; background:none; color:var(--dim); font-size:var(--t0); font-weight:600} .bottombar svg.ic{width:23px; height:23px} .bottombar button[aria-current="true"]{background:var(--navy2); color:var(--white)} .bottombar .badge{position:absolute; top:6px; left:calc(50% + 6px)}
+    .bottombar{position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; padding-bottom:env(safe-area-inset-bottom,0px); background:var(--navy)} .bottombar button{position:relative; flex:1; display:grid; place-content:center; justify-items:center; gap:3px; min-height:64px; padding:0; border:0; background:none; color:var(--dim); font-size:var(--t0); font-weight:600} .bottombar svg.ic{width:23px; height:23px} .bottombar button[aria-current="true"]{background:var(--navy2); color:var(--white)} .bottombar .badge{position:absolute; top:6px; left:calc(50% + 6px)} .bottombar .badge.dot{min-width:0; width:11px; height:11px; padding:0}
     .leftmenu{display:none} .leftmenu.on{position:fixed; inset:var(--bar0) auto 0 0; z-index:31; display:flex; width:min(300px,86vw); height:auto; box-shadow:var(--lift)} .leftmenu.on .mitem{min-height:46px; font-size:var(--t3)}
     .mshade{position:fixed; inset:0; z-index:30; padding:0; border:0; background:rgba(24,29,46,.45)}
     #secs{top:calc(var(--bar,0px) + 52px); left:0; bottom:calc(64px + env(safe-area-inset-bottom,0px))}
@@ -229,6 +229,19 @@ function ago(ts, now = new Date()) {
   const d = Math.round(h / 24);
   return `${d} day${d === 1 ? "" : "s"} ago`;
 }
+
+/* The menu's numbers (30 Dec), the parts worked out here. Each goes by the page's own words for it, so the number and the page agree. */
+const ZIP_DAYS = 7;                             // a zip that had problems is the office's to drop again for this many days
+/** Project Handoff's files the save couldn't file ("held: needs you"): not one already told to replace, a test job's, or one only edited in OneDrive. */
+const heldFiles = (list) => (list || []).filter(f => f.held && f.stored_at && !f.replace_ok_at && !/^Edited in OneDrive after it was filed/.test(f.held) && !/^TEST-/.test(f.project_id || ""));
+/** The zips to drop again: each job's newest one, if it didn't finish (ten minutes on) or finished with problems. Dropped again and fine, it's off. */
+function zipsToRedo(list, now = Date.now()) {
+  const newest = new Map();
+  for (const z of (list || []).slice().sort((a, b) => String(b.dropped_at).localeCompare(String(a.dropped_at)))) { const k = z.project_id || z.zip_name; if (!newest.has(k)) newest.set(k, z); }
+  return [...newest.values()].filter(z => !/^TEST-/.test(z.project_id || "") && (z.finished_at ? ((z.summary || {}).problems || []).length > 0 : now - new Date(z.dropped_at).getTime() > 10 * 60000));
+}
+/** Metal's tubes with parts to cut and no stick length: what the Metal page's own banner lists (metal_office's answer). */
+const tubesUnset = (d) => ((d && d.on && d.tubes) || []).filter(t => t.stick == null && t.owed > 0).length;
 
 /** Handoffs and metal cut sheets as one list (28 Dec, Luke): fewest days left first, whichever kind; no date last. A job that needs
  *  both has its handoff first. */
@@ -1133,7 +1146,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-29.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-30.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -1275,7 +1288,7 @@ if (typeof document !== "undefined") (function () {
     store.set("section", S.section);
     try { history.replaceState(null, "", S.section ? "#" + S.section : location.pathname + location.search); } catch (e) {}
     render(); scrollTo(0, 0);
-    if (!S.section && isManager(S.me)) loadTab().then(render);
+    if (!S.section && isManager(S.me)) loadTab().then(render); else waitsNow();
   }
   const S = {
     // Problems and Ordering are part of "Needs you" (the tasks tab) now; a computer that remembers either opens there
@@ -1298,6 +1311,7 @@ if (typeof document !== "undefined") (function () {
     // this build: the menu, the sync alert, find a job, the job page
     menu: false, sync: null, allJobs: null, jobFind: "", jobView: null, job: null,
     mst: null, mstTicks: {},                                   // 21 Dec: statuses for Monday (monday_status.sql); null without it
+    waits: { deliveries: 0, metal: 0, handoff: 0, feedback: 0 },   // 30 Dec: the menu's numbers (loadWaits)
     lumberOn: false, metalOn: false, lumberFlags: [],          // 13 Dec: the inventory switch (lumber.sql) and the floor's lumber flags
   };
   // Setup lives in the ☰ menu now (it's the least-used); it still opens as a screen of its own
@@ -1322,17 +1336,15 @@ if (typeof document !== "undefined") (function () {
   async function loadLumberOn() { S.lumberOn = (await quiet(db.rpc("lumber_on", { p_key: "inventory" }))) === true;
     S.metalOn = (await quiet(db.rpc("metal_nest_on", {}))) === true; }          // 14 Dec: ☰ Metal, with the nesting switch on (metal_nest.sql); quiet without it
   async function loadCounts() {
-    const [probs, flags, sup, arr, set, defs, metal, inv] = await Promise.all([
+    const [probs, flags, sup, arr, set, defs, metal] = await Promise.all([
       soft(db.from("v_problems").select("*")), soft(db.from("v_flags").select("*").eq("is_open", true)),
       soft(db.from("v_supply_requests").select("*").eq("is_open", true)), soft(db.from("v_outside_jobs").select("*").eq("at_vendor", true)),
       soft(db.from("app_settings").select("*")), soft(db.from("v_defects").select("*").eq("voided", false)),
-      quiet(db.from("v_metal_cut_sheets").select("*")),       // ready_issues.sql; quiet if it hasn't been run
-      quiet(db.from("v_inv_needs").select("*"))]);             // inventory.sql; quiet if it hasn't been run
+      quiet(db.from("v_metal_cut_sheets").select("*"))]);      // ready_issues.sql; quiet if it hasn't been run
     if (probs) S.problems = probs;
     if (defs) S.defects = defs;
-    S.inv = inv || [];
     await loadLumberOn();
-    S.lumberFlags = S.lumberOn ? ((await quiet(db.from("v_lumber_flags").select("*"))) || []).filter(f => f.kind !== "reorder") : [];
+    await loadWaits();
     S.metal = (metal || []).slice().sort((a, b) => String(a.delivery_date || "9999").localeCompare(String(b.delivery_date || "9999")));
     if (flags) S.flags = flags.concat((S.flags || []).filter(f => !f.is_open));
     if (sup) setOpenSupplies(sup);
@@ -1343,6 +1355,33 @@ if (typeof document !== "undefined") (function () {
   }
   // 28 Dec: just the supply requests, for Purchasing's number in the menu. Purchasing hands over its own list each time it reads it, so
   // the number drops as soon as something is ordered there; the page left open looks again every five minutes, with the sync
+  // 30 Dec (Luke): every page of the menu with something on it waiting for the office says how many, in orange, and the number goes once
+  // it's dealt with. What each counts is here and in menuWaits(); each is read quietly, so a database without that part shows no number.
+  async function loadWaits() {
+    const rest = quiet(db.from("v_rest_waiting").select("id"));                    // Deliveries: the rest of a part delivery with no day yet
+    if (!isManager(S.me)) { S.waits.deliveries = ((await rest) || []).length; return; }
+    const lab = !!(S.me && S.me.lab), since = new Date(Date.now() - ZIP_DAYS * 864e5).toISOString();
+    const [r, inv, lf, tubes, held, zips, fb] = await Promise.all([rest, quiet(db.from("v_inv_needs").select("*")),
+      S.lumberOn ? quiet(db.from("v_lumber_flags").select("*")) : null,
+      S.metalOn ? quiet(db.from("metal_tubes").select("material_name").is("stick_length_in", null)) : null,
+      lab ? quiet(db.from("parked_files").select("project_id, held, stored_at, replace_ok_at").is("removed_at", null).is("same_as", null).neq("held", "").limit(1000)) : null,
+      lab ? quiet(db.from("zip_drops").select("project_id, zip_name, dropped_at, finished_at, summary").gte("dropped_at", since).order("dropped_at", { ascending: false }).limit(200)) : null,
+      quiet(db.from("v_feedback").select("id").eq("state", "open").limit(1000))]);
+    // the parts still to cut are read only when a tube has no length: most days none does
+    const owed = tubes && tubes.length ? await quiet(db.rpc("metal_office", {})) : null;
+    if (inv) S.inv = inv;
+    S.lumberFlags = (lf || []).filter(f => f.kind !== "reorder");
+    S.waits = { deliveries: (r || []).length, metal: tubesUnset(owed), handoff: heldFiles(held).length + zipsToRedo(zips).length, feedback: (fb || []).length };
+  }
+  // a page inside the office says when it has read its lists again (a day given, a file replaced), so its number is right straight away
+  let waitsSoon = null;
+  window.addEventListener("sf-waits", () => { if (!S.me) return; clearTimeout(waitsSoon); waitsSoon = setTimeout(waitsNow, 400); });
+  async function waitsNow() {
+    if (!S.me || S.locked) return;
+    const now = () => JSON.stringify(menuWaits()), before = now();
+    await loadWaits();
+    if (S.me && !S.locked && now() !== before) render();
+  }
   const setOpenSupplies = (rows) => { S.supplies = rows.concat((S.supplies || []).filter(r => !r.is_open)); };
   async function loadOpenSupplies() { const r = await quiet(db.from("v_supply_requests").select("*").eq("is_open", true)); if (r) setOpenSupplies(r); }
   window.addEventListener("sf-supplies", (e) => { if (!S.me || !isManager(S.me) || !Array.isArray(e.detail)) return;
@@ -1433,6 +1472,7 @@ if (typeof document !== "undefined") (function () {
         if (missing(r.error)) r = await db.from("feedback").select("*").order("created_at", { ascending: false }).limit(1000);   // before feedback_close.sql: every note, as before
         S.fbkMissing = missing(r.error);
         if (r.error && !S.fbkMissing) S.notice = friendlyError(r.error); else S.feedback = r.data || [];
+        if (S.fbkCanClose) S.waits.feedback = S.feedback.filter(fbIsOpen).length;
         return;
       }
       if (S.tab === "setup") {
@@ -1492,14 +1532,24 @@ if (typeof document !== "undefined") (function () {
       flags: staleFlags(S.flags).length,
       routine: overdueRoutine(S.routine).length,
       ordering: needToOrder(S.supplies).reduce((a, g) => a + g.lines.length, 0),
+      lumber: (S.lumberFlags || []).length,
       arrow: (S.arrow || []).filter(a => a.at_vendor && !a.waiting && a.days_out > S.arrowDays).length,
-      photos: (S.photoStatus && S.photoStatus.due ? 1 : 0) + (savePaused() ? 1 : 0),
+      photos: (S.photoStatus && S.photoStatus.due ? 1 : 0) + (savePaused() || saveDue() ? 1 : 0),
     };
     // everything that needs the office is on Operations, so its number counts it all; Purchasing shows its own share of it too (28 Dec)
     c.sync = syncProblem() ? 1 : 0;
     const mg = mstGroups(S.mst); c.mst = mg.forward.length + mg.look.length + mg.failed.length ? 1 : 0;   // one, however long the list: it's one sitting
-    c.tasks = c.handoffs + c.problems + c.metal + c.flags + c.routine + c.ordering + c.arrow + c.photos + c.sync + c.inventory + c.mst;
+    c.tasks = c.handoffs + c.problems + c.metal + c.flags + c.routine + c.ordering + c.arrow + c.photos + c.sync + c.inventory + c.lumber + c.mst;
     return c;
+  }
+  /** The orange numbers of the menu, page by page (30 Dec): only what someone in the office has to do something about on that page.
+   *  Jobs, Data and Setup have none. The jobs to hand off are Operations' own: every job not handed off yet is on that list, so a number
+   *  for them on Project Handoff would hardly ever go. Lumber's flags about a delivery or a sheet are put right on Inventory. */
+  function menuWaits() {
+    const c = counts(), w = S.waits, onInv = (f) => f.kind === "no_range" || f.kind === "no_pull";
+    return { "tab:tasks": c.tasks, "section:deliveries": w.deliveries, "section:purchasing": c.ordering,       // 28 Dec: Purchasing's is the supply requests nobody has ordered yet
+      "section:inventory": c.inventory + (S.lumberFlags || []).filter(onInv).length, "section:lumber": (S.lumberFlags || []).filter(f => !onInv(f)).length,
+      "section:metal": w.metal, "section:drop": w.handoff, "tab:photos": c.photos ? 1 : 0, "tab:feedback": w.feedback };
   }
   /** A drawing from sf-look.js; nothing at all when that file didn't load. */
   const ic = (n) => (window.SFLook ? SFLook.icon(n) : "");
@@ -1510,10 +1560,10 @@ if (typeof document !== "undefined") (function () {
     ["tab:photos", "OneDrive", "save"], ["tab:feedback", "Feedback", "note"], ["tab:setup", "Setup", "gear"]];
   const ON_PHONE = ["tab:tasks", "tab:jobs", "section:deliveries", "section:purchasing"];          // along the bottom of a phone; the rest is under More
   function topBar() {
-    const c = counts(), mgr = isManager(S.me), pin = (store.get("pin", null) || {}).hash;
+    const mgr = isManager(S.me), pin = (store.get("pin", null) || {}).hash;
     const here = (k) => { const [kind, key] = k.split(":"); return kind === "section" ? S.section === key && !S.jobView : !S.section && (S.jobView ? key === "jobs" : S.tab === key); };
     const mine = ([k]) => { const [kind, key] = k.split(":"); return kind === "section" ? mySections().some(x => x.key === key) : mgr; };
-    const waits = { "tab:tasks": c.tasks, "section:purchasing": c.ordering };       // 28 Dec (Luke): Purchasing's number is the supply requests nobody has ordered yet
+    const waits = menuWaits(), under = SIDE.some(x => x && !ON_PHONE.includes(x[0]) && mine(x) && waits[x[0]]);       // under: something waits on a page the phone keeps under More
     const badge = (k) => waits[k] ? `<span class="badge">${waits[k]}</span>` : "";
     const item = (x, cls) => `<button class="${cls}" data-${x[0].replace(":", '="')}" aria-current="${here(x[0])}">${ic(x[2])}<span>${esc(x[1])}</span>${badge(x[0])}</button>`;
     const at = SIDE.find(x => x && here(x[0]));
@@ -1525,7 +1575,7 @@ if (typeof document !== "undefined") (function () {
         <div class="me"><b>${esc(S.me.name)}</b><div class="acts"><button data-sffb="1">Send feedback</button>${pin ? `<button data-lock="1">Lock</button>` : ""}<button data-signout="1">Sign out</button></div>
           <div class="ver">Version ${esc(OFFICE_VERSION)}</div></div></aside>
       ${mgr ? `<nav class="bottombar" aria-label="Pages">${SIDE.filter(x => x && ON_PHONE.includes(x[0]) && mine(x)).map(x => item(x, "")).join("")}
-        <button data-menu="1" aria-expanded="${!!S.menu}">${ic("menu")}<span>More</span></button></nav>` : ""}`;
+        <button data-menu="1" aria-expanded="${!!S.menu}">${ic("menu")}<span>More</span>${under ? `<span class="badge dot" role="img" aria-label="something is waiting there"></span>` : ""}</button></nav>` : ""}`;
   }
 
   /** Jobs as a table, a bar for every department that has them (26 Dec): Operations' next 90 days, and the Jobs page. */
@@ -3482,6 +3532,8 @@ if (typeof document !== "undefined") (function () {
     const sv = S.save;
     return !!(sv && sv.supported && !sv.missing && isManager(S.me) && ["od", "bk", "sys"].some(k => sv[k] && sv.perm[k] && sv.perm[k] !== "granted" && sv.perm[k] !== "silent"));
   }
+  /** No save has reached both places lately (or ever): Operations' line, and the number on OneDrive (30 Dec). */
+  const saveDue = () => !!(S.save && !S.save.missing && S.save.status && S.save.status.due);
   /** The panel on OneDrive (was Photos; in the ☰ menu since 11 Nov) */
   function savePanel() {
     const sv = S.save, st = sv.status, r = sv.result;
@@ -3860,11 +3912,13 @@ if (typeof document !== "undefined") (function () {
     const p = store.get("pin", null);
     if (S.me && p && p.hash && !S.locked && Date.now() - lastTouch > LOCK_AFTER_MINUTES * 60000) { S.locked = true; S.pinEntry = ""; render(); }
   }, 20000);
-  // a page left open all day still notices a broken sync, and a new supply request (28 Dec); it only redraws when either changes
+  // a page left open all day still notices a broken sync, a new supply request (28 Dec) and anything else the menu counts (30 Dec); it only
+  // redraws when one of them changes. Whoever schedules deliveries has only Deliveries' number
   setInterval(async () => {
-    if (!S.me || S.locked || document.hidden || !isManager(S.me)) return;
-    const now = () => `${!!syncProblem()} ${counts().ordering}`, before = now();
-    await Promise.all([loadSync(), loadOpenSupplies()]);
+    if (!S.me || S.locked || document.hidden) return;
+    if (!isManager(S.me)) return waitsNow();
+    const now = () => `${!!syncProblem()} ${JSON.stringify(menuWaits())}`, before = now();
+    await Promise.all([loadSync(), loadOpenSupplies(), loadSaveStatus(), loadWaits()]);
     if (S.me && !S.locked && now() !== before) render();
   }, 5 * 60000);
 
@@ -3928,7 +3982,7 @@ if (typeof document !== "undefined") (function () {
   async function openOffice() {
     touch();
     render();
-    if (!isManager(S.me)) return;               // the delivery scheduler: Deliveries only, nothing else to load
+    if (!isManager(S.me)) return waitsNow();    // the delivery scheduler: Deliveries only, nothing else to load but its number
     await loadTab();
     if (S.tab !== "tasks") { try { S.tasks = await q(db.from("v_handoff_tasks").select("*")); } catch (e) {} await loadCounts(); if (S.tab !== "setup") await loadRoutine(); }
     render();
@@ -3942,7 +3996,7 @@ if (typeof document !== "undefined") (function () {
 })();
 
 /* lets the core be tested outside a browser */
-if (typeof module !== "undefined") module.exports = { mstGroups, mstRecentWords, finishByLabel, isManager, daysLeft, fmtDate, daysText, ago, byDaysLeft, lastChanges, groupRules, ruleDepartments, catchUpTotals, pinHash, validPin, friendlyError,
+if (typeof module !== "undefined") module.exports = { heldFiles, zipsToRedo, tubesUnset, mstGroups, mstRecentWords, finishByLabel, isManager, daysLeft, fmtDate, daysText, ago, byDaysLeft, lastChanges, groupRules, ruleDepartments, catchUpTotals, pinHash, validPin, friendlyError,
   localISO, daysSince, problemState, officeProblems, defectOfficeState, officeIssues, staleFlags, openFlags, overdueRoutine, needToOrder, orderedNotReceived, defectSummary, tvLink, taskWhen,
   crc32, makeZip, photoCsv, csvCell, fmtBytes, normProject, BATCH_STATE,
   fileCsv, filingItem, atDate, buildSignedTicket, pdfText, wrapText, signedFileName, fmtWhen, shopDate,

@@ -49,7 +49,7 @@
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
    Feedback button are in the shared file loaded above, sf-common.js. */
-var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-30.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
@@ -394,6 +394,7 @@ if (typeof document !== "undefined") (function () {
     if (!S.tt && NEW_KINDS.includes(S.form.kind)) S.form = blankForm();
     const rw = await db.from("v_rest_waiting").select("*").order("made_at");      // 26 Oct: none on an older database
     S.rest = rw.error ? [] : (rw.data || []);
+    try { if (SF_EMBEDDED) window.parent.dispatchEvent(new window.parent.CustomEvent("sf-waits")); } catch (e) {}      // 30 Dec: the office's menu counts what waits here again
     // 11 Nov (delivery_photos_open.sql): Delivery phones holding things they couldn't send; each open trip's first and last photo
     const [un, to] = await Promise.all([db.rpc("unsent_on_phones", {}), db.from("v_trips_out").select("*")]);
     S.unsent = un.error ? [] : (un.data || []);

@@ -64,7 +64,7 @@
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
    Feedback button are in the shared file loaded above, sf-common.js. */
-var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-30.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
@@ -327,6 +327,7 @@ if (typeof document !== "undefined") (function () {
       rebuildLines();
       S.lum = await loadLumber();
       S.missing = false; S.msg = null;
+      try { if (SF_EMBEDDED) window.parent.dispatchEvent(new window.parent.CustomEvent("sf-waits")); } catch (e) {}      // 30 Dec: the office's menu counts what waits here again
       if (!S.pickMonth || !S.scrap.some(r => r.month_end === S.pickMonth)) S.pickMonth = S.month;
     } catch (e) {
       S.missing = /does not exist|schema cache|could not find/i.test(String(e.message));

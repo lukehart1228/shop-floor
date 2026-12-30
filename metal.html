@@ -35,7 +35,7 @@
    writes (metal_nest.sql). Managers only. To cut: every part and its count, by tube and job. Nests: every nest written, stick
    by stick, and the export. Setup: the nesting numbers and how long a full stick of each tube is. Nothing here plans or
    writes a nest; that happens at the Dragon's computer, where the part files are. */
-var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-30.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -128,6 +128,7 @@ if (typeof document !== "undefined") (function () {
       let r = await Promise.resolve(db.rpc("metal_office_errors", {})).catch(e => ({ error: e }));
       if (r.error && isMissing(r.error)) r = await db.rpc("metal_office", {});
       if (r.error) throw r.error; S.data = r.data;
+      try { if (SF_EMBEDDED) window.parent.dispatchEvent(new window.parent.CustomEvent("sf-waits")); } catch (e) {}      // 30 Dec: the office's menu counts what waits here again
     }
     catch (e) { S.missing = isMissing(e); if (!S.missing) S.msg = { ok: false, text: friendlyError(e) }; }
     S.loaded = true;

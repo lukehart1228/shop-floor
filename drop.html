@@ -73,7 +73,7 @@
 <script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
 <script src="sf-common.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-28.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-30.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ----
    The zip format is 11_SHOP_FLOOR_ZIP.md (format 1; format 2 with Design/; format 3, 3 Nov: Files/Metal, one folder per item
@@ -945,6 +945,7 @@ if (typeof document !== "undefined") (function () {
       return;
     }
     dropReady = true;
+    try { if (SF_EMBEDDED) window.parent.dispatchEvent(new window.parent.CustomEvent("sf-waits")); } catch (e) {}      // 30 Dec: the office's menu counts what waits here again
     p.data = (p.data || []).filter(f => f.stored_at);              // a file whose upload didn't finish isn't waiting for anything
     // 22 Dec: a file the save filed and someone then edited in OneDrive isn't waiting on anyone: it's kept apart, quietly
     const edited = p.data.filter(f => /^Edited in OneDrive after it was filed/.test(f.held || ""));
