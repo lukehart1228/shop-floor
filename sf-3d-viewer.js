@@ -12,13 +12,15 @@
    with its cut faces filled, see-through parts, an exploded view (measuring works in it, as assembled), and zoom to a part (double-tap).
    Measure has three kinds (Luke, 1 Nov): Distance (two points), Angle (two edges, where they meet) and Holes (a round edge's
    diameter and radius, or an arc's radius, found from the circle its points lie on, then from its centre to another hole or square to an edge). Measuring snaps to corners and to any point
-   along an edge, square across to a parallel edge; a corner or edge hidden behind a part is never picked through it: the
+   along an edge, square across to a parallel edge. 28 Dec (Luke): also to the middle of an edge or a flat face and the centre of
+   a hole; a corner beats the edges that meet at it; the part under the finger beats one behind it; the note says what was
+   taken, and Not that one goes to the next nearest. A corner or edge hidden behind a part is never picked through it: the
    viewer says what's in the way and offers to hide it. Design: the spec's 3D design viewer tab. Nothing here talks to
    the database except openDesign(). */
 (function (root) {
   "use strict";
   if (root.SF3D) return;
-  const VERSION = "2026-11-17.1";
+  const VERSION = "2026-12-28.1";
 
   // the libraries, pinned and checked (the same files and hashes as step.html, the test page)
   const LIBS = {
@@ -258,6 +260,12 @@ p.d3-help{margin:0; padding:2px 12px 10px}
 @media (max-width:560px){ .d3-stage{height:58vh} .d3-help{flex-basis:100%} }`;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const REACH = 30;                                          // how far from a corner a tap still finds it, in screen pixels
+  // Which of the things near a finger was meant (28 Dec). Each is scored by its distance on screen plus its handicap, and the
+  // lowest wins. A corner always sits on two or three edges, and a finger lands closer to one of those than to the corner, so
+  // edges carry the handicap (it was 4: a tap 12 px along an edge took the edge there, not the corner; half of the taps a
+  // finger's width off a corner did). Middles reach less far
+  // than corners, so the rest of the edge can still be tapped. OFFPART: on a part other than the one under the finger.
+  const SNAP = { corner: { reach: REACH, late: 0 }, hole: { reach: REACH, late: 0 }, mid: { reach: 16, late: 2 }, face: { reach: 18, late: 4 }, edge: { reach: 26, late: 20 } }, OFFPART = 10;
 
   let V = null;
   /** The page's viewer (made on first use; three.js must be loaded). attach(host) moves it into a host element. */
@@ -272,7 +280,7 @@ p.d3-help{margin:0; padding:2px 12px 10px}
         <label class="d3-up" hidden>Up <select aria-label="Which way is up"><option value="z">Z</option><option value="y">Y</option><option value="x">X</option></select></label></div>
       <div class="d3-tools d3-look"><span class="d3-seg" role="group" aria-label="View from"><button type="button" data-d3v="iso">3D</button><button type="button" data-d3v="front">Front</button><button type="button" data-d3v="top">Top</button><button type="button" data-d3v="side">Side</button></span><button type="button" data-d3t="flat" aria-pressed="false">Flat</button><button type="button" data-d3t="cut" aria-pressed="false">Cut</button><label class="d3-slide">Explode <input type="range" min="0" max="100" value="0" data-d3x></label></div>
       <div class="d3-tools d3-cutrow" hidden><span class="d3-seg" role="group" aria-label="Cut from"><button type="button" data-d3c="front">From the front</button><button type="button" data-d3c="top">From the top</button><button type="button" data-d3c="side">From the side</button></span><input type="range" min="0" max="100" value="50" data-d3cut aria-label="Where the cut is"><button type="button" data-d3t="flip" aria-pressed="false">Flip</button></div>
-      <p class="d3-help">Turn it with one finger or the mouse; pinch or scroll to zoom; double-tap a part to zoom to it. Tap a part for its size, Zoom, Hide, Isolate and See through (with a mouse, right-click it). Flat takes out the perspective, like a drawing. Measure has Distance (two points), Angle (two edges) and Holes (a hole's or a curve's size, then from its centre).</p>
+      <p class="d3-help">Turn it with one finger or the mouse; pinch or scroll to zoom; double-tap a part to zoom to it. Tap a part for its size, Zoom, Hide, Isolate and See through (with a mouse, right-click it). Flat takes out the perspective, like a drawing. Measure has Distance (two points: corners, edges, middles or hole centres; Not that one takes the next nearest), Angle (two edges) and Holes (a hole's or a curve's size, then from its centre).</p>
       <details class="d3-parts" hidden><summary></summary><div class="d3-plist"></div></details>`;
     const $ = (s) => el.querySelector(s);
     const stage = $(".d3-stage"), sizeBox = $(".d3-size"), measBox = $(".d3-meas"), tag = $(".d3-tag"), hint = $(".d3-hint"), noteBox = $(".d3-note"), menu = $(".d3-menu"), msgBox = $(".d3-msg");
@@ -458,13 +466,14 @@ p.d3-help{margin:0; padding:2px 12px 10px}
       return Math.hypot(cx, cy, cz) / (lu * lv) < 0.01;                 // within about half a degree
     }
     function note(html) { noteBox.hidden = !html; noteBox.innerHTML = html || ""; paintMeasure(); }
-    // A tap finds the nearest corner, or the nearest point along an edge (a corner wins a close call), within reach of the
+    // A tap finds the corner, middle, hole centre or point along an edge that was most likely meant (SNAP), within reach of the
     // finger. Something in the way never gets picked through: the tap says what's in the way and offers to hide it. With
-    // nothing to snap to in reach, it takes the point on the surface and says it's approximate.
+    // nothing to snap to in reach, it takes the point on the surface and says it's approximate. more: the next ones it could be.
     function snapAt(cx, cy, want) {
       const r = canvas.getBoundingClientRect(), shown = st.parts.filter(p => p.grp.visible), meshes = shown.map(p => p.mesh), solid = shown.filter(p => !p.ghost).map(p => p.mesh);
       ray.setFromCamera(new T.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), cam); ray.near = 0; ray.far = Infinity;
       const hits = ray.intersectObjects(meshes, false).filter(h => kept(h.point)), hit = hits.find(h => solid.includes(h.object)) || hits[0];
+      const under = hit ? st.parts.find(q => q.mesh === hit.object) || null : null;
       const inv = new T.Matrix4().copy(st.model.matrixWorld).invert();
       const O = ray.ray.origin.clone().applyMatrix4(inv), D = ray.ray.direction.clone().transformDirection(inv);
       const m = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(st.model.matrixWorld), e = m.elements;
@@ -473,17 +482,21 @@ p.d3-help{margin:0; padding:2px 12px 10px}
         const nz = (e[2] * x + e[6] * y + e[10] * z + e[14]) / w; if (nz > 1 || nz < -1) return null;
         return [r.left + ((e[0] * x + e[4] * y + e[8] * z + e[12]) / w + 1) / 2 * r.width, r.top + (1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w) / 2 * r.height];
       };
-      const cands = [];
+      const cands = [], first = st.pts.length === 1 ? st.pts[0] : null;
+      const add = (kind, d, p, part, extra) => { const k = SNAP[kind];
+        if (d < k.reach) cands.push({ d: d + k.late, off: under && part !== under ? OFFPART : 0, p, part, kind, ...extra }); };
+      const near = (q, o) => { const s = toScreen(q[0] + o.x, q[1] + o.y, q[2] + o.z); return s ? Math.hypot(s[0] - cx, s[1] - cy) : Infinity; };
       for (const part of shown) {
         // a part may be exploded out: it's tapped where it's drawn (its own place plus o), and its points are kept in its own,
         // assembled place, so every number is the design's
         const o = part.grp.position;
         if (want.corners) {
-          const c = part.corners;
+          const c = part.corners, soft = features(part).soft;
           for (let i = 0; i < c.length; i += 3) {
+            if (soft[i / 3]) continue;                            // a point along a curve isn't a corner: the edge finds it
             const s = toScreen(c[i] + o.x, c[i + 1] + o.y, c[i + 2] + o.z); if (!s) continue;
             const d = Math.hypot(s[0] - cx, s[1] - cy);
-            if (d < REACH && keptAt(c[i] + o.x, c[i + 1] + o.y, c[i + 2] + o.z)) cands.push({ d, p: [c[i], c[i + 1], c[i + 2]], part, kind: "corner" });
+            if (d < SNAP.corner.reach && keptAt(c[i] + o.x, c[i + 1] + o.y, c[i + 2] + o.z)) add("corner", d, [c[i], c[i + 1], c[i + 2]], part);
           }
         }
         if (want.edges) {
@@ -493,23 +506,42 @@ p.d3-help{margin:0; padding:2px 12px 10px}
             const vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy;
             const t = L ? Math.max(0, Math.min(1, ((cx - a[0]) * vx + (cy - a[1]) * vy) / L)) : 0;
             const d = Math.hypot(a[0] + t * vx - cx, a[1] + t * vy - cy);
-            if (d < REACH - 4) { const q = nearestOnEdge(Op, D, g, i); if (keptAt(q[0] + o.x, q[1] + o.y, q[2] + o.z)) cands.push({ d: d + 4, p: q, part, kind: "edge", edge: Array.from(g.subarray(i, i + 6)) }); }
+            if (d < SNAP.edge.reach) { const q = nearestOnEdge(Op, D, g, i); if (keptAt(q[0] + o.x, q[1] + o.y, q[2] + o.z)) add("edge", d, q, part, { edge: Array.from(g.subarray(i, i + 6)) }); }
           }
         }
+        if (want.middles) {
+          const ft = features(part);
+          for (const q of ft.mids) {                              // not where its ends are so close on screen that the middle can't be told from them
+            const d = near(q.p, o); if (d >= SNAP.mid.reach || !keptAt(q.p[0] + o.x, q.p[1] + o.y, q.p[2] + o.z)) continue;
+            const a = toScreen(q.a[0] + o.x, q.a[1] + o.y, q.a[2] + o.z), b = toScreen(q.b[0] + o.x, q.b[1] + o.y, q.b[2] + o.z);
+            if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 70) continue;
+            // measuring from an edge, straight across to one that runs the same way, is about the edge, not its middle
+            const edge = [...q.a, ...q.b], across = first && first.kind === "edge" && first.edge && parallel(first.edge, edge);
+            add("mid", across ? d + SNAP.edge.late : d, q.p, part, { edge });
+          }
+          for (const h of ft.holes) if (keptAt(h.c[0] + o.x, h.c[1] + o.y, h.c[2] + o.z)) add("hole", near(h.c, o), h.c, part);
+        }
+      }
+      if (want.middles && under && !under.ghost) {
+        const f = faceMiddle(under, hit.faceIndex), o = under.grp.position; if (f && keptAt(f[0] + o.x, f[1] + o.y, f[2] + o.z)) add("face", near(f, o), f, under);
       }
       cands.sort((x, y) => x.d - y.d);
-      let hidden = null; const tried = new Set();
+      let hidden = null; const tried = new Set(), good = [];
       for (const c of cands) {
-        if (hidden && c.d > hidden.d + 4) break;                  // aimed at something hidden: don't jump to something a few pixels off
-        const k = c.p.map(v => v.toFixed(4)).join(","); if (tried.has(k)) continue; tried.add(k);
-        if (tried.size > 60) break;
+        if (hidden && !good.length && c.d > hidden.d + 4) break;  // aimed at something hidden: don't jump to something a few pixels off
+        const k = c.p.map(v => v.toFixed(3)).join(","); if (tried.has(k)) continue; tried.add(k);
+        if (tried.size > 60 || good.length > 7) break;
+        // one point an edge: the same line met at another of its pieces isn't another choice
+        if (c.kind === "edge" && good.some(q => q.kind === "edge" && q.part === c.part && parallel(q.edge, c.edge) && vlen(vsub(lineFoot(c.p, q.edge), c.p)) < 1e-3)) continue;
         const s = sight(disp(c.p, c.part), solid);
-        if (s.ok) return { c };
-        if (!hidden) hidden = { ...c, by: s.by };
+        if (s.ok) good.push(c);
+        else if (!hidden && !good.length && (c.kind === "corner" || c.kind === "edge")) hidden = { ...c, by: s.by };
       }
+      good.sort((x, y) => x.d + x.off - y.d - y.off);
+      if (good.length) return { c: good[0], more: good.slice(0, 6) };
       if (hidden) return { hidden };
-      if (hit) { const local = hit.point.clone().applyMatrix4(inv), hp = st.parts.find(q => q.mesh === hit.object) || null, o = hp ? hp.grp.position : { x: 0, y: 0, z: 0 };
-                 return { surface: [local.x - o.x, local.y - o.y, local.z - o.z], part: hp }; }
+      if (hit) { const local = hit.point.clone().applyMatrix4(inv), o = under ? under.grp.position : { x: 0, y: 0, z: 0 };
+                 return { surface: [local.x - o.x, local.y - o.y, local.z - o.z], part: under }; }
       return {};
     }
     function hiddenNote(h) {
@@ -522,10 +554,20 @@ p.d3-help{margin:0; padding:2px 12px 10px}
       note(null);
       if (st.mode === "angle") return tapAngle(cx, cy);
       if (st.mode === "hole") return tapHole(cx, cy);
-      const s = snapAt(cx, cy, { corners: true, edges: true });
-      if (s.c) return place(s.c);
+      const s = snapAt(cx, cy, { corners: true, edges: true, middles: true });
+      if (s.c) { place(s.c); st.near = { list: s.more, i: 0 }; return tellTaken(); }
       if (s.hidden) return hiddenNote(s.hidden);
       if (s.surface) place({ p: s.surface, kind: "surface", part: s.part });
+    }
+    const TAKEN = { corner: "Corner", edge: "Edge", mid: "Middle of an edge", face: "Middle of a face", hole: "Centre of a hole or round" };
+    /** what the tap took, and the way to the next nearest when it wasn't the one meant */
+    function tellTaken() {
+      const q = st.pts[st.pts.length - 1], n = st.near; if (!q || !n) return;
+      note(`${TAKEN[q.kind] || "Point"}.${st.pts.length === 1 ? " Now tap the second point." : ""}${n.list.length > 1 ? ` <button type="button" data-d3next>Not that one</button>` : ""}`);
+    }
+    function nextNear() {
+      const n = st.near; if (!n || n.list.length < 2 || !st.pts.length) return;
+      st.pts.pop(); const i = (n.i + 1) % n.list.length; place(n.list[i]); st.near = { list: n.list, i }; tellTaken();
     }
     // small vector helpers (model inches, as [x, y, z])
     const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -607,6 +649,59 @@ p.d3-help{margin:0; padding:2px 12px 10px}
       for (let i = 1; i < run.length; i++) sweep += Math.acos(Math.max(-1, Math.min(1, vdot(vnorm(vsub(run[i - 1], F.c)), vnorm(vsub(run[i], F.c))))));
       const full = ch.closed && lo === 0 && hi === n - 1;
       return { circle: F, run, full, sweep: full ? 360 : sweep * 180 / Math.PI };
+    }
+    /** a part's middles, once: each straight edge's (end to end, however many pieces it's in), the centre of each full circle, and
+        which of its outline points only lie along a curve (no corner there) */
+    function features(part) {
+      if (part.ft) return part.ft;
+      const ei = edgeIndex(part), seen = new Set(), rim = new Set(); let mids = []; const holes = [], c = part.corners, soft = new Uint8Array(c.length / 3);
+      const straight = (u, v) => vdot(u, v) > 1 - 1e-7;
+      for (let n = 0; n < ei.segs.length; n++) {
+        if (seen.has(n)) continue;
+        const S = ei.segs[n], ch = chainFrom(part, [...S.a, ...S.b]); seen.add(n); if (!ch) continue;
+        const P = ch.closed ? [...ch.pts, ch.pts[0]] : ch.pts, key = (p) => ei.key(p[0], p[1], p[2]);
+        for (let i = 1; i < P.length; i++) { const a = key(P[i - 1]), b = key(P[i]), j = ei.byPair.get(a < b ? a + "|" + b : b + "|" + a); if (j !== undefined) seen.add(j); }
+        if (ch.closed) { const rd = roundAt(part, [...S.a, ...S.b]); if (rd && rd.full) { holes.push({ c: rd.circle.c, r: rd.circle.r, n: rd.circle.n }); P.forEach(q => rim.add(key(q))); continue; } }
+        // the pieces in a line, joined: a run is a straight edge unless it's one of a curve's even pieces
+        const runs = []; let from = 0;
+        for (let i = 1; i < P.length; i++) if (i === P.length - 1 || !straight(vnorm(vsub(P[i], P[i - 1])), vnorm(vsub(P[i + 1], P[i])))) { runs.push({ a: P[from], b: P[i], len: vlen(vsub(P[i], P[from])) }); from = i; }
+        runs.forEach((q, i) => { const like = (x) => x && x.len < 2 * q.len && x.len > q.len / 2;
+          if (q.len > 1e-3 && !like(runs[i - 1]) && !like(runs[i + 1])) mids.push({ a: q.a, b: q.b, p: vsc(vadd(q.a, q.b), 0.5) }); });
+      }
+      // a round side is drawn with a seam, a line from rim to rim that isn't an edge of the piece: no middle there, and no corner where it meets a rim
+      const keyOf = (p) => ei.key(p[0], p[1], p[2]), onRim = (k) => rim.has(k) && (ei.at.get(k) || []).length <= 3;
+      mids = mids.filter(q => !(onRim(keyOf(q.a)) && onRim(keyOf(q.b))));
+      // a corner is where an edge ends, turns, or meets another; two pieces running smoothly on are a curve (or one straight edge)
+      const smooth = Math.cos(35 * Math.PI / 180);
+      for (let i = 0; i < soft.length; i++) {
+        const k = ei.key(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]), l = ei.at.get(k) || []; if (onRim(k)) { soft[i] = 1; continue; } if (l.length !== 2) continue;
+        const [u, v] = l.map(j => { const q = ei.segs[j]; return q.ka === k ? vsub(q.b, q.a) : vsub(q.a, q.b); }), lu = vlen(u), lv = vlen(v);
+        if (-vdot(vnorm(u), vnorm(v)) > smooth && lu < 2 * lv && lv < 2 * lu) soft[i] = 1;      // where a curve runs into a straight, the point stays: the curve ends there
+      }
+      return (part.ft = { mids, holes, soft });
+    }
+    /** the middle of the flat face a tap landed on: of the box around it, square to its longest edge. Null on a curved face. */
+    function faceMiddle(part, tri) {
+      const g = part.mesh.geometry, pos = g.getAttribute("position").array, idx = g.index.array, faceOf = part.faceMid || (part.faceMid = new Map());
+      if (faceOf.has(tri)) return faceOf.get(tri);
+      const P = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], tn = (t) => { const a = P(idx[t * 3]), b = P(idx[t * 3 + 1]), c = P(idx[t * 3 + 2]); return { a, b, c, n: vcross(vsub(b, a), vsub(c, a)) }; };
+      const t0 = tn(tri); if (vlen(t0.n) < 1e-12) return null;
+      const N = vnorm(t0.n), at = vdot(t0.a, N), key = (p) => p.map(v => Math.round(v * 1e4)).join(","), flat = [], by = new Map();
+      for (let t = 0; t < idx.length / 3; t++) {
+        const q = tn(t), l = vlen(q.n); if (l < 1e-12 || vdot(q.n, N) / l < 1 - 1e-6 || Math.abs(vdot(q.a, N) - at) > 1e-3) continue;
+        const ks = [q.a, q.b, q.c].map(key); flat.push(t); for (const k of ks) { const w = by.get(k); if (w) w.push(t); else by.set(k, [t]); }
+      }
+      const seen = new Set([tri]), todo = [tri], pts = [];         // the ones joined to it
+      while (todo.length) { const q = tn(todo.pop()); for (const p of [q.a, q.b, q.c]) { pts.push(p); for (const t of by.get(key(p)) || []) if (!seen.has(t)) { seen.add(t); todo.push(t); } } }
+      let u = null, best = 0;
+      for (const m of features(part).mids) { const v = vsub(m.b, m.a), l = vlen(v); if (l > best && Math.abs(vdot(m.p, N) - at) < 1e-3 && Math.abs(vdot(v, N)) < 1e-3 * l && by.has(key(m.a)) && by.get(key(m.a)).some(t => seen.has(t))) { best = l; u = vsc(v, 1 / l); } }
+      if (!u) u = vnorm(vcross(N, Math.abs(N[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      const w = vcross(N, u), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+      for (const p of pts) [vdot(p, u), vdot(p, w)].forEach((v, k) => { if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; });
+      const mid = vadd(vadd(vsc(u, (lo[0] + hi[0]) / 2), vsc(w, (lo[1] + hi[1]) / 2)), vsc(N, at));
+      const small = seen.size > 1 && Math.min(hi[0] - lo[0], hi[1] - lo[1]) < 0.02 ? null : mid;                    // a sliver (one strip of a curve) has no middle worth taking
+      for (const t of seen) faceOf.set(t, small);
+      return small;
     }
     const lineFoot = (p, e) => { const a = e.slice(0, 3), d = vsub(e.slice(3), a), c = vdot(d, d) || 1; return vadd(a, vsc(d, vdot(vsub(p, a), d) / c)); };
     // Angle: two edges; the angle where their lines meet, between the parts that were tapped (a curve uses its tangent there)
@@ -753,7 +848,7 @@ p.d3-help{margin:0; padding:2px 12px 10px}
       if (st.pts.length >= 2) clearMeasure();
       let p = c.p, square = false;
       const p1 = st.pts[0];
-      if (st.pts.length === 1 && c.kind === "edge" && (p1.kind === "corner" || (p1.kind === "edge" && parallel(p1.edge, c.edge)))) {
+      if (st.pts.length === 1 && c.kind === "edge" && (["corner", "mid", "hole", "face"].includes(p1.kind) || (p1.kind === "edge" && parallel(p1.edge, c.edge)))) {
         const f = squareFoot(p1.p, c.edge);                         // straight across from the first point, as a tape would read it
         if (f && sight(disp(f, c.part), shownMeshes()).ok) { p = f; square = true; }
       }
@@ -761,7 +856,7 @@ p.d3-help{margin:0; padding:2px 12px 10px}
       drawMarks(); paintMeasure();
     }
     function clearMeasure() {
-      noteBox.hidden = true; noteBox.innerHTML = "";
+      noteBox.hidden = true; noteBox.innerHTML = ""; st.near = null;
       for (const m of st.marks) { if (st.model) st.model.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
       st.marks = []; st.pts = []; st.ang = []; st.hole = []; st.angTag = null; paintMeasure(); draw();
     }
@@ -790,7 +885,7 @@ p.d3-help{margin:0; padding:2px 12px 10px}
     function hintText() {
       if (st.mode === "angle") return ["Tap the first edge", "Now tap the second edge"][st.ang.length] || "Tap an edge to measure another angle";
       if (st.mode === "hole") return ["Tap the rim of a hole, or a curved edge", "Tap another hole, or an edge, to measure from its centre"][st.hole.length] || "Tap a hole or a curve to start again";
-      return st.pts.length === 1 ? "Now tap the second point" : st.pts.length === 2 ? "Tap a corner to measure again" : "Tap a corner or edge to start measuring";
+      return st.pts.length === 1 ? "Now tap the second point" : st.pts.length === 2 ? "Tap a corner to measure again" : "Tap a corner, an edge, a middle or a hole’s centre";
     }
     function resultHtml() {
       if (st.mode === "angle") {
@@ -812,6 +907,7 @@ p.d3-help{margin:0; padding:2px 12px 10px}
       return `<b>${esc(fmtIn(m.dist))}</b><br>across X ${Math.abs(m.d[0]).toFixed(3)} · Y ${Math.abs(m.d[1]).toFixed(3)} · Z ${Math.abs(m.d[2]).toFixed(3)} in`
         + (m.loose ? `<br><small>A point wasn't on a corner or edge, so this is approximate.</small>` : "")
         + (m.square && !m.loose ? `<br><small>Measured square across to that edge.</small>` : "")
+        + (!m.loose && !m.square ? `<br><small>${esc(TAKEN[st.pts[0].kind])} to ${esc(TAKEN[st.pts[1].kind].toLowerCase())}.</small>` : "")
         + (apart(st.pts[0].part, st.pts[1].part) ? `<br><small>Measured as assembled; the parts are pulled apart on screen.</small>` : "");
     }
     function paintMeasure() {
@@ -859,6 +955,7 @@ p.d3-help{margin:0; padding:2px 12px 10px}
                  draw(); note(`${esc(p.name)} is hidden. Tap the ${st.pts.length ? "second point" : "point"} again; tick it under Parts to bring it back.`); }
         return;
       }
+      if (e.target.closest("[data-d3next]")) { nextNear(); return; }
       const mb = e.target.closest("[data-d3m]"); if (mb) { st.mode = mb.dataset.d3m; clearMeasure(); return; }
       const vb = e.target.closest("[data-d3v]"); if (vb) { frame(vb.dataset.d3v); return; }
       const cb = e.target.closest("[data-d3c]"); if (cb) { st.cut = { t: 0.5, flip: false, ...(st.cut || {}), from: cb.dataset.d3c }; applyCut(); return; }
@@ -884,7 +981,7 @@ p.d3-help{margin:0; padding:2px 12px 10px}
     });
 
     V = {
-      el, state: st, measured, screenOf, frame, tap, draw, controls, partAt, compOf, zoomTo, setFlat, plane, cam: () => cam, angle: angleResult, holes: () => st.hole, roundAt: (i, e) => roundAt(st.parts[i], e),
+      el, state: st, measured, screenOf, frame, tap, snapAt, features: (i) => features(st.parts[i]), draw, controls, partAt, compOf, zoomTo, setFlat, plane, cam: () => cam, angle: angleResult, holes: () => st.hole, roundAt: (i, e) => roundAt(st.parts[i], e),
       /** move the viewer into a host element (the page redraws its own; the viewer and what's on it carry over) */
       attach(host) { if (!host) return; if (el.parentNode !== host) host.replaceChildren(el); resize(); },
       /** words over the stage while something is loading or went wrong; null clears them */

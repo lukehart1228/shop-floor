@@ -73,7 +73,7 @@
 <script>window.SFLook=window.SFLook||{icon:function(){return ""},day:function(v){return String(v||"")},time:function(v){return String(v||"")},draw:function(h,t){h.innerHTML=t},ask:function(t,o){return Promise.resolve(o&&o.type?window.prompt(t,""):window.confirm(t))},tell:function(t){window.alert(t);return Promise.resolve()}};</script>
 <script src="sf-common.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-27.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-28.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* ---- core: no screen code in here, so it can be tested on its own ----
    The zip format is 11_SHOP_FLOOR_ZIP.md (format 1; format 2 with Design/; format 3, 3 Nov: Files/Metal, one folder per item
@@ -1007,7 +1007,7 @@ if (typeof document !== "undefined") (function () {
       </div>
       <div class="ctl" style="margin-top:12px"><button class="go" id="fSend">Send to the machine</button><span id="fMsg" class="fine"></span></div>
       ${fileRows.length ? fold("sent", plural(fileRows.length, "file sent", "files sent"), "newest first", (() => { const b = fileRows.filter(f => !f.stored_at && !f.replaced_by && !f.picked_up_at).length; return b ? plural(b, "didn’t finish uploading", "didn’t finish uploading") : ""; })(), `<ul class="taught">${fileRows.map(f => { const [t, c] = fileStatus(f); return `<li><span class="what"><b>${esc(f.file_name)}</b><br>
-        <span class="fine">${esc(MACH[f.machine])} · revision ${f.rev} · sent ${esc(fday(f.uploaded_at))}${f.note ? " · " + esc(f.note) : ""}${f.picked_up_at && !f.cleared_at ? " · still in storage" : ""}</span></span>
+        <span class="fine">${esc(MACH[f.machine])}${f.short_name ? `, as ${esc(f.short_name)} in the job’s folder` : ""} · revision ${f.rev} · sent ${esc(fday(f.uploaded_at))}${f.note ? " · " + esc(f.note) : ""}${f.picked_up_at && !f.cleared_at ? " · still in storage" : ""}</span></span>
         <span class="tag ${c}">${esc(t)}</span>${f.picked_up_at && !f.cleared_at ? `<button class="link" data-clear="${esc(f.id)}">Clear it</button>` : ""}</li>`; }).join("")}</ul>`) : `<p class="fine">Nothing sent yet.</p>`}`;
     wireFolds($("files"));
     if (prevMachine) $("fMachine").value = prevMachine;

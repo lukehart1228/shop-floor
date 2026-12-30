@@ -85,7 +85,7 @@ for f in two_day_rule checks_clean; do
   a=$($P -1 -d $D -f $SQL/$f.sql 2>&1 | grep -c "FAIL\|ERROR"); b=$($P -1 -d $D -f $SQL/$f.sql 2>&1 | grep -c "FAIL\|ERROR")
   is "$a $b" "0 0" "$f.sql runs twice with no FAIL row and no error"
 done
-for f in $LATER; do is "$($P -1 -d $D -f $SQL/$f 2>&1 | grep -c "FAIL\|ERROR")" "0" "a later release's $f, pasted on top (before install_log.sql, which now lists it): no FAIL, no error"; done
+for f in $LATER; do is "$($P -1 -d $D -f $SQL/$f 2>&1 | grep -v "Quotes board is read" | grep -c "FAIL\|ERROR")" "0" "a later release's $f, pasted on top (before install_log.sql, which now lists it): no FAIL, no error"; done
 for f in install_log; do
   a=$($P -1 -d $D -f $SQL/$f.sql 2>&1 | grep -c "FAIL\|ERROR"); b=$($P -1 -d $D -f $SQL/$f.sql 2>&1 | grep -c "FAIL\|ERROR")
   is "$a $b" "0 0" "$f.sql runs twice with no FAIL row and no error"
@@ -105,8 +105,8 @@ $P -d $D -c "select run_monday_sync('http://127.0.0.1:8765/')" >/dev/null
 is "$($P -d $D -c "select problems::text from monday_sync_log order by run_at desc limit 1")" "[]" "the patched sync (the real function, against the stand-in Monday) no longer reports it"
 is "$($P -d $D -c "select count(*) from jobs where project_id in ('PROJ-09001','PROJ-09002') and monday_item_id is not null")" "2" "and still reads the board and saves its jobs"
 has "$($P -d $D -c "select result || ' ' || detail from check_monday_sync() where step = 6")" "^PASS Not counted: 1 retired placeholder (PROJ-00421-2)" "check_monday_sync step 6 passes and names what it didn't count"
-r=$($P -d $D -c "select step || ' ' || check_name from check_everything() where result <> 'PASS' and check_name not in ('check_monday_sync', 'check_office', 'check_catch_up')" | tr '\n' ';')
-is "$r" "" "check_everything(): every line PASS but the three that need the real Monday's schedule and columns"
+r=$($P -d $D -c "select step || ' ' || check_name from check_everything() where result <> 'PASS' and check_name not in ('check_monday_sync', 'check_office', 'check_catch_up', 'check_pipeline')" | tr '\n' ';')
+is "$r" "" "check_everything(): every line PASS but the four that need the real Monday (this database has a token, so check_pipeline() wants a real reading of the Quotes board)"
 has "$($P -d $D -c "select detail from check_everything() where check_name = 'check_connector_safety'")" "^4/4. 2 of them accepted, not fixed (R-14, 12 Nov 2026, Luke)" "check_everything() says 4/4 with 2 accepted, not fixed (R-14)"
 
 echo "--- through the logins (as Supabase's API connects)"

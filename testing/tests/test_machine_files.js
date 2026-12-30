@@ -8,6 +8,10 @@
 // 3 Dec (dragon_parts.sql, machine.html 2026-12-03.1, drop.html 2026-12-03.1): once a part's newer revision is on the
 // Bend-Tech, the old file it got is moved into Old revisions inside the item folder (copied, read back, then taken out);
 // a Dragon part file (.btdp) goes by hand from the card, checked first, and arrives byte for byte, Windows line ends intact.
+// 28 Dec (router_names.sql, machine.html 2026-12-28.1): on the router each job has its own folder, and a program is called
+// there what it was sent as, without the job number (TB01-LEG.mpr, then TB01-LEG_r2.mpr); the replaced one goes into Old
+// revisions inside the job's folder; a program from before, loose in the router's folder, is left alone. On a database without
+// router_names.sql the new page keeps the long names, in the job folders (the lines about short names skip themselves).
 //   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers TZ=America/Indiana/Indianapolis node test_machine_files.js
 const fs = require("fs"), http = require("http"), path = require("path"), crypto = require("crypto");
 const { chromium } = require("/home/claude/.npm-global/lib/node_modules/playwright");
@@ -231,10 +235,35 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   await p.waitForFunction(() => /^Sent: PROJ-00317_TB-08-RC_Program_r3\.mprx/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
   const H2 = await session(browser, HO, { folder: "router" }); const h2 = H2.p;
   await h2.goto(base + "machine.html"); await h2.waitForSelector("#area:not([hidden])"); await h2.click("#pickBtn"); await h2.waitForSelector("#getBtn:not([disabled])");
-  ok("The router’s folder line doesn’t mention sub-folders", !/sorted into/.test(await h2.textContent("#folderCard")));
-  await h2.click("#getBtn"); await h2.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 15000 });
-  const rg = await folderFiles(h2, "router");
-  ok("The router’s programs go straight into its folder, no sub-folders", Object.keys(rg).join(",") === "PROJ-00317_TB-08-RC_Program_r3.mprx", Object.keys(rg).join(", "));
+  ok("The router’s folder line says each job’s programs go in its own folder", /each job’s in its own folder \(PROJ-00451\)/.test(await h2.textContent("#folderCard")) && !/sorted into/.test(await h2.textContent("#folderCard")));
+  const HAS = (await q("select exists (select 1 from information_schema.columns where table_name = 'machine_files' and column_name = 'short_name') h"))[0].h;
+  const s3 = HAS ? "tb08_r3.mprx" : "PROJ-00317_TB-08-RC_Program_r3.mprx";
+  // a program loose in the folder from before the job folders, and the job's folder made by hand with its name
+  await h2.evaluate(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("router", { create: true });
+    const w = await (await d.getFileHandle("PROJ-00317_TB-08-RC_Program_r2.mprx", { create: true })).createWritable(); await w.write("loose, from before"); await w.close();
+    await d.getDirectoryHandle("PROJ-00317 Acme Lobby", { create: true }); });
+  await h2.click("#getBtn"); await h2.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent) && /Just now/.test(document.querySelector("#results").textContent), null, { timeout: 20000 });
+  let rg = await folderFiles(h2, "router");
+  ok("The program lands in its job’s folder (the one already there, with the job’s name), called what it was sent as with its revision; the loose one from before stays", Object.keys(rg).sort().join(",") === `PROJ-00317 Acme Lobby/${s3},PROJ-00317_TB-08-RC_Program_r2.mprx`
+     && rg["PROJ-00317_TB-08-RC_Program_r2.mprx"] === "loose, from before", Object.keys(rg).join(", "));
+  ok("…and the page says which folder", /Saved into PROJ-00317 Acme Lobby/.test(await h2.textContent("#results")), await h2.textContent("#results"));
+  if (!HAS) console.log("SKIP  Short names, two jobs with the same one, and Old revisions on the router: the database has no router_names.sql");
+  else {
+    const sendTo = async (job, item, part, name, body) => { await p.fill("#fJob", job); await p.fill("#fItem", item); await p.selectOption("#fMachine", "homag"); await p.fill("#fPart", part); await p.fill("#fNote", "");
+      await p.setInputFiles("#fFiles", tmp(name, body)); await p.click("#fSend"); await p.waitForFunction((j) => new RegExp("^Sent: " + j).test(document.querySelector("#fMsg").textContent), job, { timeout: 15000 }); await p.waitForTimeout(300); };
+    const getAll = async () => { await h2.click("#refreshBtn"); await h2.waitForSelector("#getBtn:not([disabled])", { timeout: 15000 }); await h2.click("#getBtn");
+      await h2.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent) && !/Get files \(/.test(document.querySelector("#getRow").textContent), null, { timeout: 20000 }); await h2.waitForTimeout(400); };
+    await sendTo("PROJ-00440", "TB-01", "Leg", "00440-TB01-LEG.mpr", "leg of 440"); await sendTo("PROJ-00441", "TB-01", "Leg", "00441-TB01-LEG.mpr", "leg of 441");
+    await h2.click("#refreshBtn"); await h2.waitForFunction(() => /\(2\)/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
+    ok("Waiting programs show the job, then the short name", /PROJ-00440 › TB01-LEG\.mpr/.test(await h2.textContent("#waitList")) && /PROJ-00441 › TB01-LEG\.mpr/.test(await h2.textContent("#waitList")), await h2.textContent("#waitList"));
+    await getAll(); rg = await folderFiles(h2, "router");
+    ok("Two jobs with a program of the same name: each in its own job’s folder, neither over the other", rg["PROJ-00440/TB01-LEG.mpr"] === "leg of 440" && rg["PROJ-00441/TB01-LEG.mpr"] === "leg of 441", Object.keys(rg).join(", "));
+    ok("Project Handoff’s list says what it’s called on the router", /as TB01-LEG\.mpr in the job’s folder/.test(await p.textContent("#files")));
+    await sendTo("PROJ-00440", "TB-01", "Leg", "00440-TB01-LEG.mpr", "leg of 440, again"); await getAll(); rg = await folderFiles(h2, "router");
+    ok("A revision: TB01-LEG_r2.mpr in the job’s folder, and the first moved into Old revisions inside it, byte for byte", rg["PROJ-00440/TB01-LEG_r2.mpr"] === "leg of 440, again" && rg["PROJ-00440/Old revisions/TB01-LEG.mpr"] === "leg of 440"
+       && !("PROJ-00440/TB01-LEG.mpr" in rg) && rg["PROJ-00441/TB01-LEG.mpr"] === "leg of 441" && rg["PROJ-00317_TB-08-RC_Program_r2.mprx"] === "loose, from before", Object.keys(rg).join(", "));
+    ok("…and the page says so", /Moved into PROJ-00440 › Old revisions/.test(await h2.textContent("#results")), await h2.textContent("#results"));
+  }
   ok("No page errors on the router’s page or the lab", H.errs.length === 0 && H2.errs.length === 0 && L.errs.length === 0, H.errs.concat(H2.errs, L.errs).join(" | "));
 
   // ---- people and other logins ----

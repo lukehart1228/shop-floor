@@ -6,6 +6,8 @@
 // shop hasn't used is added; the requests are marked ordered naming where; Logged lately; Prices counts it, Find an item
 // narrows it, the item's history has the link; next time the form fills In each and says what it cost and where, with the
 // link; Change takes a line off and its request is to be ordered again; It was a mistake stops it counting.
+// 28 Dec: each PO goes into its sub folder of PD - POs: lumber in Lumber, mostly sheet goods in Plywood, the rest in Other; one
+// of those three chosen instead of PD - POs is turned away, and one remembered from before files nothing until PD - POs is chosen.
 // The POs: the PD - POs folder chosen and PO 00001.pdf filed; Lumber PO 24 numbered apart, its delivery slips offered on
 // the PO. Prices: a Purchases file as a real .xlsx added in one step; a line with no item given one from a sheet; the same
 // file again adds nothing; the next file's line files itself; a file naming new items makes them without a question, takes
@@ -52,7 +54,8 @@ async function session(browser, user, w = 1366) {
   const client = makeClient(user);
   const ctx = await browser.newContext({ viewport: { width: w, height: 860 }, serviceWorkers: "block", acceptDownloads: true });
   await ctx.addInitScript(() => {
-    window.showDirectoryPicker = async () => { const d = await navigator.storage.getDirectory(); return d.getDirectoryHandle("PD - POs", { create: true }); };
+    window.showDirectoryPicker = async () => { const d = await navigator.storage.getDirectory(), top = await d.getDirectoryHandle("PD - POs", { create: true });
+      return window.__pickSub ? top.getDirectoryHandle(window.__pickSub, { create: true }) : top; };
   });
   await ctx.exposeBinding("__sb", async (_, m) => {
     if (m.kind === "rpc") return JSON.parse(JSON.stringify(await client.rpc(m.fn, m.args || {})));
@@ -72,7 +75,9 @@ const txt = (p) => p.evaluate(() => document.querySelector("#app").innerText.rep
 const banner = (p) => p.evaluate(() => { const b = document.querySelector("[role=status]"); return b ? b.innerText.replace(/\s+/g, " ") : ""; });
 const tab = async (p, k) => { await p.click(`[data-tab="${k}"]`); await sleep(900); };
 const folderFiles = (p) => p.evaluate(async () => { const out = {}; const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("PD - POs", { create: true });
-  for await (const [n, h] of d.entries()) { const f = await h.getFile(); out[n] = Array.from(new Uint8Array(await f.arrayBuffer())); } return out; });
+  const walk = async (dir, pre) => { for await (const [n, h] of dir.entries()) { if (h.kind === "directory") { await walk(h, pre + n + "/"); continue; }
+    const f = await h.getFile(); out[pre + n] = Array.from(new Uint8Array(await f.arrayBuffer())); } };
+  await walk(d, ""); return out; });
 const pdfText = (bytes) => { fs.writeFileSync("/tmp/tp.pdf", Buffer.from(bytes)); return cp.execSync("pdftotext -layout /tmp/tp.pdf - 2>/dev/null").toString(); };
 /** a Purchases file as Excel saves it: openpyxl writes a real .xlsx with a Lines tab (and a tab before it) */
 function makeXlsx(file, rows) {
@@ -234,11 +239,15 @@ wb.save(sys.argv[1])`;
   // ---- the folder, filing, the PDF ----
   t = await txt(p);
   ok("Buy: PO 00001 not filed yet; the banner offers the folder", /PO 00001/.test(t) && /Not filed/.test(t) && /Choose the PD - POs folder/.test(t), t.slice(0, 300));
-  await p.click("[data-pickfolder]"); await sleep(2500);
+  await p.evaluate(() => { window.__pickSub = "Plywood"; }); await p.click("[data-pickfolder]"); await sleep(1200);
+  ok("Choosing the Plywood folder instead of PD - POs is turned away in words, and files nothing", /That's the Plywood folder\. Choose PD - POs itself/.test(await banner(p))
+     && !Object.keys(await folderFiles(p)).length, await banner(p));
+  await p.evaluate(() => { window.__pickSub = null; }); await p.click("[data-pickfolder]"); await sleep(2500);
   let files = await folderFiles(p);
-  ok("Choosing the folder files PO 00001.pdf in it", !!files["PO 00001.pdf"], Object.keys(files).join(", "));
-  if (files["PO 00001.pdf"]) {
-    const pt = pdfText(files["PO 00001.pdf"]);
+  ok("Choosing PD - POs files PO 00001.pdf (glue) in Other, and only there", Object.keys(files).join(", ") === "Other/PO 00001.pdf", Object.keys(files).join(", "));
+  ok("…and the page says so", /Filed in PD - POs: Other › PO 00001\.pdf/.test(await banner(p)), await banner(p));
+  if (files["Other/PO 00001.pdf"]) {
+    const pt = pdfText(files["Other/PO 00001.pdf"]);
     ok("The PDF is the PD - PO sheet: Purchase Order, PO Number 00001, the supplier, the line and the total", /Purchase Order/.test(pt) && /00001/.test(pt) && /Pat Test/.test(pt)
        && /2 gallon/.test(pt) && /Titebond III gallon/.test(pt) && /38\.50/.test(pt) && /77\.00/.test(pt) && /Tax exempt: check line/.test(pt), pt.slice(0, 600));
   }
@@ -253,7 +262,27 @@ wb.save(sys.argv[1])`;
   await p.fill('[data-l="0|unit_price"]', "3.015"); await p.selectOption('[data-l="0|item_id"]', ash7);
   await p.click("[data-savepo]"); await sleep(2500);
   files = await folderFiles(p);
-  ok("Lumber PO 24.pdf is filed beside PO 00001, its price printed as 3.02 (half up)", !!files["Lumber PO 24.pdf"] && /3\.02/.test(pdfText(files["Lumber PO 24.pdf"])), await banner(p));
+  ok("Lumber PO 24.pdf is filed in Lumber, its price printed as 3.02 (half up)", !!files["Lumber/Lumber PO 24.pdf"] && /3\.02/.test(pdfText(files["Lumber/Lumber PO 24.pdf"])), await banner(p));
+  // which sub folder, for the other kinds of PO (the page's own rule, on made-up POs)
+  const subs = await p.evaluate(() => { const items = [{ id: "ply", name: "3/4 Maple ply", category_key: "sheet_goods" }, { id: "hw", name: "Slides", category_key: "hardware" }];
+    const l = (item_id, qty, unit_price, description = "") => ({ item_id, qty, unit_price, description }), po = (...lines) => poSub({ series: "po", lines }, items);
+    return { ply: po(l("ply", 10, 80)), mostlyPly: po(l("ply", 10, 80), l("hw", 4, 20)), mostlyHw: po(l("ply", 1, 80), l("hw", 40, 20)), words: po(l(null, 5, 90, "3/4\" Baltic birch plywood")),
+      mdf: po(l(null, 5, null, "1/2 MDF 4x8")), noItem: po(l(null, 5, 90, "Supply line fittings")), empty: po(), lumber: poSub({ series: "lumber", lines: [l("hw", 1, 1)] }, items) }; });
+  ok("Sheet goods go to Plywood, by item or by the line's words, and by most of the money when a PO is mixed; anything else is Other; a lumber PO is always Lumber",
+     JSON.stringify(subs) === JSON.stringify({ ply: "Plywood", mostlyPly: "Plywood", mostlyHw: "Other", words: "Plywood", mdf: "Plywood", noItem: "Other", empty: "Other", lumber: "Lumber" }), JSON.stringify(subs));
+  // a computer whose remembered folder is one of the three (chosen before 28 Dec)
+  const sd = await session(browser, users.luke);
+  await sd.p.goto(base); await sd.p.waitForSelector('[data-tab="buy"]', { timeout: 20000 });
+  await sd.p.evaluate(async () => { const top = await (await navigator.storage.getDirectory()).getDirectoryHandle("PD - POs", { create: true }), h = await top.getDirectoryHandle("Plywood", { create: true });
+    await new Promise((res, rej) => { const r = indexedDB.open("sf-purchasing", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => { const t = r.result.transaction("kv", "readwrite"); t.objectStore("kv").put(h, "pd-pos"); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; }; r.onerror = rej; }); });
+  await q("update purchase_pos set filed_at = null where name = 'PO 00001'");
+  const sd2 = await sd.ctx.newPage(); await sd2.goto(base); await sd2.waitForSelector('[data-tab="buy"]', { timeout: 20000 }); await sleep(2500);
+  const deepText = await txt(sd2), deepFiles = Object.keys(await folderFiles(sd2));
+  ok("A computer still set to the Plywood folder files nothing there; the banner asks for PD - POs itself", /set to the Plywood folder\. Choose PD - POs itself/.test(deepText) && !deepFiles.length, deepText.slice(0, 300) + " | " + deepFiles.join(", "));
+  await sd2.click("[data-pickfolder]"); await sleep(2500);
+  ok("…PD - POs chosen: the one waiting goes into Other", Object.keys(await folderFiles(sd2)).join(", ") === "Other/PO 00001.pdf" && (await q("select filed_at is not null f from purchase_pos where name = 'PO 00001'"))[0].f, Object.keys(await folderFiles(sd2)).join(", "));
+  await sd.ctx.close();
   const lpo = (await q("select id from purchase_pos where name = 'Lumber PO 24'"))[0].id;
   if (!(await p.$(`[data-slippo="${lpo}"]`))) { await p.click(`[data-openpo="${lpo}"]`); await sleep(300); }
   await p.click(`[data-slippo="${lpo}"]`); await sleep(1200);

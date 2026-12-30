@@ -63,6 +63,12 @@
   .jobsearch{display:flex; align-items:center; gap:10px; width:min(520px,100%); min-height:var(--h); padding:0 14px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); color:var(--sub)} .jobsearch:focus-within{outline:3px solid var(--orange); outline-offset:1px}
   .jobsearch input{flex:1; min-width:0; min-height:40px; border:0; outline:0; background:none; color:var(--ink)} .jobsearch svg.ic{width:20px; height:20px}
 
+  /* the pipeline, at the bottom of Operations (29 Dec): hours by department, then the jobs */
+  .pipe{margin-top:30px} .pipe .sechead{flex-wrap:wrap; gap:4px 12px} .pipe .sechead .when{margin-left:auto} .pipe .sechead .when+.btn{margin-left:0} .pipe .bar3{display:flex; height:12px; min-width:140px} .pipe .bar3 i,.pipe .k3{display:block; height:12px}
+  .pipe .k3{display:inline-block; width:10px; height:10px; margin-right:6px} .pipe .psold{background:var(--navy)} .pipe .phigh{background:var(--navy); opacity:.5} .pipe .pmid{background:var(--dim)} .pipe .nums.plist th:first-child,.pipe .nums.plist td:first-child{position:sticky; left:0; background:var(--white)}
+  .pipe .past .bar3{background:var(--track)} .pipe .barcell{width:34%} .pipe .pick{display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin:18px 0 8px} .pipe .pick .meta2{margin-left:auto}
+  @media (max-width:699px){.pipe .barcell{display:none} .pipe .nums.hrs th,.pipe .nums.hrs td{padding-left:4px; padding-right:8px} .pipe .nums.hrs th:first-child,.pipe .nums.hrs td:first-child{padding-left:12px} .pipe .nums.plist td.wrap{min-width:176px; max-width:176px}}
+
   /* one job */
   .fact.flag{flex:1 1 300px; background:var(--saw)} .fact.flag.critical{background:var(--orange)} .fact.flag.critical small{color:var(--ink)}
   .jobcols{display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; align-items:start} .jobcols>*{min-width:0}
@@ -756,6 +762,125 @@ function jobRecords(d) {
   if ((d.files || []).length) out["Photos and files.csv"] = fileCsv(d.files, "");
   return out;
 }
+/* ---------- the pipeline (29 Dec, pipeline.sql): each sold or likely job's hours by department, read from its PCS ----------
+ * The office page reads the PCS files in the job folders itself, on the computer where the OneDrive projects folder was chosen, and
+ * saves only the hours. It looks at the quantities and the hours per unit on the PCS's QuoteReview tab, and never at a price. */
+const PIPE_DEPTS = [["wood", "Wood", "Wood Production"], ["casework", "Casework", "Caseworks"], ["metal", "Metal", "Metal"], ["finish", "Finish", "Finish Room"], ["assembly", "Assembly", "Assembly"], ["delivery", "Delivery", "Delivery"]];
+const PIPE_GROUPS = [["sold", "Sold", "psold"], ["high", "High", "phigh"], ["mid", "Mid", "pmid"]];
+const PIPE_NEAR = 0.02;                                   // "the same as Monday's hours", which are whole numbers: within 2% (3% took the wrong option on PROJ-00521)
+/** One sheet of an .xlsx, as rows of cells (values only), or null when it has no sheet by that name. Only what that sheet needs is
+ *  unpacked: a PCS has 76 sheets and is 8 MB or more. The other reader is purchasing.html's readXlsx, which wants every sheet. */
+async function xlsxSheet(buf, want) {
+  const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), dec = new TextDecoder(), files = new Map();
+  let e = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error("it isn't an .xlsx file Excel saved, or it's damaged");
+  for (let k = 0, n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true); k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("the file is damaged");
+    const nl = dv.getUint16(p + 28, true);
+    files.set(dec.decode(u8.subarray(p + 46, p + 46 + nl)), { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) });
+    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  const read = async (name) => {
+    const f = files.get(name); if (!f) return "";
+    const at = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), raw = u8.subarray(at, at + f.size);
+    return f.method === 0 ? dec.decode(raw) : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  };
+  const ent = (s) => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi, (m, x) => ({ lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" })[x.toLowerCase()]
+    ?? String.fromCodePoint(x[1].toLowerCase() === "x" ? parseInt(x.slice(2), 16) : parseInt(x.slice(1), 10)));
+  const words = (x) => [...x.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m => ent(m[1])).join("");
+  const tag = [...(await read("xl/workbook.xml")).matchAll(/<sheet\b[^>]*>/g)].map(m => m[0]).find(t => ent((/\bname="([^"]*)"/.exec(t) || [])[1] || "") === want);
+  if (!tag) return null;
+  const rid = (/\br:id="([^"]+)"/.exec(tag) || [])[1], rel = [...(await read("xl/_rels/workbook.xml.rels")).matchAll(/<Relationship\b[^>]*>/g)].map(m => m[0]).find(r => (/\bId="([^"]+)"/.exec(r) || [])[1] === rid);
+  const to = rel && (/\bTarget="([^"]+)"/.exec(rel) || [])[1]; if (!to) return null;
+  const xml = await read(to.startsWith("/") ? to.slice(1) : "xl/" + to.replace(/^\.\//, ""));
+  const shared = /\bt="s"/.test(xml) ? [...(await read("xl/sharedStrings.xml")).matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(m => words(m[1] || "")) : [];
+  const rows = [];
+  for (const r of xml.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const cells = [];
+    for (const c of (r[1] || "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const ref = (/\br="([A-Z]+)\d+"/.exec(c[1]) || [])[1]; if (!ref) continue;
+      let i = 0; for (const ch of ref) i = i * 26 + ch.charCodeAt(0) - 64;
+      const type = (/\bt="(\w+)"/.exec(c[1]) || [])[1], v = (/<v[^>]*>([\s\S]*?)<\/v>/.exec(c[2] || "") || [])[1];
+      cells[i - 1] = type === "inlineStr" ? words(c[2] || "") : v === undefined ? null : type === "s" ? shared[Number(v)] ?? "" : type === "str" || type === "e" ? ent(v) : Number(v);
+    }
+    rows.push(cells);
+  }
+  return rows;
+}
+const pipeNum = (v) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(n) && n > 0 ? n : 0; };
+/** An item's name without its option: "TB-01 - Option 2" → { key: "tb01", words, n: "2" }; n is null when it isn't an option */
+const PIPE_OPT = /[-\s_]*\b(?:opt\w*n|opt|alternate|alt)\b\.?[\s#-]*(\d*).*$|[-\s_]*option\s*(\d*).*$/i;
+function pipeItem(id) {
+  const t = String(id).replace(/\s+/g, " ").trim(), m = PIPE_OPT.exec(t), w = (m ? t.replace(PIPE_OPT, "") : t).toLowerCase().match(/[a-z0-9]+/g) || [];
+  return { key: w.join(""), words: new Set(w), n: m ? m[1] || m[2] || "1" : null };
+}
+/** Two versions of one item: the same name, or both options and one name holds all the words of the other (two words at least) */
+function pipeSame(a, b) {
+  if (a.key === b.key) return true;
+  const [x, y] = a.words.size <= b.words.size ? [a.words, b.words] : [b.words, a.words];
+  return !!(a.n && b.n && x.size >= 2 && [...x].every(w => y.has(w)));
+}
+/** A PCS's QuoteReview rows → { state, wood … delivery, one_option }. Columns are found by their headings (older PCS files have them in
+ *  another order, and some have extra ones in front). A sold job with any quantity ordered counts only what was ordered; a quote counts
+ *  what was quoted. Of an item quoted with options one version is counted, the same number throughout: the one that comes to Monday's
+ *  hours, otherwise Option 1. */
+function pcsHours(rows, sold, monday) {
+  const head = (rows || []).slice(0, 8).findIndex(r => r.some(c => /^Wood Production Hours/i.test(String(c ?? "").trim())));
+  if (head < 0) throw new Error("its QuoteReview tab has no Wood Production Hours column");
+  const names = Array.from(rows[head], c => String(c ?? "").trim().toLowerCase()), col = (t) => names.findIndex(n => n.startsWith(t.toLowerCase()));
+  const cols = PIPE_DEPTS.map(([, , h]) => col(h + " Hours per Unit")), id = col("Item ID"), qq = col("Quantity Quoted"), qo = col("Quantity Ordered");
+  if (cols.includes(-1) || id < 0 || qq < 0) throw new Error("a column is missing from its QuoteReview tab");
+  const body = rows.slice(head + 1).filter(r => { const t = String(r[id] ?? "").trim(); return t && !t.startsWith("#"); });
+  const ordered = sold && qo >= 0 && body.some(r => pipeNum(r[qo]) > 0);
+  const lines = body.map(r => ({ item: pipeItem(r[id]), q: pipeNum(r[ordered ? qo : qq]), r })).filter(l => l.q > 0).map(l => ({ item: l.item, h: cols.map(c => l.q * pipeNum(l.r[c])) }));
+  const sum = (ls) => ls.reduce((a, l) => a + l.h.reduce((x, y) => x + y, 0), 0), used = new Set(), groups = [];
+  lines.forEach((l, i) => { if (used.has(i) || !l.item.n) return;
+    const g = lines.map((_, k) => k).filter(k => !used.has(k) && pipeSame(l.item, lines[k].item)); if (g.length > 1) { groups.push(g); g.forEach(k => used.add(k)); } });
+  let count = lines;
+  if (groups.length) {
+    const pick = (n) => lines.filter((_, i) => !used.has(i)).concat(groups.map(g => lines[g.find(k => (lines[k].item.n || "1") === n) ?? g[0]]));
+    const off = (ls) => monday > 0 ? Math.abs(sum(ls) / monday - 1) : 9;
+    const best = [...new Set(groups.flat().map(k => lines[k].item.n || "1"))].sort((a, b) => a - b).map(n => ({ n, off: off(pick(n)) })).sort((a, b) => a.off - b.off)[0];
+    count = pick(best.off <= PIPE_NEAR ? best.n : "1");
+  }
+  const out = { state: sum(count) > 0 ? "hours" : "not_quoted", one_option: groups.length > 0 };
+  PIPE_DEPTS.forEach(([k], i) => { out[k] = Math.round(count.reduce((a, l) => a + l.h[i], 0) * 100) / 100; });
+  return out;
+}
+const pipeTotal = (r) => PIPE_DEPTS.reduce((a, [k]) => a + Number(r[k] || 0), 0);
+/** Which of a folder's PCS files counts: the only one; or the one that comes to Monday's hours; or the one with the shortest name (a
+ *  longer name is a part or a version of it: "… - Floor 2"), the newest of those. */
+function pipePick(list, monday) {
+  if (list.length < 2) return list[0] || null;
+  const near = list.map(x => ({ x, off: monday > 0 ? Math.abs(pipeTotal(x) / monday - 1) : 9 })).sort((a, b) => a.off - b.off)[0];
+  if (near.off <= PIPE_NEAR) return near.x;
+  return list.slice().sort((a, b) => a.source.length - b.source.length || b.changed - a.changed)[0];
+}
+/** A job's hours, from its folder: every .xlsx in it with a QuoteReview tab, but none marked Old and none in a folder of its own */
+async function pipeReadJob(dirs, sold, monday) {
+  const got = [];
+  for (const dir of dirs) for await (const [name, h] of dir.entries()) {
+    if (h.kind !== "file" || !/\.xlsx$/i.test(name) || name.startsWith("~$") || /(^|[^a-z])old([^a-z]|$)/i.test(name)) continue;
+    const f = await h.getFile(), rows = await xlsxSheet(await f.arrayBuffer(), "QuoteReview");
+    if (rows) got.push({ ...pcsHours(rows, sold, monday), source: name, changed: f.lastModified });
+  }
+  const one = pipePick(got, monday); if (!one) return { state: "no_pcs" };
+  const { changed, ...keep } = one; return keep;
+}
+/** The pipeline added up: hours by department and group, and Monday's own */
+/** how the pipeline turned out, High then Mid: the share that came in, of the quotes that have been decided */
+function pipePast(rows) {
+  return [["high", "High"], ["mid", "Mid"]].map(([g, name]) => { const r = (rows || []).find(x => x.grade === g) || {}, a = r.came_in || 0, b = r.fell_through || 0;
+    return { name, came: a, fell: b, open: r.undecided || 0, long: r.undecided_long || 0, since: r.since || null, pct: a + b ? Math.round(100 * a / (a + b)) : null }; });
+}
+function pipeSums(rows) {
+  const by = Object.fromEntries(PIPE_DEPTS.map(([k]) => [k, { sold: 0, high: 0, mid: 0 }])), monday = { sold: 0, high: 0, mid: 0 };
+  for (const r of rows) { monday[r.job_group] += Number(r.monday_hours || 0); for (const [k] of PIPE_DEPTS) by[k][r.job_group] += Number(r[k] || 0); }
+  for (const k in by) for (const g in by[k]) by[k][g] = Math.round(by[k][g]);                       // rounded first, so each column adds up as shown
+  for (const g in monday) monday[g] = Math.round(monday[g]);
+  return { by, monday };
+}
+
 /** The job folders in the OneDrive projects folder: the folder itself and one level down (the hundreds folders).
  *  A folder whose name starts PROJ-##### is a job, unless it holds folders for other PROJ numbers (then it's a
  *  hundreds folder). Returns Map(number → [{ dir, path }]); two entries for a number means two folders. */
@@ -1008,7 +1133,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-28.2";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-29.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -1263,6 +1388,15 @@ if (typeof document !== "undefined") (function () {
     S.jobProg = prog;
   }
 
+  // The pipeline (29 Dec, pipeline.sql): what's sold or likely but not on the floor yet. A database without the file: no section.
+  S.pipe = { rows: null, board: null, group: "sold", soon: false, running: false, progress: "", note: "", tried: 0 };
+  async function loadPipeline() {
+    const [r, b] = await Promise.all([allRows(() => db.from("v_pipeline").select("*").order("project_id")).catch(() => null), quiet(db.from("pipeline_board").select("*"))]);
+    const h = await quiet(db.from("v_pipeline_history").select("*")); if (h) S.pipe.past = h;
+    if (r) S.pipe.rows = r;                                            // couldn't be read this time: the last list stays
+    if (b) S.pipe.board = b[0] || null;
+  }
+
   async function loadTab() {
     S.notice = null; S.missing = false;
     if (!isManager(S.me)) return;
@@ -1280,7 +1414,7 @@ if (typeof document !== "undefined") (function () {
       }
       if (S.tab === "tasks") {          // Operations: problems, ordering, stale flags, overdue routine tasks, Arrow, saving, handoffs, then flags
         await loadCounts();
-        await Promise.all([loadFlags(), loadRoutine(), loadProgress()]);
+        await Promise.all([loadFlags(), loadRoutine(), loadProgress(), loadPipeline()]);
         const ar = await soft(db.from("v_outside_jobs").select("*").eq("voided", false));   // 11 Nov: Arrow's list lives on Operations
         if (ar) S.arrow = ar.filter(x => x.at_vendor || daysSince(x.returned_on) <= 92);
         const [h, cols, r] = await Promise.all([soft(db.from("v_handoff_tasks").select("*")), soft(db.from("monday_columns").select("*")),
@@ -2231,7 +2365,43 @@ if (typeof document !== "undefined") (function () {
         ${S.mst ? `<details class="more" ${keepOpen("mst")}><summary>Statuses for Monday, last 30 days (${(S.mst.recent || []).length})</summary>${(S.mst.recent || []).map(r => `<div class="line">
           <span class="body"><span class="pid">${pidLink(r)}</span> <span class="jname">${esc((S.activeJobs.find(j => j.id === r.job_id) || {}).name || "")}</span>
             <div>${esc(mstRecentWords(r))} <span class="meta2">${esc(ago(r.finished_at))}</span></div></span></div>`).join("") || `<p class="sub">None yet.</p>`}</details>` : ""}
-      </section>`;
+      </section>${pipelineHtml()}`;
+  }
+
+  /** The pipeline at the bottom of Operations (29 Dec): a rough idea of what's coming, nothing to act on. */
+  function pipelineHtml() {
+    const P = S.pipe; if (!P.rows) return "";
+    const num = (n) => Math.round(n) ? Math.round(n).toLocaleString("en-US") : "–", { by, monday } = pipeSums(P.rows), G = PIPE_GROUPS, add = (o) => o.sold + o.high + o.mid;
+    const last = P.rows.map(r => r.last_read_at).filter(Boolean).sort().pop(), here = S.save.supported && S.save.od;
+    const when = P.running ? P.progress : last ? `PCS files read ${fmtDay(last)}` : here ? "The PCS files haven't been read yet" : "The PCS files are read on the office computer";
+    const old = P.board && P.board.good_at ? (Date.now() - Date.parse(P.board.good_at) > 3 * 3600000 ? `These jobs are from ${fmtDay(P.board.good_at)}: Monday's Quotes board couldn't be read since.` : "") : "Monday's Quotes board hasn't been read yet.";
+    const head = `<div class="sechead"><h2>Pipeline</h2><span class="meta2">${P.rows.length} job${P.rows.length === 1 ? "" : "s"} sold or likely, not on the floor yet</span><span class="meta2 when" id="pipeWhen">${esc(when)}</span>${here ? `<button class="btn sm" data-piperead="1" ${P.running ? "disabled" : ""}>Read again</button>` : ""}</div>
+      ${[old, P.note].filter(Boolean).map(t => `<p class="fine">${esc(t)}</p>`).join("")}`;
+    if (!P.rows.length) return `<section class="pipe" id="pipeline">${head}<div class="empty">Nothing on the Quotes board is sold or likely right now.</div>${pipePastHtml()}</section>`;
+    const top = Math.max(1, ...PIPE_DEPTS.map(([k]) => add(by[k]))), all = { sold: 0, high: 0, mid: 0 }; for (const [k] of PIPE_DEPTS) for (const [g] of G) all[g] += by[k][g];
+    const list = P.rows.filter(r => r.job_group === P.group).sort((a, b) => P.soon ? String(a.need_by || "9999").localeCompare(String(b.need_by || "9999")) : pipeTotal(b) - pipeTotal(a) || Number(b.monday_hours || 0) - Number(a.monday_hours || 0));
+    const none = { not_quoted: "Not quoted", no_pcs: "No PCS found" };
+    return `<section class="pipe" id="pipeline">${head}
+      <div class="tw"><table class="nums hrs"><thead><tr><th>Department</th><th class="barcell"></th>${G.map(([, n, c]) => `<th><i class="k3 ${c}"></i>${n}</th>`).join("")}<th>Total</th></tr></thead><tbody>
+        ${PIPE_DEPTS.map(([k, n]) => `<tr><td><b>${n}</b></td><td class="barcell"><span class="bar3">${G.map(([g, , c]) => `<i class="${c}" style="width:${Math.round(1000 * by[k][g] / top) / 10}%"></i>`).join("")}</span></td>${G.map(([g]) => `<td>${num(by[k][g])}</td>`).join("")}<td><b>${num(add(by[k]))}</b></td></tr>`).join("")}
+        <tr class="subtot"><td>All hours</td><td class="barcell"></td>${G.map(([g]) => `<td>${num(all[g])}</td>`).join("")}<td>${num(add(all))}</td></tr>
+        <tr><td class="muted">Monday</td><td class="barcell"></td>${G.map(([g]) => `<td class="muted">${num(monday[g])}</td>`).join("")}<td class="muted">${num(add(monday))}</td></tr></tbody></table></div>
+      <div class="pick"><div class="seg" role="group" aria-label="Which jobs">${G.map(([g, n]) => `<button data-pipegroup="${g}" aria-pressed="${P.group === g}">${n} ${P.rows.filter(r => r.job_group === g).length}</button>`).join("")}</div>
+        <button class="link" data-pipesort="1">${P.soon ? "Soonest first" : "Biggest first"}</button><span class="meta2">${P.group === "sold" ? "In Approvals, any date" : `${P.group === "high" ? "High" : "Mid"} probability, needed within 4 months`}</span></div>
+      ${list.length ? `<div class="tw"><table class="nums plist"><thead><tr><th>Job</th><th>Need by</th>${PIPE_DEPTS.map(([, n]) => `<th>${n}</th>`).join("")}<th>Total</th><th>Monday</th></tr></thead><tbody>
+        ${list.map(r => `<tr><td class="wrap">${jobHtml(r)}${r.one_option ? " *" : ""}</td><td>${r.need_by ? esc(fmtDate(r.need_by)) : "No date"}</td>${PIPE_DEPTS.map(([k]) => `<td>${num(Number(r[k] || 0))}</td>`).join("")}<td><b>${r.state === "hours" ? num(pipeTotal(r)) : esc(none[r.state] || "Not read yet")}</b></td><td class="muted">${num(Number(r.monday_hours || 0))}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">None right now.</div>`}
+      <p class="fine">Hours come from each job's PCS. * means it was quoted with options and one of them is counted.</p>${pipePastHtml()}</section>`;
+  }
+  /** Folded under it (29 Dec): of the quotes marked High or Mid, how many came in. */
+  function pipePastHtml() {
+    const B = S.pipe.board || {}, L = pipePast(S.pipe.past); if (!S.pipe.past) return "";
+    const since = L.map(x => x.since).filter(Boolean).sort()[0], long = L.filter(x => x.long).map(x => `${x.long} ${x.name}`).join(" and ");
+    const note = B.past_at ? "" : B.past_problem ? "Monday's log of changes couldn't be read, so this only counts from when the app started watching." : "The past hasn't been read from Monday yet. That happens by itself within the hour.";
+    return `<details class="more" id="pipepast" ${keepOpen("pipepast")}><summary>Pipeline history</summary>
+      ${note ? `<p class="fine">${esc(note)}</p>` : ""}
+      <div class="tw"><table class="nums hrs past"><thead><tr><th>Marked</th><th class="barcell"></th><th>Came in</th><th>Won</th><th>Lost</th><th>Undecided</th></tr></thead><tbody>
+        ${L.map(x => `<tr><td><b>${x.name}</b></td><td class="barcell"><span class="bar3"><i class="psold" style="width:${x.pct || 0}%"></i></span></td><td><b>${x.pct === null ? "–" : x.pct + "%"}</b></td><td>${x.came}</td><td>${x.fell}</td><td>${x.open}</td></tr>`).join("")}</tbody></table></div>
+      <p class="fine">${since ? `Quotes marked High or Mid on Monday since ${esc(fmtDay(since))}, whatever their need-by date. ` : ""}The percent is of the ones decided. A quote marked only after it was won or lost doesn't count, and one that was both High and Mid counts in both.${long ? ` Still undecided after 4 months: ${long}.` : ""}</p></details>`;
   }
 
   function departmentsSection() {
@@ -2780,6 +2950,7 @@ if (typeof document !== "undefined") (function () {
     render();                                   // show the remembered folders (and Resume saving, if the browser wants permission)
     saveSoon(SAVE_FIRST_MS);
     setInterval(() => saveRun("auto"), SAVE_EVERY_MS);
+    setTimeout(pipeAuto, PIPE_FIRST_MS); setInterval(pipeAuto, SAVE_EVERY_MS);
   }
   function saveSoon(ms) { clearTimeout(S.save.soon); S.save.soon = setTimeout(() => saveRun("auto"), ms); }
   async function savePick(which) {
@@ -2821,6 +2992,43 @@ if (typeof document !== "undefined") (function () {
       ? `OneDrive projects folder chosen: ${h.name}. Saves look for each job's folder in it and in the folders one level inside.`
       : `Backup folder chosen: ${h.name}. The next save copies everything it's missing there.`) + (saveKv.closed ? KV_ONLY_NOW : "") };
     render(); saveSoon(3000);
+  }
+  // The pipeline's hours: Read again on Operations, and by itself once a day while the office is open where the folder was chosen.
+  // It only reads the PCS files. A file that can't be read leaves its job's last hours as they were.
+  const PIPE_FIRST_MS = window.SF_PIPE_FIRST_MS || 90 * 1000, PIPE_DAY_MS = 20 * 3600000, PIPE_RETRY_MS = 6 * 3600000;
+  function pipeShow(text) { S.pipe.progress = text; const el = document.getElementById("pipeWhen"); if (el) el.textContent = text; }
+  async function pipeRead(how) {
+    const P = S.pipe; if (P.running || !S.save.supported || !S.save.od || !S.me || !isManager(S.me)) return;
+    P.running = true; P.tried = Date.now(); if (how === "button") P.note = "";
+    pipeShow("Looking for the job folders…"); const b = document.querySelector("[data-piperead]"); if (b) b.disabled = true;
+    const body = async () => {
+      if (how === "button" && S.save.perm.od !== "granted") {          // first, while the tap still counts as one for Chrome
+        try { S.save.perm.od = await inTime(S.save.od.requestPermission({ mode: "readwrite" }), 60000, "silent"); } catch (e) { S.save.perm.od = e && e.timeout ? "silent" : "prompt"; } }
+      const od = await folderUsable(S.save.od);
+      if (!od) throw { stop: "Chrome didn't allow the OneDrive projects folder, so the PCS files weren't read. Tap Read again and choose Allow." };
+      await loadPipeline(); if (!P.rows || !P.rows.length) return;
+      const index = await inTime(indexProjectFolders(od), SAVE_WALK_MS, "The OneDrive projects folder didn't answer, so the PCS files weren't read.");
+      const out = [], bad = []; let found = 0, i = 0;
+      for (const r of P.rows) {
+        pipeShow(`Reading ${r.project_id} (${++i} of ${P.rows.length})…`);
+        const dirs = (index.get(projNumber(r.project_id)) || []).map(x => x.dir); if (dirs.length) found++;
+        try { out.push({ project_id: r.project_id, ...await inTime(pipeReadJob(dirs, r.job_group === "sold", Number(r.monday_hours || 0)), 2 * 60000, "it took too long") }); }
+        catch (e) { bad.push(r.project_id); console.warn("pipeline", r.project_id, e && (e.stop || e.message)); }
+      }
+      if (!found) throw { stop: "None of these jobs' folders are in the OneDrive projects folder chosen here, so nothing was changed." };
+      if (out.length) { pipeShow("Saving the hours…"); const s = await db.rpc("pipeline_save", { p_rows: out }); if (s.error) throw s.error; }
+      P.note = bad.length ? `${bad.length === 1 ? "One PCS" : `${bad.length} PCS files`} couldn't be read (${bad.join(", ")}), so ${bad.length === 1 ? "its" : "their"} last hours stay. It may be open in Excel, or not downloaded from OneDrive.` : "";
+      await loadPipeline();
+    };
+    const go = async () => { try { await body(); } catch (e) { if (how === "button") P.note = e && e.stop ? e.stop : friendlyError(e); } };
+    try { if (navigator.locks && navigator.locks.request) await navigator.locks.request("sf-pipe", { ifAvailable: true }, async (l) => { if (l) await go(); }); else await go(); }
+    finally { P.running = false; P.progress = ""; if (!S.section && S.tab === "tasks" && !S.jobView) render(); }
+  }
+  async function pipeAuto() {
+    const P = S.pipe; if (P.running || S.save.running || !S.save.od || S.save.perm.od !== "granted" || Date.now() - P.tried < PIPE_RETRY_MS) return;
+    await loadPipeline(); if (!P.rows || !P.rows.length) return;
+    const last = Math.max(0, ...P.rows.map(r => Date.parse(r.last_read_at) || 0));
+    if (Date.now() - last > PIPE_DAY_MS || P.rows.some(r => !r.state)) await pipeRead("auto");
   }
   async function saveResume() {
     for (const k of ["od", "bk", "sys"]) {
@@ -3348,6 +3556,10 @@ if (typeof document !== "undefined") (function () {
     app.querySelectorAll("[data-menu]").forEach(b => b.onclick = () => { S.menu = !S.menu; render(); });
     app.querySelectorAll("[data-menuclose]").forEach(b => b.onclick = () => { S.menu = false; render(); });
     app.querySelectorAll("[data-section]").forEach(b => b.onclick = () => openSection(b.dataset.section));
+    // the pipeline
+    app.querySelectorAll("[data-pipegroup]").forEach(b => b.onclick = () => { S.pipe.group = b.dataset.pipegroup; render(); });
+    app.querySelectorAll("[data-pipesort]").forEach(b => b.onclick = () => { S.pipe.soon = !S.pipe.soon; render(); });
+    app.querySelectorAll("[data-piperead]").forEach(b => b.onclick = () => pipeRead("button"));
     // Feedback: filter by page; copy what's shown, to paste into a chat
     app.querySelectorAll("[data-fbkpage]").forEach(b => b.onclick = () => { S.fbkPage = b.dataset.fbkpage; S.msg = null; render(); });
     app.querySelectorAll("[data-fbkcopy]").forEach(b => b.onclick = async () => {
@@ -3736,7 +3948,8 @@ if (typeof module !== "undefined") module.exports = { mstGroups, mstRecentWords,
   fileCsv, filingItem, atDate, buildSignedTicket, pdfText, wrapText, signedFileName, fmtWhen, shopDate,
   parseOptions, choicesFromForm, choiceSummary, supplyListFor,
   OFFICE_VERSION, SYNC_ALERT_MINUTES, syncHealth, agoWords, jobMatches, jobGrid,
-  SAVE_DIR, SAVE_DIR_OLD, SAVE_SUB, RECORD_FILES, saveTop, moveOldSave, projNumber, safeSeg, saveRelPath, stampShop, productionCsv, issuesCsv, flagsCsv, arrowCsv, jobRecords, indexProjectFolders, fsWrite };
+  SAVE_DIR, SAVE_DIR_OLD, SAVE_SUB, RECORD_FILES, saveTop, moveOldSave, projNumber, safeSeg, saveRelPath, stampShop, productionCsv, issuesCsv, flagsCsv, arrowCsv, jobRecords, indexProjectFolders, fsWrite,
+  xlsxSheet, pcsHours, pipePick, pipeItem, pipeSums, pipeTotal, pipeReadJob };
 </script>
 </body>
 </html>

@@ -24,9 +24,10 @@ async function draw(file, page, pre) {
   const fidb = require("fake-indexeddb"); w.indexedDB = new fidb.IDBFactory(); w.IDBKeyRange = fidb.IDBKeyRange;
   w.supabase = { createClient: () => client }; w.Blob = Blob; w.URL.createObjectURL = () => "blob:x"; w.scrollTo = () => {}; w.print = () => {}; w.open = () => {};
   w.eval(pageScript(raw, html, require("path").dirname(file))); await wait(1800);
+  for (let i = 0; i < 60 && /Working it out from every count/.test(w.document.body.innerHTML); i++) await wait(250);      // 29 Dec: Pace takes a moment; until now only its waiting line was compared
   const out = [w.document.body.innerHTML];
   if (pre.__one) { w.close(); return out; }
-  const tabs = [...w.document.querySelectorAll("[data-tab]")].map(b => b.dataset.tab).filter((v, i, a) => a.indexOf(v) === i && v !== "feedback");
+  const tabs = [...w.document.querySelectorAll("[data-tab]")].map(b => b.dataset.tab).filter((v, i, a) => a.indexOf(v) === i && v !== "feedback" && !(v === "moved" && process.env.MOVED === "ignore"));      // MOVED=ignore (29 Dec): Data's What moved tab was added on purpose
   for (const t of tabs) { const b = w.document.querySelector(`[data-tab="${t}"]`); if (b) { b.click(); await wait(900); out.push(w.document.body.innerHTML); } }
   w.close(); return out;
 }
@@ -53,12 +54,14 @@ const aside = (h) => {
   // BUYING=ignore (10 Nov, office.html 2026-11-10.1): buying left Operations for Purchasing › Buy. Sets aside Operations' Supplies to
   // order part (a list to tick before; one line pointing at Purchasing now) and the two supply lists folded under it (Ordered, not
   // received; closed), which that build took away on purpose. Everything else on the office must match.
+  if (process.env.PIPELINE === "ignore") h = h.replace(/<section class="pipe" id="pipeline">[\s\S]*?<\/section>/g, "");   // 29 Dec (office.html 2026-12-29.1): the pipeline, added on purpose at the bottom of Operations
   if (process.env.BUYING === "ignore") h = h.replace(/<section class="need" id="need-ordering"[\s\S]*?<\/section>/g, "")
      .replace(/<details class="more" data-keep="(ordered|closed)"[^>]*>[\s\S]*?<\/details>/g, "");
   // OFFICE11=ignore (11 Nov, office.html 2026-11-11.1): sets aside what that build moved on purpose. Operations: the Arrow section
   // (the old Arrow tab's lists), and the Inventory line's link (a page of its own then, inside the office now). Setup: its intro line,
   // the jump list, the Arrow alert panel (from the Arrow tab), Supply lists (now Purchasing › Setup) and the Connections heading;
   // the remaining panels are compared one by one, whatever their order. Data: the Setup button that holds Working days.
+  if (process.env.MOVED === "ignore") h = h.replace(/<button data-tab="moved"[^>]*>What moved<\/button>/g, "");
   if (process.env.OFFICE11 === "ignore") {
     h = h.replace(/(open it on )?(the |The )?OneDrive( tab| \(in the ☰ menu\))/g, "TAB")   // OneDrive moved into the ☰ menu
       .replace(/<section class="ops-flags" id="opsarrow">[\s\S]*?<\/details><\/section>/g, "")

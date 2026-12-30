@@ -72,7 +72,7 @@
    the data comes in from now on). A Purchases file is for loading past buys: it asks nothing, its new item names become
    items as it's added, and the page says so afterwards. Managers only.
    What's entered is the truth: PO lines, and buys with no PO from the Purchases file. */
-var PAGE_VERSION = "2026-12-28.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-28.2";          // this page's version: bump it with every change (it shows in select * from devices();)
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
 const SCRAP_ALLOWANCE = 1.7;                 // the workbook's allowance: 1.7 bd ft bought for each bd ft in a top
 function isMissing(err) { return /could not find the function|schema cache|does not exist/i.test(String((err && err.message) || err || "")); }
@@ -166,6 +166,21 @@ function supplierMix(data, year) {
              dShareBefore: tb.dollars ? a.dollars / tb.dollars : null, dShareNow: tn.dollars ? b.dollars / tn.dollars : null }; })
     .sort((a, b) => b.now.bf - a.now.bf || b.before.bf - a.before.bf);
   return { rows, totalNow: tn, totalBefore: tb, hasBefore: before.size > 0 };
+}
+// 28 Dec (Luke): PD - POs has a sub folder for each kind, and a PO goes into its own. A lumber PO is Lumber. Any other
+// PO goes by what most of its money is for: sheet goods are Plywood, the rest is Other. A line tied to no item goes by its words.
+const PO_SUBS = ["Lumber", "Plywood", "Other"];
+const isSub = (name) => PO_SUBS.some(x => x.toLowerCase() === String(name || "").trim().toLowerCase());
+const SHEET_WORDS = /\b(plywood|ply|mdf|hdf|melamine|particle ?board|osb|hardboard|masonite|sheet goods)\b/i;
+function poSub(po, items) {
+  if (po.series === "lumber") return "Lumber";
+  const sum = { Lumber: 0, Plywood: 0, Other: 0 };
+  for (const l of po.lines || []) {
+    const it = l.item_id ? (items || []).find(i => i.id === l.item_id) : null, cat = it && it.category_key;
+    const kind = cat ? (cat === "lumber" ? "Lumber" : cat === "sheet_goods" ? "Plywood" : "Other") : SHEET_WORDS.test(l.description || "") ? "Plywood" : "Other";
+    sum[kind] += Math.max(0, Number(l.qty) || 0) * Math.max(0, Number(l.unit_price) || 0) + 1e-6;      // a line with no price yet still counts
+  }
+  return ["Plywood", "Lumber", "Other"].reduce((a, k) => sum[k] > sum[a] + 1e-9 ? k : a, "Other");
 }
 /** the editor's lines, checked as the database will: [{qty, unit, description, job_number, unit_price, item_id, supply_request_id}] or a problem */
 function checkLines(rows, items) {
@@ -1088,6 +1103,8 @@ if (typeof document !== "undefined") (function () {
     async set(k, v) { await this.op("readwrite", st => st.put(v, k)); },
   };
   const canPickFolder = () => typeof window.showDirectoryPicker === "function";
+  // the folder remembered from before may be one of the sub folders: the PDFs wait until PD - POs itself is chosen
+  const folderTooDeep = () => !!(S.folder && isSub(S.folder.name));
   async function loadFolder() {
     S.folder = (await kv.get("pd-pos")) || null;
     // no answer from Chrome in time counts as "wants permission again": Resume filing is offered and the page loads
@@ -1099,9 +1116,10 @@ if (typeof document !== "undefined") (function () {
     catch (e) { if (e && e.name === "AbortError") return; S.msg = { ok: false, text: friendlyError(e) }; return render(); }
     const notHere = sfFolderProblem(h.name);       // 17 Nov: on test, only a folder named Production TEST
     if (notHere) { S.msg = { ok: false, text: notHere }; return render(); }
+    if (isSub(h.name)) { S.msg = { ok: false, text: `That's the ${h.name} folder. Choose PD - POs itself, the folder ${h.name} is in, and each PO goes into Lumber, Plywood or Other by itself.` }; return render(); }
     try { await kv.set("pd-pos", h); } catch (e) { S.msg = { ok: false, text: friendlyError(e) }; return render(); }
     S.folder = h; S.perm = "granted";
-    S.msg = { ok: true, text: `PD - POs folder chosen: ${h.name}. POs made here are filed in it as PDFs.` };
+    S.msg = { ok: true, text: `PD - POs folder chosen: ${h.name}. Each PO made here is filed as a PDF in its Lumber, Plywood or Other folder.` };
     render(); fileWaiting();
   }
   async function resumeFolder() {
@@ -1129,24 +1147,25 @@ if (typeof document !== "undefined") (function () {
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
   const waiting = () => (S.data ? S.data.pos : []).filter(p => p.file_name && !p.filed_at && !p.cancelled_at);
-  /** Each PO made here, as a PDF in PD - POs, once. A file of that name already there is left as it is. */
+  /** Each PO made here, as a PDF in its sub folder of PD - POs, once. A file of that name already there is left as it is. */
   async function fileWaiting() {
-    if (S.filing || !S.folder || S.perm !== "granted") return;
+    if (S.filing || !S.folder || S.perm !== "granted" || folderTooDeep()) return;
     const list = waiting(); if (!list.length) return;
     S.filing = true; const done = [], kept = [], failed = [];
     for (const po of list) {
       try {
+        const sub = poSub(po, S.data.items), dir = await S.folder.getDirectoryHandle(sub, { create: true });      // made if it isn't there
         let size = -1;
-        try { size = (await (await S.folder.getFileHandle(po.file_name)).getFile()).size; } catch (e) { if (!(e && (e.name === "NotFoundError" || e.name === "TypeMismatchError"))) throw e; }
-        if (size > 0) kept.push(po.file_name);
+        try { size = (await (await dir.getFileHandle(po.file_name)).getFile()).size; } catch (e) { if (!(e && (e.name === "NotFoundError" || e.name === "TypeMismatchError"))) throw e; }
+        if (size > 0) kept.push(`${sub} › ${po.file_name}`);
         else {
-          const bytes = await pdfFor(po), fh = await S.folder.getFileHandle(po.file_name, { create: true });
+          const bytes = await pdfFor(po), fh = await dir.getFileHandle(po.file_name, { create: true });
           const w = await fh.createWritable(); await w.write(bytes); await w.close();
           size = (await fh.getFile()).size; if (size !== bytes.byteLength) throw new Error(`${po.file_name} didn't save in full`);
         }
         const r = await Promise.resolve(db.rpc("purchase_po_filed", { p_id: po.id, p_revision: po.revision, p_bytes: size })).catch(e => ({ error: e }));
         if (r.error) throw r.error;
-        done.push(po.file_name);
+        done.push(`${sub} › ${po.file_name}`);
       } catch (e) { failed.push(`${po.file_name}: ${friendlyError(e)}`); }
     }
     S.filing = false;
@@ -1379,10 +1398,11 @@ if (typeof document !== "undefined") (function () {
   function filingBanner() {
     const wait = waiting();
     return !wait.length ? "" : !canPickFolder()
-      ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " isn't" : "s aren't"} in PD - POs yet<small>This browser can't save into a folder. Download ${wait.length === 1 ? "it" : "each"} with PDF below and put ${wait.length === 1 ? "it" : "them"} in Production Utilization › PD - POs, or use Chrome or Edge on the office PC.</small></div>`
+      ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " isn't" : "s aren't"} in PD - POs yet<small>This browser can't save into a folder. Download ${wait.length === 1 ? "it" : "each"} with PDF below and put ${wait.length === 1 ? "it" : "them"} in Outputs › PD - POs, or use Chrome or Edge on the office PC.</small></div>`
       : !S.folder ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " isn't" : "s aren't"} in PD - POs yet<small>Choose the folder once on this computer and they're filed there from then on.</small><div style="margin-top:8px"><button class="btn dark" data-pickfolder>Choose the PD - POs folder</button></div></div>`
+      : folderTooDeep() ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " isn't" : "s aren't"} in PD - POs yet<small>This computer is set to the ${esc(S.folder.name)} folder. Choose PD - POs itself once, and each PO goes into Lumber, Plywood or Other by itself.</small><div style="margin-top:8px"><button class="btn dark" data-pickfolder>Choose the PD - POs folder</button></div></div>`
       : S.perm !== "granted" ? `<div class="banner">${wait.length} PO${wait.length === 1 ? " is" : "s are"} waiting to be filed in PD - POs<small>The browser wants permission for the folder again.</small><div style="margin-top:8px"><button class="btn dark" data-resume>Resume filing</button></div></div>`
-      : `<div class="banner">${wait.length} PO${wait.length === 1 ? " is" : "s are"} waiting to be filed in ${esc(S.folder.name)}<div style="margin-top:8px"><button class="btn dark" data-filenow ${S.filing ? "disabled" : ""}>File ${wait.length === 1 ? "it" : "them"} now</button></div></div>`;
+      : `<div class="banner">${wait.length} PO${wait.length === 1 ? " is" : "s are"} waiting to be filed: ${esc(wait.slice(0, 3).map(p => `${p.name} in ${poSub(p, S.data.items)}`).join(", "))}${wait.length > 3 ? ` and ${wait.length - 3} more` : ""}<div style="margin-top:8px"><button class="btn dark" data-filenow ${S.filing ? "disabled" : ""}>File ${wait.length === 1 ? "it" : "them"} now</button></div></div>`;
   }
   const nextName = (series) => series === "lumber" ? `Lumber PO ${S.data.next_lumber}` : `PO ${String(S.data.next_po).padStart(5, "0")}`;
   function posSection() {
@@ -1590,8 +1610,8 @@ if (typeof document !== "undefined") (function () {
     if (made) S.year = yearOf(made.ordered_on);
     render();
     if (made && made.file_name && !made.filed_at) {
-      if (S.folder && S.perm === "granted") await fileWaiting();
-      else { S.msg = { ok: true, text: `${S.msg.text} It isn't in PD - POs yet: ${!canPickFolder() ? "download it with PDF and put it there." : !S.folder ? "choose the folder below and it's filed." : "Resume filing below."}` }; render(); }
+      if (S.folder && S.perm === "granted" && !folderTooDeep()) await fileWaiting();
+      else { S.msg = { ok: true, text: `${S.msg.text} It isn't in PD - POs yet: ${!canPickFolder() ? "download it with PDF and put it there." : !S.folder || folderTooDeep() ? "choose the folder below and it's filed." : "Resume filing below."}` }; render(); }
     }
   }
 
@@ -2045,6 +2065,7 @@ if (typeof document !== "undefined") (function () {
       return `<tr><td>${esc(v.name)}</td><td><input class="n" data-ytbf="${esc(v.id)}" inputmode="decimal" value="${t.bf === undefined ? "" : esc(t.bf)}" aria-label="${last} board feet, ${esc(v.name)}"></td>
         <td><input class="n" data-ytd="${esc(v.id)}" inputmode="decimal" value="${t.dollars === undefined ? "" : esc(t.dollars)}" aria-label="${last} dollars, ${esc(v.name)}"></td></tr>`; }).join("");
     const folder = !canPickFolder() ? `<p class="muted">This browser can't save into a folder: use Chrome or Edge on the office PC, or download each PO with PDF.</p>`
+      : folderTooDeep() ? `<p><span class="tag warn">Choose again</span> This computer is set to the <b>${esc(S.folder.name)}</b> folder. Choose PD - POs itself, one folder up. <button class="btn dark" data-pickfolder>Choose the PD - POs folder</button></p>`
       : S.folder ? `<p>Filing in <b>${esc(S.folder.name)}</b>${S.perm === "granted" ? "" : ` <span class="tag warn">needs permission again</span> <button class="btn" data-resume>Resume filing</button>`}. <button class="link" data-pickfolder>Choose another folder</button></p>`
       : `<p class="muted">Not chosen on this computer yet.</p><button class="btn dark" data-pickfolder>Choose the PD - POs folder</button>`;
     const files = (D.files || []).slice(0, 12).map(f => `<tr><td class="l">${esc(f.file_name)}</td><td>${esc(when(f.dropped_at))}</td><td class="l">${esc(f.dropped_by_name || "")}</td><td class="num">${f.lines_new}</td><td class="num">${f.lines_skipped}</td></tr>`).join("");
@@ -2066,7 +2087,7 @@ if (typeof document !== "undefined") (function () {
         ${S.arrowSet ? `<label>Next Arrow PO (AR-…)<input id="nextArrow" class="n" inputmode="numeric" value="${esc(S.arrowSet.next_number || "")}"></label><button class="btn" data-savenextarrow>Save</button>` : ""}</div>
         <p class="fine">${D.last_po ? `The last PO is PO ${esc(String(D.last_po).padStart(5, "0"))}. ` : ""}${D.last_lumber ? `The last lumber PO is Lumber PO ${esc(D.last_lumber)}. ` : ""}${S.arrowSet && S.arrowSet.last_number ? `The last Arrow PO is AR-${esc(S.arrowSet.last_number)}. ` : ""}The next has to be higher; a number is never used twice.</p></div>
       <h3>The PD - POs folder on this computer</h3>
-      <div class="card">${folder}<p class="fine">Production › Production Utilization › PD - POs. Each PO made here is filed there as a PDF (PO 00001.pdf, Lumber PO 24.pdf; a change is … r2.pdf beside it). A file already there is never overwritten.</p></div>
+      <div class="card">${folder}<p class="fine">Production › Outputs › PD - POs. Each PO made here is filed there as a PDF, in its own sub folder: lumber POs in Lumber, POs mostly for sheet goods in Plywood, and the rest in Other (Lumber › Lumber PO 24.pdf, Plywood › PO 00001.pdf; a change is … r2.pdf beside it). A file already there is never overwritten.</p></div>
       <h3>Suppliers</h3>
       <div class="tw"><table class="nums"><thead><tr><th>Name</th><th class="l">Company (on the PO)</th><th class="l">Contact</th><th class="l">Address, phone, e-mail</th><th></th></tr></thead>
         <tbody>${sup}${ed.supplier === "new" ? supplierForm({}) : ""}</tbody></table></div>

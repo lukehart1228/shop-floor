@@ -101,7 +101,9 @@ run test_metal_nest_db     none  F=$NEWSQL/metal_nest.sql SQL=$NEWSQL -- bash $B
 run test_metal_cut_db      none  F=$NEWSQL/metal_cut.sql SQL=$NEWSQL -- bash $B/test_metal_cut_db.sh   # 14 Dec: Metal-Cut, the database through the login path: go-live, counting, the Dragon's side; the Bend-Tech's login as Metal-Cut's; the old database; check_metal_cut()'s 13 lines each broken
 run test_stick_errors_db   none  F=$NEWSQL/metal_stick_errors.sql SQL=$NEWSQL -- bash $B/test_stick_errors_db.sh   # 21 Dec: Stick had errors and Re-nest the misses, the database through the login path; the old database (the file twice, metal_nest.sql after it); check_metal_stick_errors()'s 6 lines each broken
 run test_quoted_hours_db   none  F=$NEWSQL/quoted_hours.sql SQL=$NEWSQL -- bash $B/test_quoted_hours_db.sh   # 21 Dec: quoted hours, on live's database twice with nothing else changed, 73 after it, check_quoted_hours()'s 7 lines each broken
-run test_monday_status_db  none  F=$NEWSQL/monday_status.sql -- bash $B/test_monday_status_db.sh   # 21 Dec: the floor's statuses sent to Monday once approved, against a stand-in Orders board: exactly the approved writes, the re-read, Monday down or refusing, the test database never calling it; check_monday_status()'s 9 lines each broken; the old database
+run test_pipeline_db       none  F=$NEWSQL/pipeline.sql -- bash $B/test_pipeline_db.sh   # 29 Dec: the pipeline on Operations, its database: live's database twice with nothing else changed, a stand-in Quotes board, the login path, check_pipeline()'s lines each broken
+run test_what_moved_db     none  F=$NEWSQL/what_moved.sql -- bash $B/test_what_moved_db.sh   # 29 Dec: What moved in Data, its database: live's database twice, totals against a plain count, who may read it, 20,000 lines, check_what_moved()'s lines broken
+run test_monday_status_db  none  F=$NEWSQL/monday_status.sql -- bash $B/test_monday_status_db.sh   # 21 Dec: the floor's statuses sent to Monday once approved, against a stand-in Orders board: exactly the approved writes, the re-read, Monday down or refusing, the test database never calling it; check_monday_status()'s 10 lines each broken; the old database
 fi
 
 # 4. pages, no browser engine (two sections)
@@ -121,7 +123,7 @@ run test_site_block        none  OUT=$P LIVEREPO=$REPO -- node test_site_block.j
 # 4 Nov: test_same sets the top bar and tab strip aside and skips Arrow: Arrow left Metal's, Assembly's and Delivery's tabs for its own department
 if ! cmp -s $P/index.html $REPO/index.html; then run test_same seed NEWPAGE=$P/index.html HEADER=ignore NAV=ignore SKIP_TABS=arrow -- node test_same.js; else want test_same && row test_same skipped "the tablet page is live's"; fi
 run test_nothing_lost      seed  OUT=$P LIVE=$REPO -- node test_nothing_lost.js   # 26 Dec: every control, database call, tab and screen of the pages before is on the new ones
-run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore METALCUT=ignore HOLIDAYS=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 14 Dec: Metal-Cut in the office's department lists; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
+run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore METALCUT=ignore HOLIDAYS=ignore PIPELINE=ignore MOVED=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 14 Dec: Metal-Cut in the office's department lists; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
 run test_feedback          seed  OUT=$P -- node test_feedback.js
 run test_feedback_close    seed  OUT=$P -- node test_feedback_close.js
 run test_trip_types        seed  OUT=$P -- node test_trip_types.js
@@ -148,6 +150,8 @@ fi
 if in_group browser1; then
 run test_office_sections   seed  OUT=$P $PW -- node test_office_sections.js
 run test_ops_order         seed  OUT=$P $PW -- node test_ops_order.js   # 28 Dec: Operations leads with handoffs and metal by days left, then Arrow, then supplies; Purchasing's number in the menu
+run test_pipeline_page     seed  OUT=$P $PW -- bash -c "node test_pipeline_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_pipeline_page.js"   # 29 Dec: the pipeline at the bottom of Operations: the PCS reader, the two tables, Read again; the page on the database before the file
+run test_what_moved_page   seed  OUT=$P $PW -- bash -c "TZ=America/Los_Angeles node test_what_moved_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_what_moved_page.js"   # 29 Dec: the What moved tab in Data, and the link to it on Job status for a login given it
 run test_qc_void           seed  OUT=$P $PW -- node test_qc_void.js   # 28 Dec: Entered by mistake for a QC check, on an item in the office
 run test_office_link       seed  PAGE=$PAGE $PW -- node test_office_link.js
 run test_auto_update       seed  PAGE=$PAGE ROOT=$P $PW -- node test_auto_update.js
@@ -186,6 +190,7 @@ fi
 # 1 Nov: the 3D design viewer, on its own: real STEP files through the real engine take a few minutes
 if in_group browser3; then
 run test_design_viewer_chromium seed OUT=$P $PW -- node test_design_viewer_chromium.js
+run test_viewer_snapping     none  OUT=$P LIVEFILE=$REPO/sf-3d-viewer.js PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers -- node test_viewer_snapping.js   # 28 Dec: what a finger a little off takes in the 3D viewer, now and before; middles, hole centres, Not that one
 run test_qc_floor_page    seed  OUT=$P $PW -- bash -c "node test_qc_floor_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_qc_floor_page.js"   # 13 Dec: the QC floor screen (tablet, signature, no signal), the office's QC record and its filing, Job status, the TV; then the new pages on the old database
 run test_qc_drop          seed  OUT=$P $PW -- node test_qc_drop.js   # 13 Dec: the drop page saves each sheet's QC sections from the upload file
 run test_metal_nest_page  seed  OUT=$P $PW -- bash -c "node test_metal_nest_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_metal_nest_page.js"   # 14 Dec: the Nest tab on the Bend-Tech's page with real part files and a real folder, the office's Metal page; then the new page on the old database

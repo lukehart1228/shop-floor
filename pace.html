@@ -22,11 +22,20 @@
   .wrow{display:flex; flex-wrap:wrap; gap:2px 12px; padding:8px 0; border-top:1px solid var(--line); font-size:var(--t2)} h3+.wrow{border-top:0} .wrow b{min-width:98px} .wrow .grow{flex:1 1 60px; color:var(--sub)} .wrow .rt{margin-left:auto; white-space:nowrap}
   .days{display:flex; flex-wrap:wrap; gap:4px} .days button{min-width:50px; min-height:var(--h); border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); font-weight:700} .days button[aria-pressed="true"]{background:var(--navy); border-color:var(--navy); color:var(--white)}
   .schrow{display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:12px 16px} .schrow .nm{flex:0 0 150px; font-weight:700} .schrow .who{flex:1 1 180px; font-size:var(--t1); color:var(--sub)}
+  /* what moved: one table, a department at a time; tap a job for its sheets */
+  .mwhen{display:flex; flex-wrap:wrap; align-items:center; gap:8px} .mwhen input{min-height:var(--h); padding:6px 10px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white)} .mwhen .btn{padding:0 12px} .mwhen b{min-width:96px}
+  .mfind{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px} .mfind .in{flex:1 1 240px; max-width:420px}
+  table.moved{table-layout:fixed} table.moved col.p{width:130px} table.moved col.t{width:270px} table.moved col.w{width:200px} table.moved td{white-space:normal; vertical-align:top} table.moved td.t,table.moved td.w{text-align:left} table.moved th.t,table.moved th.w{text-align:left}
+  table.moved tr.dept td{font-size:var(--t3); font-weight:700; background:var(--sand)} table.moved tr.dept small{font-size:var(--t1); font-weight:400; color:var(--sub)} table.moved tr.dept.more td{background:var(--cream); font-size:var(--t2)}
+  table.moved .jb{padding:0; border:0; background:none; font-size:var(--t2); text-align:left; line-height:1.4} table.moved tr.sh td{background:var(--cream); font-size:var(--t1)} table.moved tr.sh td:first-child{padding-left:32px} table.moved tr.sh small{color:var(--sub)}
   @media (max-width:899px){main{padding:4px 14px 30px} .two{grid-template-columns:1fr}}
   @media (max-width:700px){
     .tw:has(table.pace){overflow:visible; background:none; border:0}
     table.pace thead{display:none} table.pace tr{display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-bottom:10px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r2); background:var(--white)} table.pace tbody tr.sel{background:var(--saw)} table.pace tbody tr td,table.pace tbody tr.sel td{display:block; padding:0; border:0; background:none; text-align:left; white-space:normal}
-    table.pace td:first-child{grid-column:1 / -1} table.pace td[data-l]::before{content:attr(data-l); display:block; font-size:var(--t1); font-weight:600; color:var(--sub)} .titlerow .seg{margin-left:0}}
+    table.pace td:first-child{grid-column:1 / -1} table.pace td[data-l]::before{content:attr(data-l); display:block; font-size:var(--t1); font-weight:600; color:var(--sub)} .titlerow .seg{margin-left:0}
+    table.moved,table.moved tbody{display:block} table.moved colgroup,table.moved thead{display:none} table.moved tr{display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 14px; padding:9px 14px; border-top:1px solid var(--line)} table.moved tbody:first-of-type tr:first-child{border-top:0}
+    table.moved tr td,table.moved tr td:first-child,table.moved tr.sh td:first-child{padding:0; border:0} table.moved tr td,table.moved tr.click:hover td{background:none} table.moved td:first-child{grid-column:1 / -1} table.moved tr.dept{background:var(--sand); grid-template-columns:minmax(0,1fr) auto} table.moved tr.dept.more{background:var(--cream)} table.moved tr.dept td:first-child{grid-column:1} table.moved tr.dept td.t,table.moved tr.dept td.w{display:none} table.moved tr.sh{background:var(--cream); padding-left:28px} table.moved tr.open{background:var(--saw)}
+    table.moved tr:not(.dept) td.p{font-weight:700} .mwhen b{min-width:0}}
 </style>
 </head>
 <body>
@@ -44,7 +53,7 @@
 <script>
 /* The two settings (project address, publishable key), the key check, the connection test, the id maker and the
    Feedback button are in the shared file loaded above, sf-common.js. */
-var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-29.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 
 /* ---- core: no screen code in here, so it can be tested on its own ---- */
@@ -98,12 +107,79 @@ function barsFor(dep, weeks) {
   const max = Math.max(1, ...rows.map(r => Number(r.main) || 0));
   return rows.map(r => ({ week: r.week, main: Number(r.main) || 0, extra: Number(r.extra) || 0, now: r.now, pct: Math.round((Number(r.main) || 0) / max * 100) }));
 }
+
+/* What moved (29 Dec): every number here is worked out from the lines what_moved() sends, one a count or a send */
+const KINDS = ["counted", "sent", "adjusted"];
+const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], DOW3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "2026-12-23" → "Wed Dec 23"; another year says so. The words come from the text itself, so a computer's own clock or time zone can't move a day */
+function movedDay(day, thisYear) {
+  const [y, m, d] = String(day).slice(0, 10).split("-").map(Number);
+  return `${DOW3[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${MON3[m - 1]} ${d}${thisYear && Number(thisYear) !== y ? ", " + y : ""}`;
+}
+/** "2026-12-23T08:01" → "8:01 am"; rough: to the nearest 5 minutes, never past midnight into the next day */
+function movedTime(at, rough) {
+  let [h, m] = String(at).slice(11, 16).split(":").map(Number), n = h * 60 + m;
+  if (rough) n = Math.min(Math.round(n / 5) * 5, 1435);
+  h = Math.floor(n / 60); m = n % 60;
+  return `${h % 12 || 12}:${m < 10 ? "0" : ""}${m} ${h < 12 ? "am" : "pm"}`;
+}
+/** first to last, roughly: "8:05 am – 3:55 pm"; over several days each end says its day */
+function movedSpan(lines, oneDay, thisYear) {
+  const at = lines.map(l => l.t).sort(), a = at[0], b = at[at.length - 1], say = (t) => (oneDay ? "" : movedDay(t, thisYear) + ", ") + movedTime(t, true);
+  return say(a) === say(b) ? say(a) : `${say(a)} – ${!oneDay && a.slice(0, 10) === b.slice(0, 10) ? movedTime(b, true) : say(b)}`;
+}
+const movedWho = (lines) => [...new Set(lines.map(l => l.w || "No name kept"))].join(", ");
+const movedSum = (lines) => lines.reduce((n, l) => n + l.p, 0);
+/** the job's number for sorting and finding: "PROJ-00404" → 404, "PROJ-00421-2" → 421 */
+const projNum = (p) => { const m = /(\d+)/.exec(String(p || "")); return m ? Number(m[1]) : Infinity; };
+/** a row: the lines for one job, one department and one kind (and one day, when looking a job up) */
+function movedRows(lines, M, keyOf) {
+  const by = new Map();
+  for (const l of lines) { const k = keyOf(l); if (!by.has(k)) by.set(k, { key: k, d: l.d, k: l.k, job: M.sheets[l.s].job, day: l.t.slice(0, 10), lines: [] }); by.get(k).lines.push(l); }
+  return [...by.values()].map(r => ({ ...r, pieces: movedSum(r.lines), first: r.lines.map(l => l.t).sort()[0] }));
+}
+/** the whole shop: each department with something, and in it what was counted, what was sent on and what a manager adjusted, each with its own total */
+function movedShop(M) {
+  const rows = movedRows(M.lines, M, l => [l.d, l.k, M.sheets[l.s].job].join("|"));
+  const out = [], none = [];
+  for (const d of M.departments) {
+    const groups = KINDS.map(k => { const rs = rows.filter(r => r.d === d.key && r.k === k).sort((a, b) => projNum(M.jobs[a.job].project_id) - projNum(M.jobs[b.job].project_id) || a.first.localeCompare(b.first));
+      return { kind: k, rows: rs, total: rs.reduce((n, r) => n + r.pieces, 0) }; }).filter(g => g.rows.length);
+    groups.length ? out.push({ ...d, groups }) : none.push(d.name);
+  }
+  return { departments: out, none };
+}
+/** which jobs a search means: "404", "00404", "PROJ-404" are that number exactly (or, if there's none, numbers that hold it); anything else looks in the names */
+function movedMatch(M, q) {
+  const t = String(q || "").trim(), ids = Object.keys(M.jobs), m = /^(?:proj)?[\s-]*0*(\d+)(-\d+)?$/i.exec(t);
+  const inOrder = (a) => a.sort((x, y) => projNum(M.jobs[x].project_id) - projNum(M.jobs[y].project_id) || String(M.jobs[x].project_id).localeCompare(String(M.jobs[y].project_id)));
+  if (!t) return [];
+  if (m) {
+    const exact = ids.filter(i => projNum(M.jobs[i].project_id) === Number(m[1]) && (!m[2] || String(M.jobs[i].project_id).endsWith(m[2])));
+    return inOrder(exact.length ? exact : ids.filter(i => String(M.jobs[i].project_id || "").includes(m[1])));
+  }
+  return inOrder(ids.filter(i => `${M.jobs[i].project_id || ""} ${M.jobs[i].name}`.toLowerCase().includes(t.toLowerCase())));
+}
+/** one job, day by day: every department and day it was counted, sent or adjusted */
+function movedJob(M, job) {
+  const at = Object.fromEntries(M.departments.map((d, i) => [d.key, i]));
+  return movedRows(M.lines.filter(l => M.sheets[l.s].job === job), M, l => [l.t.slice(0, 10), l.d, l.k, job].join("|"))
+    .sort((a, b) => a.day.localeCompare(b.day) || at[a.d] - at[b.d] || KINDS.indexOf(a.k) - KINDS.indexOf(b.k));
+}
+const ROUTE = { sanding: "to Sanding", finishing: "straight to Finishing", paint: "to paint", arrow: "to Arrow" };
+/** what needs saying about one line: where it was sent, that it was put back, that a manager did it, that the work order has been replaced since */
+function movedNote(l, sheet) {
+  return [l.k === "sent" ? (l.p < 0 ? "send undone" : "sent " + (ROUTE[l.r] || "on")) : l.p < 0 ? "taken back down" : "", l.m ? "manager adjustment" : "", sheet.v ? `work order v${sheet.v}, replaced since` : ""].filter(Boolean).join(" · ");
+}
+const minus = (n) => n < 0 ? "−" + num(-n) : num(n);
+
 function finishLabel(key) { return key === "metal" ? "To paint / PC by" : "Done by"; }
 
 /* ---- end core ---- */
 
 if (typeof module !== "undefined") module.exports = {
   isMissing, friendlyError, daysLabel, num, amount, extraText, queueWeeks, weeksText, daysText, dateShort, barsFor, finishLabel,
+  movedDay, movedTime, movedSpan, movedWho, movedShop, movedMatch, movedJob, movedNote,
 };
 
 
@@ -127,11 +203,14 @@ if (typeof document !== "undefined") (function () {
   if (!SF_EMBEDDED) sfFeedbackSetup({ db, page: "pace", version: PAGE_VERSION, mount: "header .hrow" });
   sfReportDevice(db, "pace", PAGE_VERSION);
   // 11 Nov: Working days is set up now and then, so it sits behind Setup, as on Purchasing and Inventory
-  const TABS = [["pace", "Pace"]];
+  const TABS = [["pace", "Pace"], ["moved", "What moved"]];
   const S = {
     me: null, tab: store.get("tab", "pace"), weeks: store.get("weeks", 4), dept: store.get("dept", "finishing"),
     loaded: false, missing: false, msg: null, report: null, drafts: {}, busy: false,
+    viewer: false,                                   // 29 Dec: a login given What moved and nothing else here
+    mv: { data: null, busy: false, missing: false, err: "", range: false, q: "", open: new Set(), ask: 0 },
   };
+  if (location.hash === "#moved") S.tab = "moved";
 
   // ---------- data ----------
   async function load() {
@@ -148,21 +227,35 @@ if (typeof document !== "undefined") (function () {
     S.loaded = true;
   }
 
+  /** What moved, for a day or a range; with no days, the last day with counts. Only the newest ask is drawn */
+  async function loadMoved(from, to) {
+    const m = S.mv, n = ++m.ask; m.busy = true; if (from) { m.from = from; m.to = to || from; } render();       // the boxes keep what was picked while it's fetched
+    let r; try { r = await db.rpc("what_moved", { p_from: from || null, p_to: to || from || null }); } catch (e) { r = { error: e }; }
+    if (n !== m.ask) return;
+    m.busy = false; m.missing = !!r.error && isMissing(r.error); m.err = r.error && !m.missing ? friendlyError(r.error) : "";
+    if (!r.error) { m.data = r.data; m.from = r.data.from; m.to = r.data.to; m.open = new Set(); m.at = new Date(); }
+    render();
+  }
+  async function show() { if (S.tab === "moved") return loadMoved(); if (!S.loaded) { render(); await (S.loading = S.loading || load()); } render(); }      // tapped again while it's worked out: the same reading
+
   // ---------- screens ----------
   function render() {
     if (!S.me) return;
     meEl.innerHTML = `${esc(S.me.name)} · <button id="so">Sign out</button>`;
     document.getElementById("so").onclick = async () => { await db.auth.signOut(); location.reload(); };
+    if (S.viewer) { tabsEl.hidden = true; SFLook.draw(app, `<main>${viewMoved()}</main>`); wireMoved(); return; }
     if (S.me.role !== "manager" && S.me.role !== "admin") {
       tabsEl.hidden = true;
       app.innerHTML = `<main><div class="card"><h2>For managers</h2><p class="sub">The Data page is for the office.</p></div></main>`;
       return;
     }
-    if (!S.loaded) { app.innerHTML = `<main><p class="muted" role="status">Working it out from every count on the tablets. This takes a few seconds.</p></main>`; return; }
-    if (S.missing) { tabsEl.hidden = true; app.innerHTML = `<main><div class="banner">Pace isn't set up in the database yet<small>Run pace.sql in the Supabase SQL Editor (Walkthrough 16), wait a minute, then reload this page.</small></div></main>`; return; }
     tabsEl.hidden = false;
     tabsEl.innerHTML = TABS.map(([k, t]) => `<button data-tab="${k}" aria-current="${S.tab === k}">${t}</button>`).join("")
       + `<button class="setupbtn" data-tab="days" aria-current="${S.tab === "days"}">Setup</button>`;
+    tabsEl.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; store.set("tab", S.tab); show(); });
+    if (S.tab === "moved") { SFLook.draw(app, `<main>${viewMoved()}</main>`); wireMoved(); return; }
+    if (!S.loaded) { app.innerHTML = `<main><p class="muted" role="status">Working it out from every count on the tablets. This takes a few seconds.</p></main>`; return; }
+    if (S.missing) { app.innerHTML = `<main><div class="banner">Pace isn't set up in the database yet<small>Run pace.sql in the Supabase SQL Editor (Walkthrough 16), wait a minute, then reload this page.</small></div></main>`; return; }
     const head = S.msg ? `<div class="banner ${S.msg.ok ? "ok" : ""}">${esc(S.msg.text)}</div>` : "";
     const body = !S.report ? "" : S.tab === "days" ? viewDays() : viewPace();
     app.innerHTML = `<main>${head}${body}</main>`;
@@ -230,6 +323,68 @@ if (typeof document !== "undefined") (function () {
       </div></div>`;
   }
 
+  function viewMoved() {
+    const m = S.mv, M = m.data;
+    if (m.missing) return `<div class="banner">What moved isn't set up in the database yet<small>Run what_moved.sql in the Supabase SQL Editor, wait a minute, then reload this page.</small></div>`;
+    if (!M) return m.err ? `<div class="banner">${esc(m.err)}</div>` : `<p class="muted" role="status">Getting the counts.</p>`;
+    const year = M.today.slice(0, 4), one = M.from === M.to, date = (id, v, label) => `<input type="date" id="${id}" aria-label="${label}" value="${esc(v)}" min="${esc(M.start)}" max="${esc(M.today)}">`;
+    const when = m.range
+      ? `${date("mfrom", m.from, "From")}<span>to</span>${date("mto", m.to, "To")}`
+      : `<button class="btn" id="mprev" aria-label="The day with counts before" ${M.day_before ? "" : "disabled"}>${SFLook.icon("left") || "‹"}</button>${date("mday", m.from, "Day")}<button class="btn" id="mnext" aria-label="The next day with counts" ${M.day_after ? "" : "disabled"}>${SFLook.icon("right") || "›"}</button><b>${esc(movedDay(M.from, year))}</b>`;
+    const span = one ? movedDay(M.from, year) : `${movedDay(M.from, year)} to ${movedDay(M.to, year)}`, whole = M.from <= M.start && M.to >= M.today;
+    const since = whole ? "" : `<button class="btn" id="msince">Look since ${esc(dateShort(M.start))}</button>`;
+    const q = m.q.trim(), jobs = movedMatch(M, q);
+    let body;
+    if (q) body = jobs.length ? jobs.slice(0, 40).map(j => jobPart(M, j, year)).join("") : "";
+    else body = movedShop(M).departments.map(d => d.groups.map((g, i) => groupPart(M, d, g, i, one, year)).join("")).join("");
+    const none = q || !M.lines.length ? "" : movedShop(M).none.join(", ");
+    const table = body ? `<div class="tw"><table class="nums moved"><colgroup><col><col class="p"><col class="t"><col class="w"></colgroup><thead><tr><th>${q ? "Day and department" : "Job"}</th><th>Pieces</th><th class="t">Counted at, roughly</th><th class="w">Counted by</th></tr></thead>${body}</table></div>`
+      : `<div class="empty"><b>${q ? `No counts for “${esc(q)}”` : "Nothing counted"}</b>${esc(span)}</div>`;
+    return `<div class="titlerow"><h2>What moved</h2><div class="mwhen">${when}</div>
+        <div class="seg" role="group" aria-label="One day or a range"><button data-range="0" aria-pressed="${!m.range}">One day</button><button data-range="1" aria-pressed="${m.range}">Range</button></div></div>
+      ${m.err ? `<div class="banner">${esc(m.err)}</div>` : ""}
+      <div class="mfind"><input class="in" id="mq" type="search" placeholder="Find a PROJ number" aria-label="Find a PROJ number" autocomplete="off" value="${esc(m.q)}">${since}</div>
+      <p class="sub">The time is when the count was entered, not when the work was done. The name is the login that counted, not everyone who worked on it.</p>
+      ${table}
+      ${q && jobs.length > 40 ? `<p class="fine">The first 40 of ${jobs.length} jobs. Type more of the number or name.</p>` : ""}
+      ${none ? `<p class="fine">Nothing counted: ${esc(none)}.</p>` : ""}
+      <p class="fine" role="status">${m.busy ? "Getting the counts." : `As of ${esc(SFLook.time(m.at))}.`} <button class="link" id="magain">Refresh</button></p>
+      <details class="about"><summary>What's in here</summary><p>Every count made on a tablet since ${esc(dateShort(M.start))}, by the day it was entered. A count put back down comes off the total and shows when you tap the job. Sheets from a work order that's been replaced since are in.</p>
+        <p>Metal and Full Custom also send sheets on. Sent is kept apart from counted: the same piece can be in both. A manager's adjustment is kept apart too, with its own total.</p><p>Not in here: test jobs, numbers that came with a work order upload, and Monday catch-up.</p></details>`;
+  }
+  const KIND = { counted: "", sent: "sent on", adjusted: "manager adjustments" };
+  const jobName = (j) => `<span class="pid">${esc(j.project_id || "No number")}</span> <span class="jname">${esc(j.name)}</span>`;
+  function rowPart(M, r, label, one, year) {
+    const open = S.mv.open.has(r.key), back = r.lines.some(l => l.p < 0), byM = r.k === "sent" && r.lines.some(l => l.m);
+    const note = [back ? (r.k === "sent" ? "after a send was undone" : "after some were taken back down") : "", byM ? "some sent by a manager" : ""].filter(Boolean).join(" · ");
+    const sheets = !open ? "" : r.lines.slice().sort((a, b) => M.sheets[a.s].n - M.sheets[b.s].n || a.t.localeCompare(b.t)).map(l => { const s = M.sheets[l.s], n = movedNote(l, s);
+      return `<tr class="sh"><td>Sheet ${esc(s.n)}${s.item ? " · " + esc(s.item) : ""}${n ? ` <small>${esc(n)}</small>` : ""}</td><td class="p num">${minus(l.p)} <small>(${l.a} to ${l.b}${l.q ? " of " + l.q : ""})</small></td><td class="t">${one ? "" : esc(movedDay(l.t, year)) + ", "}${movedTime(l.t)}</td><td class="w">${esc(l.w || "No name kept")}</td></tr>`; }).join("");
+    return `<tr class="click ${open ? "open" : ""}" data-row="${esc(r.key)}"><td><button class="jb" aria-expanded="${open}">${label}</button>${note ? ` <small class="fine">${esc(note)}</small>` : ""}</td><td class="p num">${minus(r.pieces)}</td><td class="t">${esc(movedSpan(r.lines, one, year))}</td><td class="w">${esc(movedWho(r.lines))}</td></tr>${sheets}`;
+  }
+  function groupPart(M, d, g, i, one, year) {
+    const n = g.rows.length;
+    return `<tbody data-part="${esc(d.key)} ${g.kind}"><tr class="dept ${g.kind === "counted" ? "" : "more"}"><td>${esc(d.name)}${KIND[g.kind] ? ", " + KIND[g.kind] : ""} <small>${n} job${n === 1 ? "" : "s"}</small></td><td class="p num">${minus(g.total)}</td><td class="t"></td><td class="w"></td></tr>
+      ${g.rows.map(r => rowPart(M, r, jobName(M.jobs[r.job]), one, year)).join("")}</tbody>`;
+  }
+  function jobPart(M, job, year) {
+    const names = Object.fromEntries(M.departments.map(d => [d.key, d.name]));
+    return `<tbody data-part="${esc(job)}"><tr class="dept"><td>${jobName(M.jobs[job])}</td><td class="p"></td><td class="t"></td><td class="w"></td></tr>
+      ${movedJob(M, job).map(r => rowPart(M, r, `${esc(movedDay(r.day, year))} · <b>${esc(names[r.d])}</b>${KIND[r.k] ? ", " + (r.k === "adjusted" ? "manager adjustment" : KIND[r.k]) : ""}`, true, year)).join("")}</tbody>`;
+  }
+  function wireMoved() {
+    const m = S.mv, M = m.data, $ = (id) => document.getElementById(id), on = (id, ev, f) => { const el = $(id); if (el) el[ev] = f; };
+    if (!M) return;
+    on("mprev", "onclick", () => loadMoved(M.day_before)); on("mnext", "onclick", () => loadMoved(M.day_after));
+    on("mday", "onchange", (e) => { if (e.target.value && e.target.checkValidity()) loadMoved(e.target.value); });
+    const both = () => { const a = $("mfrom"), b = $("mto"); if (a.value && b.value && a.checkValidity() && b.checkValidity()) loadMoved(a.value, b.value); };      // a year half typed is not a day yet
+    on("mfrom", "onchange", both); on("mto", "onchange", both);
+    on("msince", "onclick", () => { m.range = true; loadMoved(M.start, M.today); });
+    on("magain", "onclick", () => loadMoved(M.from, M.to));
+    on("mq", "oninput", (e) => { m.q = e.target.value; m.open = new Set(); render(); });
+    app.querySelectorAll("[data-range]").forEach(b => b.onclick = () => { m.range = b.dataset.range === "1"; if (!m.range && M.from !== M.to) loadMoved(M.to); else render(); });
+    app.querySelectorAll("[data-row]").forEach(t => t.onclick = () => { const k = t.dataset.row; m.open.has(k) ? m.open.delete(k) : m.open.add(k); render(); });
+  }
+
   function viewDays() {
     const deps = S.report.departments || [];
     const rows = deps.map(d => {
@@ -246,7 +401,6 @@ if (typeof document !== "undefined") (function () {
   }
 
   function wire() {
-    tabsEl.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; store.set("tab", S.tab); render(); });
     app.querySelectorAll("[data-dept]").forEach(b => { b.onclick = (e) => { e.stopPropagation(); S.dept = b.dataset.dept; store.set("dept", S.dept); render(); }; b.closest("tr").onclick = b.onclick; });
     app.querySelectorAll("[data-weeks]").forEach(b => b.onclick = async () => {
       const n = Number(b.dataset.weeks); if (n === S.weeks) return;
@@ -275,13 +429,17 @@ if (typeof document !== "undefined") (function () {
   async function start(user) {
     const { data } = await db.from("profiles").select("*").eq("id", user.id).maybeSingle();
     S.me = { id: user.id, email: user.email, name: (data && data.full_name) || user.email, role: data && data.role };
-    render();
-    if (S.me.role === "manager" || S.me.role === "admin") { await load(); render(); }
+    if (S.me.role === "manager" || S.me.role === "admin") return show();
+    try { const v = await db.rpc("sees_moved"); S.viewer = !v.error && v.data === true; } catch (e) {}      // what_moved.sql decides; a database without it says no
+    if (!S.viewer) return render();
+    const back = document.querySelector("header a.back"); back.href = "status.html"; back.lastChild.textContent = "Job status";
+    document.querySelector("header h1").textContent = "What moved";
+    await loadMoved();
   }
   (async () => {
     const { data } = await db.auth.getSession();
     if (data && data.session) return start(data.session.user);
-    app.innerHTML = `<main><div class="signin"><h2>Sign in</h2><p class="sub">Use a manager's login.</p>
+    app.innerHTML = `<main><div class="signin"><h2>Sign in</h2><p class="sub">Use your office login.</p>
       <form id="f"><div class="form" style="grid-template-columns:1fr"><label>Email<input id="e" type="email" autocomplete="username" required></label>
         <label>Password<input id="p" type="password" autocomplete="current-password" required></label><button class="go" type="submit">Sign in</button></div></form>
       <div id="err" class="banner" style="margin-top:14px" hidden></div></div></main>`;

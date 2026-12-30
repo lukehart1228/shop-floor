@@ -161,8 +161,8 @@ async function session(browser, user) {
   s = await session(browser, users.luke); p = s.p;
   await p.goto(base.replace("office.html", "pace.html")); await p.waitForSelector("#tabs button", { timeout: 15000 });
   const dt = await p.$$eval("#tabs button", els => els.map(e => e.textContent.trim()));
-  ok("Data: one tab, Pace, and a Setup button", JSON.stringify(dt) === JSON.stringify(["Pace", "Setup"]), dt.join(", "));
-  await p.click('#tabs [data-tab="days"]'); await p.waitForTimeout(800);
+  ok("Data: Pace, What moved (29 Dec) and a Setup button", JSON.stringify(dt) === JSON.stringify(["Pace", "What moved", "Setup"]), dt.join(", "));
+  await p.click('#tabs [data-tab="days"]'); await p.waitForSelector(".schrow", { timeout: 20000 }).catch(() => {});
   ok("…Setup opens Working days", /Working days/.test(await p.innerText("main")));
   ok("No page errors on Data", !s.errs.length, s.errs.join(" | "));
   await s.ctx.close();

@@ -85,12 +85,13 @@ async function send(count) {   // files sent to the router as Drop a job's zip s
     if (r.error) throw new Error(JSON.stringify(r.error));
     const up = await L.storage.from("machine-files").upload(r.data.path, body, { contentType: "application/octet-stream" }); if (up.error) throw new Error(JSON.stringify(up.error));
     const st = await L.rpc("machine_file_stored", { p_id: r.data.id }); if (st.error) throw new Error(JSON.stringify(st.error));
-    made.push({ name: r.data.file_name, sha: sha(body), id: r.data.id }); }
+    made.push({ name: r.data.short_name || r.data.file_name, sha: sha(body), id: r.data.id }); }
   return made;
 }
 const card = (p) => p.textContent("#folderCard");
 const folder = (p) => p.evaluate(async () => { const out = {}; const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("homag", { create: true });
-  for await (const [k, h] of d.entries()) if (h.kind === "file") out[k] = [...new Uint8Array(await (await h.getFile()).arrayBuffer())]; return out; });
+  const walk = async (dir) => { for await (const [k, h] of dir.entries()) { if (h.kind === "directory") await walk(h); else out[k] = [...new Uint8Array(await (await h.getFile()).arrayBuffer())]; } };   // 28 Dec: each job has its own folder
+  await walk(d); return out; });
 async function getAndCheck(s, made, label) {
   const { p } = s;
   await p.waitForSelector("#getBtn:not([disabled])", { timeout: 9000 });

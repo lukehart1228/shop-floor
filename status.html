@@ -47,7 +47,7 @@
 <script src="sf-common.js"></script>
 <script>
 /* Connection settings, the key check, the device report and the Feedback button are in sf-common.js. */
-var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-29.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 (function () {
   const app = document.getElementById("app");
   const right = document.getElementById("right");
@@ -461,9 +461,11 @@ var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with
   async function start(user) {
     const { data } = await db.from("profiles").select("*").eq("id", user.id).maybeSingle();
     S.me = { id: user.id, email: user.email, name: (data && data.full_name) || user.email };
-    right.innerHTML = `<span class="who">${esc(S.me.name)}</span><span id="fbm"></span><button type="button" class="link" id="signout">Sign out</button>`;
+    right.innerHTML = `<span class="who">${esc(S.me.name)}</span><a id="moved" href="pace.html#moved" hidden>What moved</a><span id="fbm"></span><button type="button" class="link" id="signout">Sign out</button>`;
     if (!SF_EMBEDDED) sfFeedbackSetup({ db, page: "status", version: PAGE_VERSION, mount: "#fbm" });
     document.getElementById("signout").onclick = async () => { await db.auth.signOut(); location.reload(); };
+    // 29 Dec: whoever may open What moved (what_moved.sql: managers, and a login given it) gets the way there; anyone else, or a database without it, sees no link
+    if (data) Promise.resolve(db.rpc("sees_moved")).then(r => { if (!r.error && r.data === true) document.getElementById("moved").hidden = false; }).catch(() => {});
     if (!data) { app.innerHTML = `<div class="banner">This login can't look up jobs. Sign in with your own shop login.</div>`; return; }
     const h = decodeURIComponent((location.hash || "").slice(1));
     const hm = h.match(/^([A-Za-z]+-\d+)(?:\.(\d+))?$/);           // #PROJ-00451 opens the job; #PROJ-00451.3 its sheet 3

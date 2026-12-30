@@ -82,7 +82,7 @@
 <script src="sf-common.js"></script>
 <script src="sf-nest.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-26.5";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-28.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* The Homag router's and the Bend-Tech's computers (Chrome). Files sent from the Prototype lab wait here; Get files saves
    them into the folder chosen on this computer, checks each against its fingerprint, records the pickup, and clears the
@@ -158,7 +158,7 @@ if (typeof document !== "undefined") (function () {
     else if (!dir) h = `<h3>Where files go</h3><p>Choose the folder ${what}. You only do this once on this computer.</p><button class="go" id="pickBtn">Choose the folder</button>`;
     else if (perm === "denied") h = `<h3>Where files go</h3><div class="folder"><span>Folder: <b>${esc(dir.name)}</b></span><button class="go" id="pickBtn">Choose ${esc(dir.name)} again</button></div><p class="sub" style="margin:10px 0 0">Chrome has blocked saving into ${esc(dir.name)} on this computer, so Allow can’t ask. Press the button and pick the same folder; Chrome asks once more.</p>`;
     else if (perm !== "granted") h = `<h3>Where files go</h3><div class="folder"><span>Folder: <b>${esc(dir.name)}</b></span><button class="go" id="allowBtn">Allow saving into ${esc(dir.name)}</button><button class="link" id="pickBtn">Choose another</button></div><p class="sub">Chrome asks again after it’s been closed. Press Allow, then Allow on Chrome’s question.</p>`;
-    else h = `<div class="folder"><span>Files go into <b>${esc(dir.name)}</b>${SORTED[machine] ? `, sorted into <b>hundreds › job › item</b> folders` : ""}</span><button class="link" id="pickBtn">Choose another folder</button></div>${remembered ? "" : `<p class="sub" style="margin:10px 0 0">Chrome didn’t keep this choice, so it may ask for the folder again next time.</p>`}`;
+    else h = `<div class="folder"><span>Files go into <b>${esc(dir.name)}</b>${machine === "homag" ? `, each job’s in its own folder (<b>PROJ-00451</b>)` : `, sorted into <b>hundreds › job › item</b> folders`}</span><button class="link" id="pickBtn">Choose another folder</button></div>${remembered ? "" : `<p class="sub" style="margin:10px 0 0">Chrome didn’t keep this choice, so it may ask for the folder again next time.</p>`}`;
     $("folderCard").innerHTML = h;
     setTimeout(() => { if (machine === "bendtech" && nest.board && nest.tab === "nest") { if (folderReady() && !nest.busy) nestRefresh(); else renderNest(); } }, 0);   // 14 Dec: the Nest tab reads from this folder
     const pb = $("pickBtn"); if (pb) pb.onclick = async () => {
@@ -217,8 +217,12 @@ if (typeof document !== "undefined") (function () {
     $("foot").textContent = `Checked ${when(new Date())}. Machine files page ${PAGE_VERSION}.`;
   }
   const waiting = () => rows.filter(r => r.stored_at && !r.picked_up_at && !r.replaced_by && !r.cleared_at).sort((a, b) => String(a.uploaded_at).localeCompare(String(b.uploaded_at)));
+  // 28 Dec (Luke): on the router a program sits in its job's folder, so there it goes by its short name (router_names.sql):
+  // TB01-LEG.mpr. A file sent before that, or by a database without it, keeps the long one.
+  const nameOf = (r) => (machine === "homag" && canFolder && r.short_name) || r.file_name;
+  const shown = (r) => nameOf(r) === r.file_name ? r.file_name : `${r.project_id} › ${nameOf(r)}`;
   function line(r, tag) {
-    return `<li><span class="fname">${esc(r.file_name)}<span class="meta">${esc(r.project_id)} · ${esc(r.item_id)} · ${esc(r.part)} · revision ${r.rev} · ${size(r.size_bytes)} · sent ${esc(when(r.uploaded_at))}${r.note ? " · " + esc(r.note) : ""}</span></span>${tag || ""}</li>`;
+    return `<li><span class="fname">${esc(shown(r))}<span class="meta">${esc(r.project_id)} · ${esc(r.item_id)} · ${esc(r.part)} · revision ${r.rev} · ${size(r.size_bytes)} · sent ${esc(when(r.uploaded_at))}${r.note ? " · " + esc(r.note) : ""}</span></span>${tag || ""}</li>`;
   }
   function renderWaiting() {
     const w = waiting();
@@ -240,8 +244,8 @@ if (typeof document !== "undefined") (function () {
   }
 
   // ---------- where a file goes in the chosen folder ----------
-  // The Bend-Tech (Luke, 20 Oct): hundreds › job › item, e.g. 400s › PROJ-00451 › TA-02. The router: straight into the folder.
-  const SORTED = { bendtech: true, homag: false };
+  // The Bend-Tech (Luke, 20 Oct): hundreds › job › item, e.g. 400s › PROJ-00451 › TA-02. The router (Luke, 28 Dec): one folder
+  // per job, PROJ-00451. Programs already loose in the router's folder stay where they are.
   const safeName = (x) => String(x || "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "Item";
   function hundreds(project) { const n = parseInt(String(project).replace(/\D/g, ""), 10) || 0; return `${String(Math.floor(n / 100) * 100).padStart(3, "0")}s`; }
   async function projectFolder(parent, project, make = true) {
@@ -259,7 +263,7 @@ if (typeof document !== "undefined") (function () {
   }
   let savedWhere = "";
   async function folderFor(r) {
-    if (!SORTED[machine]) { savedWhere = dir.name; return { folder: dir, where: dir.name }; }
+    if (machine === "homag") { const [name, folder] = await projectFolder(dir, r.project_id); savedWhere = name; return { folder, where: name }; }
     const h = hundreds(r.project_id);
     const hd = await dir.getDirectoryHandle(h, { create: true });
     const [pname, pd] = await projectFolder(hd, r.project_id);
@@ -274,12 +278,14 @@ if (typeof document !== "undefined") (function () {
   // item folder into "Old revisions" inside it, so only the file to cut sits beside the item's other parts (on PROJ-00419 the
   // old Leg, Rail and Cross Member had to be deleted by hand so nobody cut them). Moved = copied, read back byte for byte, then
   // taken out of the item folder: nothing is thrown away. A file that isn't there (moved by hand, or saved elsewhere) is left
-  // alone. Folders are never made for it. The router's folder stays flat and is never touched.
+  // alone. Folders are never made for it. 28 Dec: the same on the router, in the job's folder; a program from before the job
+  // folders, loose in the router's folder, is left where it is.
   const OLD = "Old revisions";
   const notThere = (e) => e && (e.name === "NotFoundError" || e.name === "TypeMismatchError");
   const sameBytes = (a, b) => { if (a.byteLength !== b.byteLength) return false; for (let i = 0; i < a.byteLength; i++) if (a[i] !== b[i]) return false; return true; };
   async function existingItemFolder(r) {
     try {
+      if (machine === "homag") { const [name, folder] = await projectFolder(dir, r.project_id, false); return folder ? { folder, where: name } : null; }
       const h = hundreds(r.project_id), hd = await dir.getDirectoryHandle(h);
       const [pname, pd] = await projectFolder(hd, r.project_id, false);
       if (!pd) return null;
@@ -304,7 +310,7 @@ if (typeof document !== "undefined") (function () {
     }
   }
   async function tidyOld() {
-    if (!canFolder || !dir || !SORTED[machine] || perm === "denied" || perm === "prompt") return [];
+    if (!canFolder || !dir || perm === "denied" || perm === "prompt") return [];
     const newest = new Map(), out = [];
     for (const r of rows) { const k = [r.project_id, r.item_id, r.part].join("|"); if (r.stored_at && (!newest.has(k) || r.rev > newest.get(k).rev)) newest.set(k, r); }
     for (const r of rows) {
@@ -313,10 +319,10 @@ if (typeof document !== "undefined") (function () {
       if (!n || n.id === r.id || !n.picked_up_at) continue;          // the newer revision isn't on this computer yet: the old one stays put
       try {
         const at = await existingItemFolder(r);
-        if (at && await moveToOld(at.folder, r.file_name))
-          out.push(`<li><span class="fname">${esc(r.file_name)}<span class="meta">Revision ${r.rev}, replaced by revision ${n.rev}</span></span><span class="tag ok">Moved into ${esc(at.where)} › ${OLD}</span></li>`);
+        if (at && await moveToOld(at.folder, nameOf(r)))
+          out.push(`<li><span class="fname">${esc(shown(r))}<span class="meta">Revision ${r.rev}, replaced by revision ${n.rev}</span></span><span class="tag ok">Moved into ${esc(at.where)} › ${OLD}</span></li>`);
       } catch (e) {
-        out.push(`<li><span class="fname">${esc(r.file_name)}<span class="meta">Replaced by revision ${n.rev}, but not moved: ${esc(e.message || e)}. Don’t use it.</span></span><span class="tag warn">Not moved</span></li>`);
+        out.push(`<li><span class="fname">${esc(shown(r))}<span class="meta">Replaced by revision ${n.rev}, but not moved: ${esc(e.message || e)}. Don’t use it.</span></span><span class="tag warn">Not moved</span></li>`);
       }
     }
     return out;
@@ -339,7 +345,7 @@ if (typeof document !== "undefined") (function () {
           if (now !== NO_ANSWER && now !== "granted") { perm = now === "denied" ? "denied" : "prompt"; renderFolder();
             throw new Error(perm === "denied" ? "Chrome has blocked the folder: in the box above, choose it again, then Get files" : "Chrome needs permission for the folder again: press Allow in the box above, then Get files"); }
           const { folder, where } = await folderFor(r);
-          const fh = await folder.getFileHandle(r.file_name, { create: true });
+          const fh = await folder.getFileHandle(nameOf(r), { create: true });
           const w = await fh.createWritable(); await w.write(buf); await w.close();
           const back = await (await fh.getFile()).arrayBuffer();
           if (hex(await crypto.subtle.digest("SHA-256", back)) !== r.sha256) throw new Error("the copy in the folder doesn’t match. Try again");
@@ -350,9 +356,9 @@ if (typeof document !== "undefined") (function () {
         if (pk.error) throw new Error("it’s saved, but the app couldn’t record that (" + friendly(pk.error) + "). It will show again; Get files once more");
         const rm = await db.storage.from("machine-files").remove([r.path]);
         if (!rm.error) await db.rpc("machine_file_cleared", { p_id: r.id });
-        out.push(`<li><span class="fname">${esc(r.file_name)}</span><span class="tag ok">${canFolder ? "Saved into " + esc(savedWhere) : "In Downloads"}</span></li>`);
+        out.push(`<li><span class="fname">${esc(nameOf(r))}</span><span class="tag ok">${canFolder ? "Saved into " + esc(savedWhere) : "In Downloads"}</span></li>`);
       } catch (e) {
-        out.push(`<li><span class="fname">${esc(r.file_name)}<span class="meta">Not got: ${esc(e.message || e)}.</span></span><span class="tag warn">Not got</span></li>`);
+        out.push(`<li><span class="fname">${esc(shown(r))}<span class="meta">Not got: ${esc(e.message || e)}.</span></span><span class="tag warn">Not got</span></li>`);
         if (perm !== "granted") break;
       }
     }

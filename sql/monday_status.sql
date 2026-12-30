@@ -35,6 +35,10 @@
 --     select monday_status_switch('off');
 -- In 'auto' these still wait for a manager: a step back, a status someone
 -- changed in Monday by hand, and No Metal.
+--   * Each of the four statuses keeps to its own column (29 Dec, R-37): one
+--     pointed at Assembly/QC's, Handed Off's, Phase's or another status's
+--     column is never asked about and never sent, Operations says so, and
+--     select set_monday_column() refuses to point one there.
 -- Replaces nothing. Reads the counts, sends and Arrow items; changes none.
 -- Needs which_database.sql, metal_cut.sql. Ends with check_monday_status().
 -- =====================================================================
@@ -79,6 +83,45 @@ language sql immutable set search_path = public as $$
     when 'assembly_qc:not ready' then 0 when 'assembly_qc:ready to be started' then 1 when 'assembly_qc:working on it' then 2
   end;
 $$;
+
+-- Whose column an id is, if it isn't p_key's to use; null when it's fine (29 Dec, R-37). The Orders board's six are known by their ids
+-- (read off the board 29 Dec), so two statuses swapped, or Assembly/QC not set at all, is caught too, not only two on the same column.
+-- A column deleted and made again in Monday has a new id: setup_monday_columns() finds it by its title as before.
+create or replace function monday_status_column_owner(p_key text, p_column_id text) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select b.what from (values ('phase', 'Phase', 'color_mkwqppkb'), ('handed_off', 'Handed Off', 'color_mkvy4cw1'), ('wood', 'Wood Status', 'color_mkxk9za2'),
+                                ('metal', 'Metal Status', 'color_mkvyy10r'), ('full_custom', 'Full Custom Status', 'color_mkvyr1dj'),
+                                ('assembly_qc', 'Assembly/QC Status', 'color_mkvyd9kh')) b(key, what, id)
+      where b.id = btrim(p_column_id) and b.key <> p_key),
+    (select mc.what from monday_columns mc where mc.key <> p_key and mc.column_id = btrim(p_column_id) order by mc.sort_order limit 1));
+$$;
+
+-- What's wrong with where a status is pointed, in words; null when nothing is.
+create or replace function monday_status_column_problem(p_key text) returns text
+language sql stable security definer set search_path = public as $$
+  select format('%s is pointed at the %s column in Monday', mc.what, monday_status_column_owner(mc.key, mc.column_id))
+    from monday_columns mc where mc.key = p_key and monday_status_column_owner(mc.key, mc.column_id) is not null;
+$$;
+
+-- select set_monday_column() (office.sql) refuses such a slip as it's typed. setup_monday_columns() goes by the titles and isn't held up.
+create or replace function monday_status_column_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_owner text;
+begin
+  if new.found_by = 'by hand' and new.column_id is distinct from old.column_id then
+    v_owner := monday_status_column_owner(new.key, new.column_id);
+    if v_owner is not null then
+      raise exception 'Nothing was changed. % is the % column in Monday, so % can''t use it.', new.column_id, v_owner, new.what
+        using hint = 'Check the column id. If the other status is the one set wrong, put that one right first.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists monday_status_own_column on monday_columns;
+create trigger monday_status_own_column before update on monday_columns for each row execute function monday_status_column_guard();
+revoke all on function monday_status_column_owner(text, text), monday_status_column_problem(text), monday_status_column_guard() from public, anon, authenticated;
 
 
 -- ---------------------------------------------------------------------
@@ -271,6 +314,7 @@ language sql stable security definer set search_path = public as $$
       join jobs j on j.id = n.job_id
       join monday_columns mc on mc.key = n.column_key and mc.column_id is not null
      where j.monday_stages ? n.column_key
+       and mc.key in (select k.key from monday_columns k where monday_status_column_problem(k.key) is null)   -- one on the wrong column: monday_status_list() says so
        and monday_status_allowed(n.column_key, n.label)
        and (mc.labels = '[]'::jsonb or mc.labels ? n.label)              -- a label the board no longer has: monday_status_list() says so
   ),
@@ -368,6 +412,12 @@ begin
     return format('Test: %s would have been sent. Nothing was.', n);
   end if;
 
+  -- a status pointed at another's column goes nowhere, before Monday is even read (29 Dec, R-37)
+  update monday_status_changes c set state = 'failed', tries = tries + 1, last_error = monday_status_column_problem(c.column_key) || ', so nothing was sent.'
+   where c.state = 'approved' and monday_status_column_problem(c.column_key) is not null;
+  get diagnostics n_bad = row_count;
+  if not exists (select 1 from monday_status_changes where state = 'approved') then return format('0 sent, %s not sent: pointed at the wrong column.', n_bad); end if;
+
   select string_agg(distinct j.monday_item_id::text, ',') into v_ids
     from (select c.job_id from monday_status_changes c where c.state = 'approved' order by c.decided_at limit 50) x join jobs j on j.id = x.job_id;
   select string_agg(to_json(column_id)::text, ',') into v_cols
@@ -413,7 +463,8 @@ begin
     end if;
 
     begin
-      if r.column_key not in ('wood', 'metal', 'full_custom', 'assembly_qc') or not monday_status_allowed(r.column_key, r.to_label) or r.column_id is null or r.column_id = c_phase then
+      if r.column_key not in ('wood', 'metal', 'full_custom', 'assembly_qc') or not monday_status_allowed(r.column_key, r.to_label) or r.column_id is null or r.column_id = c_phase
+         or monday_status_column_owner(r.column_key, r.column_id) is not null then
         raise exception 'This isn''t something the app may write.';
       end if;
       declare v_reply jsonb; v_got text; begin
@@ -482,7 +533,9 @@ begin
     'mode', v_mode, 'site', which_database(),
     'last_run_at', (select last_run_at from monday_status_state where id),
     'stale', not exists (select 1 from monday_sync_log where ok and run_at > now() - interval '60 minutes'),
-    'missing', coalesce((select jsonb_agg(format('%s has no "%s" label in Monday any more', mc.what, l.label) order by mc.sort_order)
+    'missing', coalesce((select jsonb_agg(monday_status_column_problem(mc.key) order by mc.sort_order) from monday_columns mc
+                          where mc.key <> 'handed_off' and monday_status_column_problem(mc.key) is not null), '[]'::jsonb)
+            || coalesce((select jsonb_agg(format('%s has no "%s" label in Monday any more', mc.what, l.label) order by mc.sort_order)
                            from (select distinct column_key, label from monday_status_now()) l join monday_columns mc on mc.key = l.column_key
                           where mc.column_id is not null and mc.labels <> '[]'::jsonb and not mc.labels ? l.label), '[]'::jsonb),
     'open', coalesce((
@@ -585,6 +638,7 @@ declare
   nobody uuid := '00000000-0000-4000-8000-00000000d743';
   jid   uuid[] := '{}'; v_job uuid; v_wo uuid; v_sh uuid;
   ok boolean; msg text; n int; m int; txt text; t2 text; r jsonb; ids uuid[]; one uuid;
+  real_cols text; own text;                                  -- line 10
   dead  constant text := 'http://127.0.0.1:9/';             -- nothing listens there: a try to reach Monday would say so
 begin
   -- ---- 1: the fixed list ---------------------------------------------------------------------------
@@ -613,6 +667,10 @@ begin
    where table_schema = 'public' and table_name in ('monday_status_state', 'monday_status_changes') and grantee in ('anon', 'authenticated') and privilege_type <> 'SELECT';
   res := res || check_row(2, 'No login can switch it, run it or reach Monday through it: a page has only the list and a manager''s answer, and writes to neither table', n = 0 and m = 0,
                           format('%s function grants (%s), %s table grants. Run monday_status.sql again.', n, coalesce(txt, 'none'), m));
+
+  -- for line 10: where the four are pointed now, before anything is tried
+  select string_agg(monday_status_column_problem(key), '; ' order by sort_order) into real_cols from monday_columns where key <> 'handed_off';
+  own := 'It wasn''t reached.';
 
   begin    -- everything below is undone at the end
     insert into auth.users (id, email) values (mgr, 'check-ms-m@example.com'), (sup, 'check-ms-s@example.com'), (nobody, 'check-ms-n@example.com');
@@ -715,6 +773,22 @@ begin
       ok := false; msg := concat_ws(' ', msg, format('By itself: %s at once, then %s; still waiting: %s.', n, coalesce(txt, 'none'), coalesce(t2, 'none'))); end if;
     res := res || check_row(8, 'Left alone isn''t asked again until something changes; one Monday caught up with goes; by itself, only plain steps forward that have stood a few minutes', ok, msg);
 
+    -- ---- for line 10: each to its own column ----------------------------------------------------------------------
+    own := null; update monday_status_state set mode = 'approve' where id;
+    foreach txt in array array['color_mkvyd9kh', 'color_mkvy4cw1', 'color_mkwqppkb', 'check_metal'] loop
+      begin perform set_monday_column('wood', txt); own := concat_ws(' ', own, format('set_monday_column() pointed Wood Status at %s.', txt));
+      exception when raise_exception then null; end;
+    end loop;
+    begin perform set_monday_column('wood', 'check_wood_2'); perform set_monday_column('assembly_qc', 'color_mkvyd9kh');
+    exception when others then own := concat_ws(' ', own, 'set_monday_column() refused a column that was free: ' || sqlerrm); end;
+    if exists (select 1 from monday_columns where key <> 'handed_off' and monday_status_column_problem(key) is not null) then own := concat_ws(' ', own, 'A status on its own column was called wrong.'); end if;
+    if not exists (select 1 from monday_status_wanted() w where w.job_id = jid[3] and w.column_key = 'wood') then own := concat_ws(' ', own, 'Wood wasn''t asked on its own column.'); end if;
+    update monday_columns set column_id = null, found_by = null where key = 'assembly_qc';                                       -- the slip got in some other way, Assembly/QC's own not set
+    update monday_columns set column_id = 'color_mkvyd9kh', found_by = 'setup' where key = 'wood';
+    if exists (select 1 from monday_status_wanted() w where w.column_key = 'wood') then own := concat_ws(' ', own, 'Wood Status on Assembly/QC''s column was still asked.'); end if;
+    if monday_status_column_owner('assembly_qc', 'color_mkxk9za2') is distinct from 'Wood Status' then own := concat_ws(' ', own, 'Two statuses swapped would pass.'); end if;
+    if not coalesce((monday_status_list() ->> 'missing') like '%Wood Status is pointed at the Assembly/QC Status column%', false) then own := concat_ws(' ', own, 'Operations wouldn''t say so.'); end if;
+
     raise exception using errcode = 'P0001', message = '__check_monday_status_undo__';
   exception when others then
     begin execute 'reset role'; exception when others then null; end;
@@ -728,6 +802,10 @@ begin
   select count(*) into n from cron.job where jobname = 'shop-floor-monday-status' and schedule = '3-59/5 * * * *' and active;
   ok := n = 1 or (not exists (select 1 from cron.job) and not exists (select 1 from vault.decrypted_secrets where name = 'monday_token'));
   res := res || check_row(9, 'Its timer is there, every five minutes', ok, 'Run monday_status.sql again: it sets the timer.');
+
+  -- ---- 10: each to its own column (tried above, inside the undo) ------------------------------------------------
+  res := res || check_row(10, 'Each status keeps to its own Monday column: one pointed at Assembly/QC''s, Handed Off''s, Phase''s or another''s is refused, never asked and never sent', own is null and real_cols is null,
+                          concat_ws(' ', real_cols || ' now. Tell Claude in a chat; that status isn''t sent meanwhile.', own));
   return query select (x->>'step')::int, x->>'name', x->>'result', x->>'msg' from jsonb_array_elements(res) x;
 end;
 $$;

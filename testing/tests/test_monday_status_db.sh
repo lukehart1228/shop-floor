@@ -6,6 +6,8 @@
 #   - Monday down, slow to answer yes, or refusing the login: kept and retried, then shown as not sent, in words, and Try again
 #   - the real run_monday_sync() after a write reads the same back, so nothing is asked twice
 #   - by itself ('auto'), off, a wrong column id pointed at Phase, a supervisor, no login
+#   - a status pointed at Assembly/QC's column (R-37, 29 Dec): set_monday_column() refuses it; got in another way, swapped, or with
+#     Assembly/QC's own not set, approved before or after, by itself: Done never lands there, and Operations says so
 #   - a database marked test never calls Monday at all, whatever the address
 #   - on the old database the file runs twice, whats_installed() all PASS; each line of check_monday_status() shown to fail
 # Needs sync_base_old and sync_base_new (with the file). F=<the file>.
@@ -95,12 +97,37 @@ g mode -d m=401 >/dev/null; count PROJ-00418 4 sanding 3; $P -c "select 1" >/dev
 
 # ---- never the wrong thing
 for s in 4 5 6 7 8 9; do q=$($P -c "select sp.qty_required from sheet_progress sp join sheets s on s.id = sp.sheet_id join work_orders w on w.id = s.work_order_id join jobs j on j.id = w.job_id where j.project_id = 'PROJ-00418' and s.sheet_number = $s and sp.department = 'sanding'"); count PROJ-00418 $s sanding $q; done
-g reset >/dev/null; run >/dev/null; $P -c "select set_monday_column('wood', '$PHASE')" >/dev/null; ok1 PROJ-00418 wood >/dev/null; run >/dev/null
+# (29 Dec, R-37) set_monday_column() refuses the slip; point() is the same slip got in some other way, after the approval
+slip=0; for c in $PHASE $QC $METAL $FC color_mkvy4cw1; do $P -c "select set_monday_column('wood', '$c')" 2>&1 | grep -q "Nothing was changed. $c is the .* column in Monday, so Wood Status can't use it" && slip=$((slip+1)); done
+is "set_monday_column() refuses to point Wood Status at Phase's, Assembly/QC's, Metal's, Full Custom's or Handed Off's column, in words, and leaves it where it was" "$slip/$($P -c "select column_id from monday_columns where key = 'wood'")" "5/$WOOD"
+point() { $P -c "update monday_columns set column_id = $2, found_by = 'setup' where key = '$1'" >/dev/null; }
+says() { as $LUKE "select monday_status_list() ->> 'missing'"; }
+g reset >/dev/null; run >/dev/null; ok1 PROJ-00418 wood >/dev/null; point wood "'$PHASE'"; run >/dev/null
 is "Wood Status pointed at Phase's column by mistake: refused, nothing written" "$(g writes)/$(g get -d id=$J418 -d col=$PHASE)" "/In Production"
-$P -c "select setup_monday_columns('$W/')" -c "select set_monday_column('wood', '$WOOD')" >/dev/null 2>&1; sync >/dev/null; run >/dev/null; ok1 PROJ-00418 wood >/dev/null; run >/dev/null
+point wood "'$WOOD'"; $P -c "select set_monday_column('wood', '$WOOD')" >/dev/null 2>&1; sync >/dev/null; run >/dev/null; ok1 PROJ-00418 wood >/dev/null; run >/dev/null
 is "…pointed back, Finishing goes" "$(g writes)" "$J418 $WOOD Finishing"
 # every Assembly / QC piece counted: Working on it, never Done
 $P -c "update sheet_progress sp set qty_done = qty_required from sheets s join work_orders w on w.id = s.work_order_id join jobs j on j.id = w.job_id where s.id = sp.sheet_id and j.project_id = 'PROJ-00099'" >/dev/null
+# R-37: every wood piece counted, so Wood's label is Done, the one Assembly/QC's column must never get. Three ways to be wrong; Assembly/QC reads Not ready, as Wood would
+qcwas=$(g get -d id=$J099 -d col=$QC); g reset >/dev/null
+wrong() { # wrong <what> <approve before the slip or after: before|after>; the slip itself is slip_in
+  run >/dev/null; [ $2 = before ] && { ok1 PROJ-00099 wood >/dev/null; slip_in; } || { slip_in; sync >/dev/null; }
+  run >/dev/null; said=$(says); as $LUKE "select monday_status_decide((select array_agg((e ->> 'id')::uuid) from jsonb_array_elements(monday_status_list() -> 'open') e where e ->> 'what' in ('Wood Status', 'Assembly/QC Status')), true)" >/dev/null 2>&1
+  $P -c "select monday_status_send('$W/')" >/dev/null; run >/dev/null
+  is "$1: nothing written to it, Done never lands there, and Operations says so" "$(g writes)/$(g get -d id=$J099 -d col=$QC)/$(echo "$said" | grep -c "Wood Status is pointed at the Assembly/QC Status column in Monday")" "/$qcwas/1"
+  point wood "'$WOOD'"; point assembly_qc "'$QC'"; g set -d id=$J099 -d col=$QC --data-urlencode "val=$qcwas" >/dev/null; sync >/dev/null; g reset >/dev/null; }
+slip_in() { point wood "'$QC'"; }
+wrong "Wood Status on Assembly/QC's column, approved just before the slip" before
+wrong "Wood Status on Assembly/QC's column, the list worked out after the slip" after
+slip_in() { point assembly_qc null; point wood "'$QC'"; }
+wrong "…with Assembly/QC's own column not set" after
+slip_in() { point wood "'$QC'"; point assembly_qc "'$WOOD'"; }
+wrong "…with the two swapped" after
+slip_in() { point wood "'$QC'"; $P -c "select monday_status_switch('auto')" >/dev/null; run >/dev/null; $P -c "update monday_status_changes set proposed_at = now() - interval '9 minutes' where state = 'waiting'" >/dev/null; }
+wrong "…and by itself" after; $P -c "select monday_status_switch('approve')" >/dev/null; run >/dev/null
+is "Every status back on its own column: Operations has nothing to say" "$(says)" "[]"
+$P -c "select * from setup_monday_columns('$W/')" 2>/dev/null | grep -c "PASS" > /tmp/ms_setup_n
+is "setup_monday_columns() still finds all five by their titles, the slip guard not in its way" "$(cat /tmp/ms_setup_n)" 5
 g reset >/dev/null; run >/dev/null; as $LUKE "select monday_status_decide((select array_agg((e ->> 'id')::uuid) from jsonb_array_elements(monday_status_list() -> 'open') e where e ->> 'project_id' = 'PROJ-00099'), true)" >/dev/null; run >/dev/null
 is "A job with every piece through QC: Wood goes to Done, Assembly/QC only to Working on it" "$(g writes | sort)" "$(printf "$J099 $QC Working on it\n$J099 $WOOD Done" | sort)"
 g set -d id=$J099 -d col=$QC -d val=Done >/dev/null; sync >/dev/null; run >/dev/null
@@ -135,7 +162,7 @@ is "…and the same change isn't asked again" "$(open)" "501 wood: Finishing>San
 TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null
 if [ "$($P -c "select to_regprocedure('monday_status_run(text)') is null")" = t ]; then
   for i in 1 2; do $PG -1 -v ON_ERROR_STOP=1 -d sync -f $F > /tmp/ms_old$i 2>&1 || fail "paste $i on the old database: $(grep ERROR /tmp/ms_old$i | head -1)"; done
-  is "On the old database the file runs twice, its check full, every file still installed" "$(grep -c '|PASS|' /tmp/ms_old2)/$(grep -c '|FAIL|' /tmp/ms_old2)/$($P -c "select count(*) from whats_installed() w where w::text like '%FAIL%'")" "9/0/0"
+  is "On the old database the file runs twice, its check full, every file still installed" "$(grep -c '|PASS|' /tmp/ms_old2)/$(grep -c '|FAIL|' /tmp/ms_old2)/$($P -c "select count(*) from whats_installed() w where w::text like '%FAIL%'")" "10/0/0"
 else echo "SKIP On the old database the file runs twice: it's live now (shown 21 Dec 2026)"; fi
 TEMPLATE=sync_base_new bash $B/fresh.sh >/dev/null
 brk() { # brk <line> <what> <sql>: in one undone transaction, break it and read which lines fail
@@ -156,4 +183,9 @@ brk 7 "the test database isn't held back" "$(def monday_status_send | sed "s/if 
 brk 8 "one left alone is asked again" "$(def monday_status_refresh | sed "s/c.state in ('left', 'tried')/false/; s/^\$function\$\$/\$function\$;/")"
 brk 8 "by itself takes the ones to look at" "$(def monday_status_refresh | sed "s/ and kind = 'forward'//; s/^\$function\$\$/\$function\$;/")"
 brk 9 "its timer is missing on a database with a Monday token" "select vault.create_secret('x', 'monday_token'); select cron.unschedule(jobname) from cron.job where jobname = 'shop-floor-monday-status';"
+brk 10 "a status may use another's column" "create or replace function monday_status_column_owner(p_key text, p_column_id text) returns text language sql stable as 'select null::text';"
+brk 10 "only two on the same column are caught" "$(def monday_status_column_owner | sed "s/where b.id = btrim/where false and b.id = btrim/; s/^\$function\$\$/\$function\$;/")"
+brk 10 "set_monday_column() lets the slip in" "drop trigger monday_status_own_column on monday_columns;"
+brk 10 "it's asked all the same" "$(def monday_status_wanted | sed "s/ and mc.key in (select k.key from monday_columns k where .* is null)//; s/^\$function\$\$/\$function\$;/")"
+brk 10 "one is pointed wrong right now" "update monday_columns set column_id = '$QC', found_by = 'setup' where key = 'wood';"
 [ -n "$BOARD_PID" ] && kill $BOARD_PID 2>/dev/null; true

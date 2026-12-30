@@ -260,7 +260,7 @@ async function tapAt(p, pt, dx = 0, dy = 0) { const s = await p.evaluate((pt) =>
   const box = await ep.evaluate(() => ({ min: window.SF3D.viewer().state.view.min, max: window.SF3D.viewer().state.view.max }));
   const [x0, y0, z0] = box.min, [x1, y1, z1] = box.max;
   await ep.click('[data-d3t="measure"]'); await sleep(200);
-  ok("Measure: the hint says to tap a corner", /Tap a corner or edge to start measuring/.test(await ep.innerText(".d3-hint")) && (await viewerState(ep)).measuring);
+  ok("Measure: the hint says to tap a corner", /Tap a corner, an edge, a middle or a hole’s centre/.test(await ep.innerText(".d3-hint")) && (await viewerState(ep)).measuring);
   const outward = await ep.evaluate(([a, c]) => { const V = window.SF3D.viewer(), s = V.screenOf(a), m = V.screenOf(c), d = Math.hypot(s.x - m.x, s.y - m.y); return [(s.x - m.x) / d * 7, (s.y - m.y) / d * 7]; },
     [[x1, y0, z1], [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]]);
   await tapAt(ep, [x1, y0, z1], outward[0], outward[1]);
@@ -276,9 +276,9 @@ async function tapAt(p, pt, dx = 0, dy = 0) { const s = await p.evaluate((pt) =>
   vs = await viewerState(ep);
   ok("A tap right on the corner hidden behind the cube never picks it: no point, and it says that corner is on the far side", vs.pts.length === 0
      && /That corner is on the far side\. Turn the model to see it\./.test(await ep.innerText(".d3-note")), JSON.stringify(vs.pts));
-  await tapAt(ep, [x1, (y0 + y1) / 2, (z0 + z1) / 2], 0, 0); await tapAt(ep, [x1, y1, z1], 0, 0);
+  await tapAt(ep, [x1, y0 + (y1 - y0) * 0.68, z0 + (z1 - z0) * 0.6], 0, 0); await tapAt(ep, [x1, y1, z1], 0, 0);      // 28 Dec: off its middle, which is a point of its own now
   vs = await viewerState(ep);
-  ok("A tap in the middle of a face, nothing in reach, takes the point on the surface, and the measurement says it's approximate", vs.pts.length === 2 && vs.pts[0].loose
+  ok("A tap out on a face, nothing in reach, takes the point on the surface, and the measurement says it's approximate", vs.pts.length === 2 && vs.pts[0].loose
      && /approximate/.test(await ep.innerText(".d3-meas")), JSON.stringify(vs.pts));
   await ep.click('[data-d3t="clear"]'); await sleep(150);
   await tapAt(ep, [x1, y0 + (y1 - y0) * 0.4, z1], 3, 0);
