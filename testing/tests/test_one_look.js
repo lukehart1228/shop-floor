@@ -39,6 +39,7 @@ for (const p of PAGES) {      // (.po is the Arrow PO, shown on screen as it pri
   for (const r of list) {
     if (/:root/.test(r.sel)) bad.colour.push(":root");
     for (const d of r.body.split(";")) { const i = d.indexOf(":"); if (i < 0) continue; const k = d.slice(0, i).trim(), v = d.slice(i + 1).trim();
+      if (p === "office" && r.sel === ".cell.late" && /^--late(-bg)?$/.test(k)) continue;      // 30 Dec (Luke): the one red, on Operations' next 90 days, seen only by managers
       const raw = v.replace(/var\(--[\w-]+\)/g, "").replace(/rgba\((24,\s*29,\s*46|255,\s*255,\s*255),\s*[\d.]+\)/g, "").match(/#[0-9a-f]{3,8}\b|\brgba?\([^)]*\)|\b(?:white|black|red|gr[ae]y|orange|teal)\b/i); if (raw && !/url\(/.test(v)) bad.colour.push(`${r.sel.slice(0, 40)} ${raw[0]}`);
       if (k === "font-family" && !/var\(--font\)|inherit/.test(v)) bad.font.push(r.sel.slice(0, 40));
       if (k === "font-size" && !/var\(--t\d\)|inherit|^0$|em$/.test(v)) bad.size.push(`${r.sel.slice(0, 36)} ${v}`);

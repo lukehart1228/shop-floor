@@ -123,7 +123,7 @@ run test_site_block        none  OUT=$P LIVEREPO=$REPO -- node test_site_block.j
 # 4 Nov: test_same sets the top bar and tab strip aside and skips Arrow: Arrow left Metal's, Assembly's and Delivery's tabs for its own department
 if ! cmp -s $P/index.html $REPO/index.html; then run test_same seed NEWPAGE=$P/index.html HEADER=ignore NAV=ignore SKIP_TABS=arrow -- node test_same.js; else want test_same && row test_same skipped "the tablet page is live's"; fi
 run test_nothing_lost      seed  OUT=$P LIVE=$REPO -- node test_nothing_lost.js   # 26 Dec: every control, database call, tab and screen of the pages before is on the new ones
-run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore METALCUT=ignore HOLIDAYS=ignore PIPELINE=ignore MOVED=ignore WAITS=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 14 Dec: Metal-Cut in the office's department lists; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
+run test_same_office       seed  OUT=$P PHOTOSPACE=ignore ARROWPOS=ignore NAMES=ignore EXPORT=ignore BUYING=ignore OFFICE11=ignore JOBS11=ignore METALCUT=ignore HOLIDAYS=ignore PIPELINE=ignore MOVED=ignore WAITS=ignore LATE=ignore -- node test_same_office.js   # 31 Oct: the Photos tab changed on purpose; 1 Nov: the Arrow POs panel; 14 Dec: Metal-Cut in the office's department lists; 4 Nov: the office names, and Inventory's Export counts; 11 Nov: Arrow onto Operations, Setup's order, Data's Setup button
 run test_feedback          seed  OUT=$P -- node test_feedback.js
 run test_feedback_close    seed  OUT=$P -- node test_feedback_close.js
 run test_trip_types        seed  OUT=$P -- node test_trip_types.js
@@ -150,6 +150,7 @@ fi
 if in_group browser1; then
 run test_office_sections   seed  OUT=$P $PW -- node test_office_sections.js
 run test_ops_order         seed  OUT=$P $PW -- node test_ops_order.js   # 28 Dec: Operations leads with handoffs and metal by days left, then Arrow, then supplies; Purchasing's number in the menu
+run test_late_red          seed  OUT=$P $PW -- node test_late_red.js   # 30 Dec: Operations' next 90 days, a department past its done-by date in brick red
 run test_menu_waits        seed  OUT=$P $PW -- node test_menu_waits.js   # 30 Dec: the orange numbers of the office's menu, page by page
 run test_floor_waits       seed  OUT=$P $PW -- node test_floor_waits.js   # 30 Dec: the floor's: Issues answered, a department not open, Metal-Cut's Files, the Homag's page and browser tab
 run test_pipeline_page     seed  OUT=$P $PW -- bash -c "node test_pipeline_page.js; TEMPLATE=sync_base_old bash $B/fresh.sh >/dev/null 2>&1; OLDDB=1 node test_pipeline_page.js"   # 29 Dec: the pipeline at the bottom of Operations: the PCS reader, the two tables, Read again; the page on the database before the file

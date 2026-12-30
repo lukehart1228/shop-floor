@@ -60,6 +60,8 @@
   .jt .dt{white-space:nowrap; font-weight:600} .jt .dt small{font-weight:400; color:var(--sub)}
   .jt .jn{max-width:0; width:42%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .jt .jn button{max-width:100%; overflow:hidden; text-overflow:ellipsis; padding:0; border:0; background:none; text-align:left} .jt .pid{margin-right:6px}
   .cell{display:grid; grid-template-columns:minmax(26px,1fr) auto; gap:7px; align-items:center; min-width:76px; font-size:var(--t1); color:var(--sub)} .cell .bar{height:8px} .cell.none{color:var(--gray)} .cell.sum{color:var(--sub)}
+  /* 30 Dec (Luke): the one red in the app, on Operations' next 90 days only, which only managers see: a department past its done-by date with pieces still to do */
+  .cell.late{--late:#A8403A; --late-bg:#F0D3CB; color:var(--late); font-weight:700} .cell.late .bar{background:var(--late-bg)} .cell.late .bar i{background:var(--late)}
   .jobsearch{display:flex; align-items:center; gap:10px; width:min(520px,100%); min-height:var(--h); padding:0 14px; border:1px solid var(--edge); border-radius:var(--r2); background:var(--white); color:var(--sub)} .jobsearch:focus-within{outline:3px solid var(--orange); outline-offset:1px}
   .jobsearch input{flex:1; min-width:0; min-height:40px; border:0; outline:0; background:none; color:var(--ink)} .jobsearch svg.ic{width:20px; height:20px}
 
@@ -1146,7 +1148,7 @@ function normProject(text) {
 
 /* ---- the screen ---- */
 /* ---- this build (25 Sep): menu, sync alert, find a job, the job page ---- */
-const OFFICE_VERSION = "2026-12-30.1";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
+const OFFICE_VERSION = "2026-12-30.2";   // bump with every change (it shows in the ☰ menu and in select * from devices();)
 const SYNC_ALERT_MINUTES = 60;
 
 // Is the Monday sync healthy? last = the newest log row, good = the newest row that worked.
@@ -1578,13 +1580,15 @@ if (typeof document !== "undefined") (function () {
         <button data-menu="1" aria-expanded="${!!S.menu}">${ic("menu")}<span>More</span>${under ? `<span class="badge dot" role="img" aria-label="something is waiting there"></span>` : ""}</button></nav>` : ""}`;
   }
 
-  /** Jobs as a table, a bar for every department that has them (26 Dec): Operations' next 90 days, and the Jobs page. */
-  function jobTable(list, first = false) {
+  /** Jobs as a table, a bar for every department that has them (26 Dec): Operations' next 90 days, and the Jobs page.
+   *  red (30 Dec, the next 90 days only): a department past its own done-by date with pieces still to do is brick red, at 0 too. Due today isn't past. */
+  function jobTable(list, first = false, red = false) {
     const prog = S.jobProg || {}, of = (j) => prog[j.id] || [];
     const used = Object.keys(DEPT_NAME).filter(k => list.some(j => of(j).some(d => d.key === k)));
     const cell = (j, k) => { const d = of(j).find(x => x.key === k); if (!d) return `<td><span class="cell none" aria-label="Not in ${esc(DEPT_NAME[k])}">–</span></td>`;
-      const full = d.done >= d.req, by = d.by && !full ? `, done by ${fmtDate(d.by)}` : "";
-      return `<td><span class="cell" title="${esc(DEPT_NAME[k])}: ${d.done} of ${d.req} pieces${esc(by)}"><span class="bar"><i class="${full ? "full" : ""}" style="width:${Math.round(100 * Math.min(d.done, d.req) / d.req)}%"></i></span>${d.done}/${d.req}</span></td>`; };
+      const full = d.done >= d.req, past = d.by && !full ? -daysLeft(d.by) : 0, late = red && past > 0;
+      const by = d.by && !full ? `, done by ${fmtDate(d.by)}${late ? `, ${past} day${past === 1 ? "" : "s"} past` : ""}` : "";
+      return `<td><span class="cell${late ? " late" : ""}" title="${esc(DEPT_NAME[k])}: ${d.done} of ${d.req} pieces${esc(by)}"><span class="bar"><i class="${full ? "full" : ""}" style="width:${Math.round(100 * Math.min(d.done, d.req) / d.req)}%"></i></span>${d.done}/${d.req}</span></td>`; };
     return `<div class="tw"><table class="jt"><thead><tr><th>Delivery</th><th>Job</th>${used.map(k => `<th>${esc(DEPT_NAME[k])}</th>`).join("")}</tr></thead><tbody>${list.map((j, i) => {
       const n = daysLeft(j.delivery_date), L = of(j);
       return `<tr class="jrow${first && i === 0 ? " first" : ""}" data-openjob="${esc(j.id)}"><td class="dt">${j.delivery_date ? `${esc(fmtDate(j.delivery_date))}${j.is_active === false ? "" : ` <small>${esc(daysText(n))}</small>`}` : `<small>no date</small>`}</td>
@@ -2404,7 +2408,7 @@ if (typeof document !== "undefined") (function () {
           ${parts.length ? `<div class="list needs">${parts.join("")}</div>` : syncProblem() || mstHtml ? "" : `<div class="empty"><b>Nothing needs you</b>No issues waiting, nothing to order, nothing overdue, no handoffs.</div>`}
           ${mstHtml}
         </section><div>${flagsSection()}${arrowSection()}</div></div>
-      ${soon.length ? `<section id="soon" style="margin-bottom:22px"><div class="sechead"><h2>Due in the next 90 days</h2><span class="meta2">${soon.length} job${soon.length === 1 ? "" : "s"}</span><button class="link" style="margin-left:auto" data-tab="jobs">All jobs</button></div>${jobTable(soon)}</section>` : ""}
+      ${soon.length ? `<section id="soon" style="margin-bottom:22px"><div class="sechead"><h2>Due in the next 90 days</h2><span class="meta2">${soon.length} job${soon.length === 1 ? "" : "s"}</span><button class="link" style="margin-left:auto" data-tab="jobs">All jobs</button></div>${jobTable(soon, false, true)}</section>` : ""}
       <section class="later">
         <details class="more" ${keepOpen("answered")}><summary>Answered issues, last 30 days (${answered.length})</summary>${answered.map(issueCard).join("") || `<p class="sub">None.</p>`}</details>
         <details class="more" ${keepOpen("defects")}><summary>Defects logged</summary>${defectsPanel()}</details>
