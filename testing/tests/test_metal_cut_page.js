@@ -161,7 +161,7 @@ if (!LIVEPAGE && !OLDDB) {
     const chrome = fr ? await fr.evaluate(() => ({ header: getComputedStyle(document.querySelector("body>header")).display, tabs: getComputedStyle(document.getElementById("tabs")).display,
       signout: getComputedStyle(document.getElementById("signOutBtn")).display })).catch(() => ({})) : {};
     ok("Files shows the Machine files page inside the app, below the tabs, with the Bend-Tech's file waiting",
-       !!fr && await shown() && /Waiting for this machine \(1\)/.test(ftxt || "") && /PROJ-08831_MC-01_Leg_r1\.btdp/.test(ftxt || ""), (ftxt || "").slice(0, 160));
+       !!fr && await shown() && /Waiting for this machine 1/.test(ftxt || "") && /PROJ-08831_MC-01_Leg_r1\.btdp/.test(ftxt || ""), (ftxt || "").slice(0, 160));
     await shot(s.p, "3-metal-cut-files");
     ok("Inside the app the page has no header, no Sign out and no tab strip of its own", chrome.header === "none" && chrome.tabs === "none" && chrome.signout === "none", JSON.stringify(chrome));
     if (fr) await fr.evaluate(() => { window.__mark = "kept"; });
@@ -195,7 +195,7 @@ if (!LIVEPAGE && !OLDDB) {
     // ---- 5. machine.html on its own as the Metal-Cut login
     const mo = await session(browser, MC); await openApp(mo, base, "machine.html");
     const mt = await until(async () => { const x = await mo.p.evaluate(() => document.body.innerText); return /Waiting for this machine/.test(x) && x; }, 12000) || "";
-    ok("machine.html opened on its own as the Metal-Cut login is the Bend-Tech's page, with its header and Sign out", /Bend-Tech \(Dragon\)/.test(mt) && /Sign out/.test(mt) && /Waiting for this machine \(1\)/.test(mt), mt.slice(0, 160));
+    ok("machine.html opened on its own as the Metal-Cut login is the Bend-Tech's page, with its header and Sign out", /Bend-Tech \(Dragon\)/.test(mt) && /Sign out/.test(mt) && /Waiting for this machine 1/.test(mt), mt.slice(0, 160));
     ok("No page errors on machine.html", mo.errs.length === 0, mo.errs.slice(0, 3).join(" | "));
 
     // ---- 6. switched off

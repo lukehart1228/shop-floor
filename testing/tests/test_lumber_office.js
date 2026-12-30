@@ -246,7 +246,7 @@ function readCsv(s) { const rows = []; let row = [], cell = "", inq = false;
   ok("…each says where to go: Open Inventory for the sheet, Open Lumber for the pull", !!(await p.$("#need-lumber [data-section=inventory]")) && !!(await p.$("#need-lumber [data-section=lumber]")));
   ok("…the reorder flag isn't here (it's Purchasing's)", !/Reorder long stock/.test(ops));
   await settle(p, 300);
-  const menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.textContent.trim()));
+  const menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.querySelector("span").textContent.trim()));      /* 30 Dec: a page's name, without its orange number */
   ok("…the menu lists Lumber for a manager, after Inventory", menu.indexOf("Lumber") > menu.indexOf("Inventory") && menu.indexOf("Inventory") >= 0, menu.join(" · "));
   await p.click(".menu [data-section=lumber]"); await settle(p, 400);
   const fr = await p.waitForSelector("#secs iframe[src^='lumber.html']", { timeout: 10000 }).catch(() => null);

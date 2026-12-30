@@ -54,6 +54,8 @@ const aside = (h) => {
   // BUYING=ignore (10 Nov, office.html 2026-11-10.1): buying left Operations for Purchasing › Buy. Sets aside Operations' Supplies to
   // order part (a list to tick before; one line pointing at Purchasing now) and the two supply lists folded under it (Ordered, not
   // received; closed), which that build took away on purpose. Everything else on the office must match.
+  if (process.env.WAITS === "ignore") h = h.replace(/(<button class="mitem"[^>]*>(?:(?!<\/button>)[\s\S])*?)\s*<span class="badge">\d+<\/span>(?=<\/button>)/g, "$1").replace(/(<h2>Needs you<\/h2>)<span class="badge">\d+<\/span>/g, "$1")      // 30 Dec (office.html 2026-12-30.1): the menu's orange numbers, added on purpose (test_menu_waits.js)
+    .replace(/(<button (?:class="" )?data-(?:tab|section)="[a-z]+"[^>]*>(?:(?!<\/button>)[\s\S])*?|<span>More<\/span>)<span class="badge[^>]*>\d*<\/span>(?=<\/button>)/g, "$1");
   if (process.env.PIPELINE === "ignore") h = h.replace(/<section class="pipe" id="pipeline">[\s\S]*?<\/section>/g, "");   // 29 Dec (office.html 2026-12-29.1): the pipeline, added on purpose at the bottom of Operations
   if (process.env.BUYING === "ignore") h = h.replace(/<section class="need" id="need-ordering"[\s\S]*?<\/section>/g, "")
      .replace(/<details class="more" data-keep="(ordered|closed)"[^>]*>[\s\S]*?<\/details>/g, "");

@@ -121,9 +121,10 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
 
   // ---- the Bend-Tech's computer ----
   const B = await session(browser, BT, { folder: "dragon" }); let b = B.p;
-  await b.goto(base + "machine.html"); await b.waitForSelector("#area:not([hidden])", { timeout: 15000 });
+  await b.goto(base + "machine.html"); await b.waitForSelector("#area:not([hidden])", { timeout: 15000 }); await b.waitForSelector("#waitTitle .badge", { timeout: 10000 });
   ok("The Bend-Tech login opens machine.html as the Bend-Tech, with 3 files waiting and none of the router’s", (await b.textContent("#machName")) === "Bend-Tech (Dragon)"
-     && (await b.textContent("#waitTitle")) === "Waiting for this machine (3)" && !/TB-08/.test(await b.textContent("#area")));
+     && (await b.textContent("#waitTitle")) === "Waiting for this machine 3" && !/TB-08/.test(await b.textContent("#area")));
+  ok("The number is the orange one, and the browser's tab says it first (30 Dec)", (await b.$eval("#waitTitle .badge", e => e.textContent)) === "3" && /^\(3\) Bend-Tech/.test(await b.title()), await b.title());
   ok("…Get files waits until a folder is chosen", await b.$eval("#getBtn", e => e.disabled));
   await b.click("#pickBtn"); await b.waitForSelector("#getBtn:not([disabled])");
   await b.evaluate(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("dragon", { create: true });   // someone already made the job's folder, with its name
@@ -147,7 +148,7 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   await p.setInputFiles("#fFiles", tmp("V-Arm.step", "ISO-10303-21; v arm r2")); await p.click("#fSend");
   await p.waitForFunction(() => /^Sent: PROJ-00451_TA-02_V-Arm_r2\.step/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
   ok("Sending V-Arm again makes revision 2; the lab shows r1 Replaced by r2, after the machine got it", /Replaced by r2, after the machine got it/.test(await p.textContent("#files")));
-  await b.click("#refreshBtn"); await b.waitForFunction(() => /\(1\)/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
+  await b.click("#refreshBtn"); await b.waitForFunction(() => / 1$/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
   ok("The Bend-Tech sees r2 waiting, and r1 under Replaced: don’t use these, telling it to use revision 2", /V-Arm_r2/.test(await b.textContent("#waitList")) && /V-Arm_r1/.test(await b.textContent("#replacedList")) && /Use revision 2/.test(await b.textContent("#replacedList")));
 
   // ---- a file changed on the way is refused ----
@@ -177,7 +178,7 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   await p.fill("#fJob", "PROJ-00317"); await p.fill("#fItem", "TB-05/31-RC"); await p.fill("#fPart", "Cross Rod"); await p.fill("#fNote", "");
   await p.setInputFiles("#fFiles", tmp("rod.step", "ISO-10303-21; rod")); await p.click("#fSend");
   await p.waitForFunction(() => /^Sent: PROJ-00317_TB-05-31-RC_Cross-Rod_r1\.step/.test(document.querySelector("#fMsg").textContent), null, { timeout: 15000 });
-  await b.click("#refreshBtn"); await b.waitForFunction(() => /\(2\)/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
+  await b.click("#refreshBtn"); await b.waitForFunction(() => / 2$/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
   await b.click("#getBtn"); await b.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 15000 });
   got = await folderFiles(b, "dragon");
   ok("The assembly lands beside TA-02’s parts", got[J + "PROJ-00451_TA-02_Assembly_r1.step"] === "ISO-10303-21; assembly");
@@ -205,7 +206,7 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   await b.evaluate(async (J) => {    // someone put a different file by r2's name in Old revisions already: it isn't overwritten
     let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("dragon"); for (const n of J.split("/").filter(Boolean)) d = await d.getDirectoryHandle(n);
     const w = await (await (await d.getDirectoryHandle("Old revisions")).getFileHandle("PROJ-00451_TA-02_V-Arm_r2.step", { create: true })).createWritable(); await w.write("someone else's"); await w.close(); }, J);
-  await b.click("#refreshBtn"); await b.waitForFunction(() => /\(1\)/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
+  await b.click("#refreshBtn"); await b.waitForFunction(() => / 1$/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
   await b.click("#getBtn"); await b.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 15000 });
   await b.waitForFunction(() => /Old revisions/.test(document.querySelector("#results").textContent), null, { timeout: 10000 });
   const raw = await b.evaluate(async (J) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("dragon"); for (const n of J.split("/").filter(Boolean)) d = await d.getDirectoryHandle(n);
@@ -225,7 +226,7 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
   ok("A new revision before the router got the old one: r1 is replaced and cleared from storage straight away", r1.rep && r1.cleared && r1.obj === 0, JSON.stringify(r1));
   const H = await session(browser, HO, { noFolder: true }); const h = H.p;
   await h.goto(base + "machine.html"); await h.waitForSelector("#area:not([hidden])", { timeout: 15000 });
-  ok("The router sees only its own r2, nothing of the Bend-Tech’s, and no r1", (await h.textContent("#waitTitle")) === "Waiting for this machine (1)" && /Program_r2/.test(await h.textContent("#waitList")) && !/PROJ-00451|Program_r1/.test(await h.textContent("#area")));
+  ok("The router sees only its own r2, nothing of the Bend-Tech’s, and no r1", (await h.textContent("#waitTitle")) === "Waiting for this machine 1" && /Program_r2/.test(await h.textContent("#waitList")) && !/PROJ-00451|Program_r1/.test(await h.textContent("#area")));
   ok("…without the folder feature, the page says files go to Downloads", /go to Downloads/.test(await h.textContent("#folderCard")));
   const [dl] = await Promise.all([h.waitForEvent("download"), h.click("#getBtn")]);
   ok("…and Get files downloads it under its name, the right bytes", dl.suggestedFilename() === "PROJ-00317_TB-08-RC_Program_r2.mprx" && fs.readFileSync(await dl.path(), "utf8") === "<?xml version=\"1.0\"?><Program>r2</Program>");
@@ -254,7 +255,7 @@ const folderFiles = (p, name) => p.evaluate(async (name) => { const out = {}; co
     const getAll = async () => { await h2.click("#refreshBtn"); await h2.waitForSelector("#getBtn:not([disabled])", { timeout: 15000 }); await h2.click("#getBtn");
       await h2.waitForFunction(() => /Nothing waiting/.test(document.querySelector("#waitTitle").textContent) && !/Get files \(/.test(document.querySelector("#getRow").textContent), null, { timeout: 20000 }); await h2.waitForTimeout(400); };
     await sendTo("PROJ-00440", "TB-01", "Leg", "00440-TB01-LEG.mpr", "leg of 440"); await sendTo("PROJ-00441", "TB-01", "Leg", "00441-TB01-LEG.mpr", "leg of 441");
-    await h2.click("#refreshBtn"); await h2.waitForFunction(() => /\(2\)/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
+    await h2.click("#refreshBtn"); await h2.waitForFunction(() => / 2$/.test(document.querySelector("#waitTitle").textContent), null, { timeout: 10000 });
     ok("Waiting programs show the job, then the short name", /PROJ-00440 › TB01-LEG\.mpr/.test(await h2.textContent("#waitList")) && /PROJ-00441 › TB01-LEG\.mpr/.test(await h2.textContent("#waitList")), await h2.textContent("#waitList"));
     await getAll(); rg = await folderFiles(h2, "router");
     ok("Two jobs with a program of the same name: each in its own job’s folder, neither over the other", rg["PROJ-00440/TB01-LEG.mpr"] === "leg of 440" && rg["PROJ-00441/TB01-LEG.mpr"] === "leg of 441", Object.keys(rg).join(", "));

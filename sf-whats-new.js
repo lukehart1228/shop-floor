@@ -9,6 +9,14 @@
 var SF_WHATS_NEW = {
   release: "On test now; each change goes to the floor the morning after it has been tried here",
   changes: [
+    { key: "waiting-numbers", title: "Orange numbers where something is waiting, and Office on the tablet’s menu", when: "In the 30 Dec zip",
+      what: "The Homag’s page and the Dragon’s Files tab now carry the orange number while files wait to be got, and the browser’s tab says it too, even with another window in front. On the tablets, Issues has an orange number when the office has answered and nobody has opened Issues since. A supervisor with more than one department sees an orange number on the tab of a department that isn’t open when something there is due: a routine task, the month-end count or an answer. For managers, Back to the office is a button on the menu down the side, Office, just above Feedback; it’s no longer in the Department menu.",
+      tries: [
+        { key: "a", text: "On your computer, open the test site’s Machine files page with the test Homag login and leave another window in front of it. Send a program from Machine files on the test site’s Project Handoff. Within a minute or so the browser’s tab says (1) Homag router." },
+        { key: "b", text: "Signed in as the test Metal-Cut login, send a Dragon part file the same way: Files gets an orange number without being opened. Get files, and it goes." },
+        { key: "c", text: "On the test tablet, signed in as a supervisor, report a problem. Answer it in the test office, then watch the tablet: within a minute Issues has an orange 1. Open Issues and it goes." },
+        { key: "d", text: "Signed in as a supervisor with two departments, answer a problem from the one that isn’t open: its tab at the top gets the orange number within five minutes." },
+        { key: "e", text: "Signed in as yourself in the tablet app: Office is just above Feedback, and one tap opens the office." } ] },
     { key: "router-folders", title: "The Homag’s programs in job folders, with shorter names", when: "In the 28 Dec zip",
       what: "Get files on the Homag now puts each program in its job’s own folder, PROJ-00440, inside the folder WoodWOP opens programs from. In there it has the name it was sent with, without the job number: 00440-TB01-LEG.mpr is TB01-LEG.mpr. A new revision arrives as TB01-LEG_r2.mpr, and the one it replaces moves into Old revisions inside the job’s folder. Programs already on the Homag stay where they are, and the Bend-Tech’s files are as before.",
       tries: [

@@ -1,5 +1,5 @@
-// 20 Oct: the way back from the tablet app to the office. Managers (Luke, David) get "Back to the office" at the end of
-// the Department ▾ menu; it opens office.html in the same tab. The Test Supervisor (who also has the menu) and every
+// 20 Oct: the way back from the tablet app to the office. Managers (Luke, David) get Office, a button on the menu down the side just above
+// Feedback, on every screen (30 Dec, Luke; it was the last line of the Department ▾ menu); it opens office.html in the same tab. The Test Supervisor (who also has the menu) and every
 // supervisor get nothing new. With counts still waiting to send, it asks first; saying no stays put and keeps them.
 // Run on a seeded database:
 //   bash /home/claude/sf/base/fresh.sh && PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers TZ=America/Indiana/Indianapolis node test_office_link.js
@@ -61,26 +61,31 @@ const has = (p, sel) => p.evaluate((s) => !!document.querySelector(s), sel);
   const base = `http://127.0.0.1:${server.address().port}/shop-floor/index.html`;
   const browser = await chromium.launch();
 
-  // 1. Luke: the menu ends with Back to the office, and it opens the office in this tab
+  // 1. Luke: Office on the menu, above Feedback and under the department's own buttons, drawn like them; it opens the office in this tab
   let s = await session(browser, users.luke);
   await s.p.goto(base); await loaded(s.p);
-  ok("Luke: nothing new on the screen until the menu opens", !(await has(s.p, "[data-gooffice]")));
+  const look = await s.p.evaluate(() => { const o = document.querySelector(".rail [data-gooffice]"), f = document.querySelector(".rail [data-feedback]"), last = [...document.querySelectorAll(".rail .subtab")].pop(); if (!o) return null;
+    const r = (e) => e.getBoundingClientRect(), css = (e) => { const c = getComputedStyle(e); return [c.color, c.fontSize, c.fontWeight, c.width, c.height, c.backgroundColor].join(); };
+    return { words: o.innerText.trim(), icon: !!o.querySelector("svg"), order: r(last).bottom <= r(o).top && r(o).bottom <= r(f).top + 5, same: css(o) === css(f), seen: r(f).bottom <= innerHeight && r(o).height >= 48, label: o.getAttribute("aria-label") }; });
+  ok("Luke: Office is on the menu, under the department's buttons and just above Feedback, drawn like Feedback, with nothing to open first", !!look && look.words === "Office" && look.icon && look.order && look.same && look.seen && look.label === "Back to the office", JSON.stringify(look));
+  await s.p.waitForTimeout(3500); await s.p.screenshot({ path: "/tmp/office_link_menu.png" });
   await s.p.click("[data-deptmenu]");
   const items = await s.p.evaluate(() => [...document.querySelectorAll(".deptmenu .dmitem")].map(b => b.innerText.replace(/\s+/g, " ").trim()));
-  ok("Luke: the Department menu ends with Back to the office, after Advance",
-     items.length >= 3 && /^Back to the office/.test(items[items.length - 1]) && /^Advance/.test(items[items.length - 2]), JSON.stringify(items));
-  await s.p.screenshot({ path: "/tmp/office_link_menu.png" });
+  ok("Luke: the Department menu ends with Advance now, with no way to the office in it", items.length >= 3 && /^Advance/.test(items[items.length - 1]) && !(await has(s.p, ".deptmenu [data-gooffice]")), JSON.stringify(items));
+  await s.p.click('.deptmenu [data-dept="sanding"]'); await s.p.waitForSelector("[data-job]", { timeout: 10000 });
+  await s.p.click("[data-job]"); await s.p.waitForSelector("[data-sheet]"); await s.p.click("[data-sheet]"); await s.p.waitForSelector("[data-step]");
+  ok("Luke: it's there with a sheet open too", await has(s.p, ".rail [data-gooffice]"));
   await Promise.all([s.p.waitForURL(/office\.html$/, { timeout: 5000 }).catch(() => {}), s.p.click("[data-gooffice]")]);
   ok("Luke: it opens office.html in the same tab, with no question when nothing is waiting", /\/shop-floor\/office\.html$/.test(s.p.url()), s.p.url());
   ok("Luke: no errors on the page", s.errs.length === 0, s.errs.join(" | "));
   await s.ctx.close();
 
-  // 2. David, on a phone-sized screen: the same
+  // 2. David, on a phone-sized screen: beside Feedback at the top
   s = await session(browser, users.david, { width: 412, height: 915 });
-  await s.p.goto(base); await loaded(s.p); await s.p.click("[data-deptmenu]");
-  ok("David (phone size): Back to the office is in the menu", await has(s.p, ".deptmenu [data-gooffice]"));
-  const box = await s.p.evaluate(() => { const r = document.querySelector("[data-gooffice]").getBoundingClientRect(); return { b: r.bottom, h: r.height, vh: innerHeight }; });
-  ok("David (phone size): it's a full-size button on the screen (the menu scrolls if needed)", box.h >= 48, JSON.stringify(box));
+  await s.p.goto(base); await loaded(s.p);
+  const box = await s.p.evaluate(() => { const r = document.querySelector("[data-gooffice]").getBoundingClientRect(), f = document.querySelector("[data-feedback]").getBoundingClientRect(); return { w: r.width, h: r.height, beside: Math.abs(r.top - f.top) < 3 && r.right <= f.left + 1, fits: document.documentElement.scrollWidth <= innerWidth }; });
+  ok("David (phone size): it's beside Feedback along the top, big enough to tap, and nothing runs off the side", box.h >= 44 && box.w >= 44 && box.beside && box.fits, JSON.stringify(box));
+  await s.p.waitForTimeout(3500); await s.p.screenshot({ path: "/tmp/office_link_phone.png" });
   await s.ctx.close();
 
   // 3. Counts waiting to send: it asks first; No stays and keeps them; Yes goes, and they're still on the device
@@ -89,11 +94,10 @@ const has = (p, sel) => p.evaluate((s) => !!document.querySelector(s), sel);
   s.st.offline = true;
   await s.p.evaluate(() => localStorage.setItem("sf_outbox", JSON.stringify({ "11111111-aaaa-bbbb-cccc-000000000001": { qty: 3, at: new Date().toISOString(), label: "PROJ-00418 sheet 1 · Milling: 3 of 4 done" } })));
   await s.p.reload(); await loaded(s.p);
-  await s.p.click("[data-deptmenu]"); await s.p.click("[data-gooffice]"); await s.p.waitForSelector(".askbox");      // 26 Dec: the app's own box, not the browser's
+  await s.p.click("[data-gooffice]"); await s.p.waitForSelector(".askbox");      // 26 Dec: the app's own box, not the browser's
   const dialogText = await s.p.innerText(".askbox"); await s.p.click("[data-askno]"); await s.p.waitForTimeout(200);
   ok("With a count waiting, it asks first and says the count stays on this device", /haven't sent yet/.test(dialogText) && /stay on this device/.test(dialogText), dialogText);
   ok("Saying no stays in the tablet app", /index\.html$/.test(s.p.url()), s.p.url());
-  if (!(await s.p.$("[data-gooffice]"))) await s.p.click("[data-deptmenu]");
   await s.p.click("[data-gooffice]"); await s.p.waitForSelector(".askbox");
   await Promise.all([s.p.waitForURL(/office\.html$/, { timeout: 5000 }).catch(() => {}), s.p.click("[data-askyes]")]);
   ok("Saying yes opens the office", /office\.html$/.test(s.p.url()), s.p.url());
@@ -105,7 +109,7 @@ const has = (p, sel) => p.evaluate((s) => !!document.querySelector(s), sel);
   s = await session(browser, users.test);
   await s.p.goto(base);
   await s.p.waitForSelector("[data-deptmenu]", { timeout: 15000 }); await s.p.click("[data-deptmenu]");
-  ok("Test Supervisor: the menu has no Back to the office", (await has(s.p, ".deptmenu")) && !(await has(s.p, "[data-gooffice]")));
+  ok("Test Supervisor: the Department menu, and no Office button", (await has(s.p, ".deptmenu")) && !(await has(s.p, "[data-gooffice]")));
   await s.ctx.close();
   for (const [who, u] of [["Mike", users.mike], ["Donnie", users.donnie], ["Eric", users.eric], ["Shawn", users.shawn]]) {
     s = await session(browser, u);

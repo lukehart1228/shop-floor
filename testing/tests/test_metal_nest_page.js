@@ -351,7 +351,7 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   await s.ctx.close();
   s = await session(browser, users.luke, { office: true }); p = s.p; await p.goto(base + "office.html"); await p.waitForSelector(".menu .mitem", { timeout: 20000 }); await p.waitForTimeout(1500);
   await p.waitForTimeout(400);
-  let menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.textContent.trim()));
+  let menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.querySelector("span").textContent.trim()));      /* 30 Dec: a page's name, without its orange number */
   ok("The office's ☰ lists Metal for a manager while nesting is on", menu.includes("Metal"), menu.join(" · "));
   await s.ctx.close();
 
@@ -359,7 +359,7 @@ const TWO = '2.000" x 2.000" - 0.080" Square', ONE = '1.000" x 1.000" - 0.075" S
   await admin.query("select metal_nest_switch(false)");
   s = await session(browser, users.luke, { office: true }); p = s.p; await p.goto(base + "office.html"); await p.waitForSelector(".menu .mitem", { timeout: 20000 }); await p.waitForTimeout(1500);
   await p.waitForTimeout(400);
-  menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.textContent.trim()));
+  menu = await p.$$eval(".menu .mitem, .menu a", es => es.map(e => e.querySelector("span").textContent.trim()));      /* 30 Dec: a page's name, without its orange number */
   ok("Switch off: no Metal in the office's ☰", !menu.includes("Metal") && menu.includes("Inventory"), menu.join(" · "));
   await s.ctx.close();
   s = await session(browser, BT); p = s.p; await p.goto(base + "machine.html");

@@ -73,6 +73,7 @@ insert into progress_events (sheet_id, department, qty_from, qty_to, actor, sour
   const text = (p) => p.evaluate(() => document.querySelector("main").innerText), ready = (p) => p.waitForFunction(() => document.querySelector("#magain") && !/Getting the counts/.test(document.querySelector("main").innerText), null, { timeout: 20000 });
   const setDay = async (p, id, v) => { await p.fill("#" + id, v); await p.waitForTimeout(50); await ready(p); };
 
+  if (OLDDB && (await admin.query("select to_regprocedure('public.check_what_moved()') is not null t")).rows[0].t) { console.log("SKIP the new page on the database before the file: it's live now (shown 29 Dec)"); await browser.close(); server.close(); process.exit(0); }
   if (OLDDB) {
     const { p, errs } = await open("pace.html", users.luke); await p.waitForSelector("table.pace", { timeout: 30000 }); ok("Old database: Pace as it was", true);
     await p.click('[data-tab="moved"]'); await p.waitForSelector(".banner"); ok("Old database: the tab says what to run", /what_moved\.sql/.test(await text(p)));

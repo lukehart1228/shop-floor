@@ -8,6 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="sf-look.css" onerror="var l=this;setTimeout(function(){l.replaceWith(l.cloneNode())},3000)">
 <style>
+  #waitTitle .badge{vertical-align:middle; margin-left:4px}
   /* Machine files' own layout; everything else is sf-look.css's */
   .pagehead,main{max-width:1060px; margin:0 auto} main{padding:0 28px 60px} .mach{margin-left:auto; font-size:var(--t4); font-weight:700}
   h2{margin:0 0 4px; font-size:var(--t5)} h3{margin:0 0 6px; font-size:var(--t4)} .card>p{margin:0 0 10px}
@@ -82,7 +83,7 @@
 <script src="sf-common.js"></script>
 <script src="sf-nest.js"></script>
 <script>
-var PAGE_VERSION = "2026-12-28.1";          // this page's version: bump it with every change (it shows in select * from devices();)
+var PAGE_VERSION = "2026-12-30.1";          // this page's version: bump it with every change (it shows in select * from devices();)
 
 /* The Homag router's and the Bend-Tech's computers (Chrome). Files sent from the Prototype lab wait here; Get files saves
    them into the folder chosen on this computer, checks each against its fingerprint, records the pickup, and clears the
@@ -186,12 +187,12 @@ if (typeof document !== "undefined") (function () {
       show("notMachine"); show("area", false); return;
     }
     machine = m; $("machName").textContent = NAMES[m] || m; $("whoLine").textContent = `Signed in as ${user.email}`;
-    document.title = `${NAMES[m]} · Machine files`;
+    titled(0);
     show("notMachine", false); show("area");
     await loadFolder(); renderFolder(); await refresh(); await nestRefresh();
     if (EMBED && wantTab === "nest" && nestOn()) { nest.tab = "nest"; renderTabs(); renderNest(); }   // 14 Dec: the app asked for Nest
   }
-  function leave() { machine = null; nest.board = null; nest.tab = "files"; nest.view = { kind: "home" }; renderTabs(); show("area", false); show("notMachine", false); show("signIn"); $("machName").textContent = "";
+  function leave() { document.title = document.title.replace(/^\(\d+\) /, ""); machine = null; nest.board = null; nest.tab = "files"; nest.view = { kind: "home" }; renderTabs(); show("area", false); show("notMachine", false); show("signIn"); $("machName").textContent = "";
     if (EMBED) { show("signIn", false); $("notMachineBody").textContent = "Signed out. Sign in again in the app."; show("notMachine"); }   // 14 Dec: the app signs in, not this frame
   }
   db.auth.getSession().then(({ data }) => data.session ? enter(data.session.user) : leave());
@@ -204,7 +205,9 @@ if (typeof document !== "undefined") (function () {
   });
   for (const b of ["signOutBtn", "signOutBtn2"]) $(b).addEventListener("click", async () => { await db.auth.signOut(); leave(); });
   $("refreshBtn").addEventListener("click", () => refresh().then(() => nestRefresh()));
-  setInterval(() => { if (machine && !busy && document.visibilityState === "visible") refresh().then(nestTick); }, 60000);
+  // 30 Dec (Luke): it goes on looking while another window is in front (the browser asks about once a minute then), so the number on its tab is
+  // right; the nests and the part files are looked at again only while the page is showing, as before
+  setInterval(() => { if (!machine || busy) return; if (document.visibilityState === "visible") refresh().then(nestTick); else refresh(); }, 60000);
   // 14 Dec: once a minute the Nest tab's count too; the part files are looked at again only while its list of tubes is showing
   async function nestTick() { if (machine !== "bendtech" || nest.busy) return; await loadBoard(); renderTabs(); if (nest.tab === "nest" && nest.view.kind === "home") { await readParts(); renderNest(); } }
 
@@ -224,9 +227,15 @@ if (typeof document !== "undefined") (function () {
   function line(r, tag) {
     return `<li><span class="fname">${esc(shown(r))}<span class="meta">${esc(r.project_id)} · ${esc(r.item_id)} · ${esc(r.part)} · revision ${r.rev} · ${size(r.size_bytes)} · sent ${esc(when(r.uploaded_at))}${r.note ? " · " + esc(r.note) : ""}</span></span>${tag || ""}</li>`;
   }
+  /** The browser's tab says how many files wait, first, where it can be read with another window in front (30 Dec). */
+  function titled(n) { document.title = `${n ? `(${n}) ` : ""}${NAMES[machine]} · Machine files`; }
+  const badge = (n) => n ? ` <span class="badge" aria-label="${n} waiting">${n}</span>` : "";
   function renderWaiting() {
     const w = waiting();
-    $("waitTitle").textContent = w.length ? `Waiting for this machine (${w.length})` : "Nothing waiting";
+    $("waitTitle").innerHTML = w.length ? `Waiting for this machine${badge(w.length)}` : "Nothing waiting";
+    $("tabFiles").innerHTML = "Files" + badge(w.length); titled(w.length);
+    // inside the tablet app (Metal-Cut): its Files tab has the number, right the moment files are got
+    if (EMBED) try { window.parent.dispatchEvent(new window.parent.CustomEvent("sf-files-waiting", { detail: w.length })); } catch (e) {}
     $("waitList").innerHTML = w.length ? `<ul class="files">${w.map(r => line(r, `<span class="tag wait">Waiting</span>`)).join("")}</ul>` : `<p class="sub">When a file is sent to the ${esc(NAMES[machine])}, it shows here.</p>`;
     const blocked = canFolder && (!dir || perm !== "granted");
     $("getRow").innerHTML = w.length ? `<button class="go big" id="getBtn" ${blocked || busy ? "disabled" : ""}>Get files (${w.length})</button>${blocked ? ` <span class="sub">Choose or allow the folder in the box above first.</span>` : ""}` : "";

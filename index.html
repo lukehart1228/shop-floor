@@ -564,7 +564,7 @@ function sfMarkPdf(PDFLib, doc) {
 /* ===== END OF THE SITE BLOCK ===== */
 // This page's version. Change it with every edit (date, then .1, .2 … for more than one that day).
 // Each device reports it when it opens; see  select * from devices();  in the SQL Editor.
-const PAGE_VERSION = "2026-12-27.2";
+const PAGE_VERSION = "2026-12-30.1";
 
 /* ===== ANIMATIONS (23 Dec 2026): every setting is here =====
    Looks only. A save, a tap or a change of screen never waits for one, and if one goes wrong the app carries on.
@@ -703,6 +703,21 @@ function withSends(rows, routes, dept) {
     return out;
   });
 }
+/* The office's answers a department hasn't read yet (30 Dec, Luke): an orange number on Issues until someone opens it. */
+/** When the office last wrote on each of a department's issues and defects: [{ id, at }], at in milliseconds. Jobs out of production are left out. */
+function officeWords(list, dept, isTest) {
+  const out = [];
+  for (const x of list || []) {
+    if (x.department !== dept || x.voided || x.job_active === false || !!x.is_test !== !!isTest) continue;
+    const at = Math.max(0, ...(x.thread || []).filter(m => m.kind === "answer" || m.kind === "office_note").map(m => new Date(m.at).getTime() || 0));
+    if (at) out.push({ id: x.id, at });
+  }
+  return out;
+}
+const newestWord = (words) => Math.max(0, ...(words || []).map(w => w.at));
+/** How many are newer than what was last read here. seen undefined: this device has never kept it, so nothing counts as new yet. */
+const unreadWords = (words, seen) => seen === undefined ? 0 : (words || []).filter(w => w.at > seen).length;
+
 /** The rows left once jobs held for handoff are taken out. */
 function withoutHeld(rows, held) {
   const h = new Set(held || []);
@@ -1672,6 +1687,7 @@ if (typeof document !== "undefined") (function () {
     problems: [], probScope: "mine", defects: [], supplies: [], arrow: [], pickJobs: store.get("pickjobs", []),
     pickSheets: {}, piece: {}, qc: null, qcFor: null, qcJobs: {}, qcJobsRead: false, qcJobsAt: 0, qcRun: null, qcShots: {}, qcSig: null, qcResult: null, arrowForm: null, arWo: null, arrowPos: null, arPick: {}, supplyForm: { item: "", qty: 1, note: "", pick: null, picked: {} }, supplyItems: [],
     openTask: null, modal: null, toast: null, missing: {},
+    news: {}, newsMine: null, wordsSeen: store.get("words_seen", {}) || {}, fileWait: 0,        // 30 Dec: the office's answers not read yet, the Dragon's files to get
     invLists: store.get("invlists", []), invItems: [], invDrafts: store.get("invdrafts", {}),
     // photos and load-outs
     photos: [],                 // photos on what's on screen (the piece, the problems list), from the database
@@ -2002,6 +2018,43 @@ if (typeof document !== "undefined") (function () {
     const d = await read("tasks", db.from("v_routine_tasks").select("*"), "tasks");
     if (d) S.tasks = d;
   }
+  /* ---- what waits in the menu (30 Dec) ---- */
+  const isSup = () => !!S.me && S.me.role === "supervisor";
+  /** The office's words for a department: what's on this screen's own lists for the one that's open, what was last read for the others. */
+  function wordsFor(d) {
+    if (d === S.dept && S.newsMine === d) return officeWords([...(S.problems || []), ...(S.defects || [])], d, S.me && S.me.is_test);
+    return S.news[d] || [];
+  }
+  /** Read: what the office has said up to now is no longer new. Also the starting line for a device that has never kept one. */
+  function readWords(d) { const at = newestWord(wordsFor(d)); if (S.wordsSeen[d] === undefined || at > S.wordsSeen[d]) { S.wordsSeen = { ...S.wordsSeen, [d]: at }; store.set("words_seen", S.wordsSeen); } }
+  const newWords = (d) => isSup() && owns(d) ? unreadWords(wordsFor(d), S.wordsSeen[d]) : 0;
+  /** A supervisor's other departments' answers (their own lists hold only the department that's open); every five minutes, with loadOthers. */
+  async function loadNews() {
+    if (!isSup()) return;
+    const ds = S.depts.filter(d => d !== S.dept && d !== LUMBER_TAB && owns(d)); if (!ds.length) return;
+    let p, f; try { [p, f] = await Promise.all([db.from("v_problems").select("*").in("department", ds).order("raised_at", { ascending: false }).limit(200),
+      db.from("v_defects").select("*").eq("voided", false).in("department", ds).order("logged_at", { ascending: false }).limit(200)]); } catch (e) { return; }
+    if (p.error || f.error) return;                       // no signal, or a database without them: what was there stays
+    const news = { ...S.news }; for (const d of ds) news[d] = officeWords([...(p.data || []), ...(f.data || [])], d, S.me.is_test);
+    S.news = news;
+    for (const d of ds) if (S.wordsSeen[d] === undefined) readWords(d);
+  }
+  const tasksDue = (d) => (S.tasks || []).filter(t => t.department === d && !t.done_today && t.days_until <= 0 && !!t.is_test === !!(S.me && S.me.is_test)).length;
+  const countDue = (d) => { const l = invListFor(S.me && S.me.is_test ? [] : S.invLists, d); return l && !l.sent_at && !Object.values(S.logbox).some(e => e.fn === "send_inventory_count" && e.args.p_list === l.list_key) ? 1 : 0; };
+  /** Everything due in a department: its routine tasks, the month-end count, the office's answers. For the tab of one that isn't open. */
+  const deptWaits = (d) => owns(d) && !isLogOnly(d) && d !== LUMBER_TAB ? tasksDue(d) + countDue(d) + newWords(d) : 0;
+  /** Metal-Cut: the Dragon part files waiting to be got (machine.html's own rule). Asked every minute, also with another window in front, and
+   *  said on the browser's tab; the Machine files page says so itself once it's open. */
+  function setFileWait(n) {
+    if (n === S.fileWait) return false;
+    S.fileWait = n; const t = document.title.replace(/^\(\d+\) /, ""); document.title = n ? `(${n}) ${t}` : t; return true;
+  }
+  async function loadFileWait() {
+    if (!(S.me && S.me.mc && S.me.mc.files)) return setFileWait(0);
+    let r; try { r = await db.from("machine_files").select("id, stored_at").eq("machine", "bendtech").is("picked_up_at", null).is("replaced_by", null).is("cleared_at", null).limit(500); } catch (e) { return false; }
+    return !r || r.error ? false : setFileWait((r.data || []).filter(f => f.stored_at).length);
+  }
+  window.addEventListener("sf-files-waiting", (e) => { if (S.me && Number.isInteger(e.detail) && setFileWait(e.detail)) render(); });
   async function loadTypes() {
     const d = await read("types", db.from("defect_types").select("*").eq("active", true), "types");
     if (d) S.types = d;
@@ -2145,7 +2198,11 @@ if (typeof document !== "undefined") (function () {
     if (ids.length) mergePhotos(await read("photos", db.from("v_photos").select("*").in("defect_id", ids), null));
   }
   /** Issues tab: problems and defects together */
-  async function loadIssues() { await Promise.all([loadProblems(), loadDefects()]); }
+  async function loadIssues() {
+    const d = S.dept; await Promise.all([loadProblems(), loadDefects()]);
+    if (d !== S.dept) return;
+    S.newsMine = d; if (isSup() && owns(d) && S.wordsSeen[d] === undefined) readWords(d);
+  }
   async function loadSupplies() {
     const d = await read("supplies", db.from("v_supply_requests").select("*").eq("department", S.dept), "supplies_" + S.dept);
     if (d) S.supplies = d;
@@ -2825,22 +2882,28 @@ if (typeof document !== "undefined") (function () {
   function subTabs() {
     const openHere = (S.problems || []).filter(p => p.status === "open" && p.department === S.dept).length
                    + (S.defects || []).filter(d => d.office_status === "open" && d.department === S.dept).length;
-    const dueHere = (S.tasks || []).filter(t => t.department === S.dept && !t.done_today && t.days_until <= 0 && !!t.is_test === !!(S.me && S.me.is_test)).length;
+    if (S.tab === "issues" && !S.adv && isSup() && owns(S.dept) && S.newsMine === S.dept) readWords(S.dept);      // on screen: read
+    const dueHere = tasksDue(S.dept), words = newWords(S.dept), files = S.fileWait;
     const toReceive = (S.supplies || []).filter(r => r.state === "ordered").length;
     const openLo = (S.loadouts || []).filter(l => l.is_open).length + (S.localLoadouts || []).length;
     const atArrow = (S.arrow || []).filter(a => a.at_vendor).length;
     const count = { issues: openHere, supplies: toReceive, loadout: openLo, arrow: atArrow };
-    // something due here is an orange number (a routine task, the month-end count); a plain number is only how many there are
-    const inv = invListFor(S.invLists, S.dept), invWaiting = inv && !inv.sent_at && !Object.values(S.logbox).some(e => e.fn === "send_inventory_count" && e.args.p_list === inv.list_key);
+    // something due here is an orange number (a routine task, the month-end count; 30 Dec: an answer from the office not read yet, files to get);
+    // a plain number is only how many there are
+    const invWaiting = countDue(S.dept);
     const mark = (t) => t === "tasks" ? (dueHere ? `<span class="badge" aria-label="${dueHere} due">${dueHere}</span>` : "")
                       : t === "inventory" ? (invWaiting ? `<span class="badge" aria-label="count due">1</span>` : "")
+                      : t === "files" && files ? `<span class="badge" aria-label="${files} waiting">${files}</span>`
+                      : t === "issues" && words ? `<span class="badge" aria-label="${words} new from the office">${words}</span>`
                                       : count[t] ? `<span class="badge quiet c">${count[t]}</span>` : "";
     return `<nav class="subtabs" aria-label="${esc(DEPT_NAME[S.dept])}">${tabs().filter(t => t !== "paint" && t !== "past").map(t =>
       `<button class="subtab" data-tab="${t}" aria-current="${!S.adv && (t === "work" ? inWork() : S.tab === t)}">${ic((RAIL[t] || [])[1])}<span>${esc((RAIL[t] || [TAB_NAME[t]])[0])}</span>${mark(t)}</button>`).join("")}</nav>`;
   }
   /** slim: with a drawing open the rail keeps to its icons on a smaller tablet (index.css), so the drawing gets the room; "All saved" is then beside the count. */
   function rail(slim) {
-    return `<div class="rail${slim ? " slim" : ""}">${subTabs()}<div class="me">
+    // 30 Dec (Luke): managers' way back to the office, a button like the others (it was the last line of the Department menu)
+    return `<div class="rail${slim ? " slim" : ""}">${subTabs()}<div class="me">${isManager(S.me) ? `
+        <button class="fbbtn" data-gooffice="1" aria-label="Back to the office">${ic("grid")}<span>Office</span></button>` : ""}
         <button class="fbbtn" data-feedback="1" aria-label="Feedback">${ic("note")}<span>Feedback</span></button>
         <span class="who"><b>${esc(S.me.name)}</b></span>${syncBadge()}</div></div>`;
   }
@@ -2868,13 +2931,14 @@ if (typeof document !== "undefined") (function () {
   function topBar() {
     const adv = canAdvance(S.me), paint = tabs().includes("paint");
     // managers and the Test Supervisor get one Department ▾ button; supervisors get their departments side by side
-    const tab = (attr, on, words, n) => `<button class="tab" ${attr} aria-current="${on}">${esc(words)}${n ? `<small aria-label="${n} job${n === 1 ? "" : "s"} waiting">${n}</small>` : ""}</button>`;
+    // w: what's due in a department that isn't the one open (30 Dec), in orange; the open one has it on its own menu
+    const tab = (attr, on, words, n, w) => `<button class="tab" ${attr} aria-current="${on}">${esc(words)}${n ? `<small aria-label="${n} job${n === 1 ? "" : "s"} waiting">${n}</small>` : ""}${w ? ` <span class="badge" aria-label="${w} due there">${w}</span>` : ""}</button>`;
     const paintTab = !S.depts.includes("finishing") || lookOnly("finishing") ? "" : tab(S.dept === "finishing" ? `data-tab="paint"` : `data-paint="1"`, S.dept === "finishing" && S.tab === "paint", TAB_NAME.paint, adv ? null : jobsWaiting("metal_paint"));
     const which = adv
       ? `<button class="deptbtn" data-deptmenu="1" aria-haspopup="true" aria-expanded="${!!S.deptMenu}">${esc(S.adv ? "Advance" : DEPT_NAME[S.dept])}${ic("down")}</button>${
           paint && !S.adv && inWork() ? `<nav class="tabs">${tab(`data-tab="work"`, S.tab !== "paint", TAB_NAME.work)}${paintTab}</nav>` : ""}`
       : S.depts.length > 1 || paintTab
-      ? `<nav class="tabs">${S.depts.map(k => tab(`data-dept="${k}"`, k === S.dept && !(k === "finishing" && S.tab === "paint"), DEPT_NAME[k], isLogOnly(k) || k === LUMBER_TAB ? null : jobsWaiting(k)) + (k === "finishing" ? paintTab : "")).join("")}</nav>`
+      ? `<nav class="tabs">${S.depts.map(k => tab(`data-dept="${k}"`, k === S.dept && !(k === "finishing" && S.tab === "paint"), DEPT_NAME[k], isLogOnly(k) || k === LUMBER_TAB ? null : jobsWaiting(k), k === S.dept ? 0 : deptWaits(k)) + (k === "finishing" ? paintTab : "")).join("")}</nav>`
       : `<b class="title">${esc(DEPT_NAME[S.dept])}</b>`;
     const report = S.tab === "issues" && !S.adv ? `<button class="go" data-report="pick">Report a problem</button>` : "";
     return `<header class="top">${which}${workFilter()}${report}</header>`;
@@ -2893,8 +2957,6 @@ if (typeof document !== "undefined") (function () {
         ${S.depts.map(k => `<button class="dmitem" data-dept="${k}" aria-current="${k === S.dept && !S.adv}">${esc(DEPT_NAME[k])}${LOG_ONLY.includes(k) ? `<small>log only</small>` : ""}</button>`).join("")}
         <div class="dmline"></div>
         <button class="dmitem adv" data-adv="1" aria-current="${!!S.adv}">Advance<small>set counts by hand</small></button>
-        ${isManager(S.me) ? `<div class="dmline"></div>
-        <button class="dmitem" data-gooffice="1">Back to the office</button>` : ""}
       </nav>`;
   }
 
@@ -5239,6 +5301,7 @@ if (typeof document !== "undefined") (function () {
   /** A department tab: exactly what it always did, and it leaves Advance. */
   async function pickDept(dept) {
     S.adv = false; store.set("adv", false);
+    S.news = { ...S.news, [S.dept]: wordsFor(S.dept) }; S.newsMine = null;       // 30 Dec: what the office said to the department being left, for its tab
     S.dept = dept; store.set("dept", S.dept); S.arWo = null;
     if (!tabs().includes(S.tab)) S.tab = tabs()[0];
     const pc = store.get("past_" + S.dept, null); S.past = pc ? pc.rows : []; S.pastAt = pc ? pc.at : null; S.pastLoaded = false;
@@ -5442,7 +5505,7 @@ if (typeof document !== "undefined") (function () {
       const waiting = Object.keys(S.outbox).length + Object.keys(S.logbox).length + S.pending.length + S.failed.length + S.failedPh.length + lumberWaiting();
       if (waiting && !(await SFLook.ask("Sign out anyway? Some counts, entries or photos haven't sent yet (or couldn't be sent). Signing out will throw them away.", { yes: "Sign out and lose them", no: "Stay signed in" }))) return;
       await db.auth.signOut();
-      S.me = null; S.outbox = {}; S.logbox = {}; S.failed = []; store.set("outbox", {}); store.set("logbox", {}); store.set("failed", []); store.set("me", null);
+      setFileWait(0); S.me = null; S.outbox = {}; S.logbox = {}; S.failed = []; store.set("outbox", {}); store.set("logbox", {}); store.set("failed", []); store.set("me", null);
       for (const x of await photoStore.list()) await photoStore.remove(x.id);
       S.pending = []; S.failedPh = []; S.localLoadouts = []; store.set("loadouts_local", []);
       S.qcRun = null; S.qcSig = null; S.qcResult = null; S.qcJobsAt = 0;       // QC: nothing of the last login's check carries over
@@ -6222,7 +6285,8 @@ if (typeof document !== "undefined") (function () {
     await loadRows(); render();
     flush();
     loadCelebrations();
-    setTimeout(loadOthers, 4000);
+    setTimeout(loadOthers, 4000); setTimeout(() => loadNews().then(render), 5000);
+    loadFileWait().then(ch => { if (ch) render(); });
     await Promise.all([loadFlags(), loadTasks(), loadTypes(), S.tab === "issues" ? null : loadIssues(), loadInvLists()]);
     if (S.tab !== "work") await loadTab();
     else if (ARROW_DEPTS.includes(S.dept)) loadArrow().then(render);    // "Waiting to go to Arrow" on sheets
@@ -6238,6 +6302,8 @@ if (typeof document !== "undefined") (function () {
   window.addEventListener("offline", () => { S.online = false; render(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.me) { flush(); flushLog(); if (S.view.screen === "queue" && !S.modal) refreshAll().then(render); } });
   setInterval(() => { if (S.me && !document.hidden) { flush(); flushLog(); refreshLumberTab(); if (S.view.screen === "queue" && !S.modal) refreshAll().then(render); loadOthers(); } }, 60000);
+  setInterval(() => { if (isSup() && !document.hidden && S.online && !S.modal) loadNews().then(render); }, OTHERS_MS);
+  setInterval(() => { if (S.me && S.me.mc && S.me.mc.files) loadFileWait().then(ch => { if (ch) render(); }); }, 60000);
   // Advance: a job's counts stay current while it's open, unless there are changes not yet saved
   setInterval(() => { if (S.me && S.adv && S.advJob && !document.hidden && !S.modal && !Object.keys(S.advEdit).length) loadAdvRows(S.advJob).then(render); }, 60000);
 
@@ -6280,7 +6346,7 @@ if (typeof document !== "undefined") (function () {
 })();
 
 /* lets the core be tested outside a browser */
-if (typeof module !== "undefined") module.exports = { arrowFromDefault, ARROW_DEPTS, arrowPoHtml, PAGE_VERSION, versionIn, isNewerVersion, safeToReload, UPDATE_SAFE_TABS, arrowWaiting, arrowWaitFor, arrowOut, waitingText, withSends, routeWords, toSend, sentOf, unsentOf, hasToSend, ROUTES, SEND_DEPTS, DEPT_NAME, buildPast, pastLine, PAST_DEPTS, withFinishBy, finishWords, dateLine, keyProblem, departmentsFor, tabsFor, isLogOnly, withPending, flagFor, buildQueue, jobSheets, pagerFor,
+if (typeof module !== "undefined") module.exports = { officeWords, newestWord, unreadWords, arrowFromDefault, ARROW_DEPTS, arrowPoHtml, PAGE_VERSION, versionIn, isNewerVersion, safeToReload, UPDATE_SAFE_TABS, arrowWaiting, arrowWaitFor, arrowOut, waitingText, withSends, routeWords, toSend, sentOf, unsentOf, hasToSend, ROUTES, SEND_DEPTS, DEPT_NAME, buildPast, pastLine, PAST_DEPTS, withFinishBy, finishWords, dateLine, keyProblem, departmentsFor, tabsFor, isLogOnly, withPending, flagFor, buildQueue, jobSheets, pagerFor,
   daysLeft, daysText, fmtDate, localISO, daysSince, agoText, setPending, flushOutbox, newId, queueEntry, flushLogbox, dueForMe, taskWhen,
   problemState, splitProblems, defectState, splitIssues, withReady, readyOf, readyKnown, waitingText, HAS_UPSTREAM, defectCounts, supplyLine, filterJobs, sheetsText, isNetworkError, friendlyError, DEPTS,
   fitSize, photoPath, photoError, flushPhotobox, sendOutcome, heldTooLong, loadoutSheets, sizeLabel, loadoutPieces, missingText,
